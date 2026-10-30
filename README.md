@@ -176,6 +176,94 @@ erDiagram
     Message ||--|| User: "Message.createdBy"
 ```
 
+### Profile, activity, statistics, and achievement models
+
+These models back the profile page. The types for the client and server are in
+`shared/src/{profile,activity,statistics,achievement}.types.ts`, and the
+database records are in `server/src/models.ts`. Records whose key is described
+as "user id" are stored under the user's own `RecordId`, so there is at most
+one per user; the others use a composite key so that writing the same fact
+twice replaces it instead of duplicating it.
+
+```mermaid
+erDiagram
+    Profile {
+        userId userId "key (= User id)"
+        string bio "at most 300 characters"
+        string avatar "can be null"
+        ProfileCustomization customization "title, badges, showcase, theme, banner, decorations"
+    }
+    Profile ||--|| User: "key"
+
+    Activity {
+        string key "gameId:userId"
+        userId userId ""
+        gameId gameId ""
+        GameKey type ""
+        ActivityOutcome outcome "win, loss, or draw"
+        map metrics "string to number"
+        userId[] opponents ""
+        Date startedAt ""
+        Date completedAt ""
+    }
+    Activity ||--|| User: "Activity.userId"
+    Activity ||--|| Game: "Activity.gameId"
+
+    Statistics {
+        userId userId "key (= User id)"
+        OutcomeCounts overall "played, wins, losses, draws"
+        map byGame "GameKey to OutcomeCounts"
+        number currentWinStreak ""
+        number bestWinStreak ""
+        number xp "level is calculated from this"
+        Date lastActivityAt "can be null"
+    }
+    Statistics ||--|| User: "key"
+    Statistics ||--o{ Activity: "derived from"
+
+    AchievementProgress {
+        string key "achievementId:userId"
+        userId userId ""
+        string achievementId "references the catalog"
+        number progress ""
+        Date unlockedAt "can be null; never changes once set"
+    }
+    AchievementProgress ||--|| User: "AchievementProgress.userId"
+    AchievementProgress }o--|| AchievementDefinition: "achievementId"
+
+    AchievementDefinition {
+        string id "unique, stable, never reused"
+        string name ""
+        string description ""
+        string icon ""
+        AchievementCondition condition "metric, optional game, target"
+        AchievementReward reward "optional title and badge"
+    }
+```
+
+Design decisions:
+
+- **Display name stays on `User`.** It has to be unique, so it is not
+  duplicated in `Profile`; the profile only holds bio, avatar, and
+  customization.
+- **One `Activity` per player per game.** A finished game with N players
+  creates N activities keyed `gameId:userId`. Recording a game twice
+  overwrites rather than double-counts, and one player's history can be
+  filtered without touching anyone else's.
+- **`Activity` is the source of truth; `Statistics` is a summary.** Stats can
+  be rebuilt by replaying a user's activities in `completedAt` order. Whether
+  to update the summary incrementally or compute it on demand is still open
+  (tasks 10 and 11); either works with these models.
+- **Levels are not stored.** Only `xp` is, so level thresholds can change
+  without a migration.
+- **The achievement catalog is code, not data.** `AchievementDefinition`s are
+  written in the codebase (task 21); only each player's `AchievementProgress`
+  is stored. Conditions are a `metric` (`played`, `wins`, `losses`, `draws`,
+  `bestWinStreak`), an optional `game`, and a `target`, so new achievements
+  need no new code.
+- **Achievements unlock once.** `unlockedAt` is set the first time progress
+  reaches the target and is never cleared, even if progress is recalculated.
+
 ## Games
 
 To create a new game `example`, you need to take the following steps:
