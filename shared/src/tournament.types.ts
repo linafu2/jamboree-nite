@@ -13,14 +13,14 @@ export const zParticipantStatus = z.enum(["invited", "accepted", "banned", "wait
  * - `fullRoundRobinRounds`: number rounds where every one contestant with one another
  * - `partialRoundRobins`: number of partial round rotations
  * - `normalRounds`: number of normal rounds where one contestant progresses
- * - `brackets`: number of bracket rounds where multiple contestant progress in bracket style 
+ * - `brackets`: number of bracket rounds where multiple contestant progress in bracket style
  */
 export type TournamentRounds = z.infer<typeof zTournamentRounds>;
 export const zTournamentRounds = z.object({
-    fullRoundRobinRounds: z.number(),
-    partialRoundRobins: z.number(),
-    normalRounds: z.number(),
-    brackets: z.array(z.number()).default([]),
+  fullRoundRobinRounds: z.number(),
+  partialRoundRobins: z.number(),
+  normalRounds: z.number(),
+  brackets: z.array(z.number()).default([]),
 });
 
 /**
