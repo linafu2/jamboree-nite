@@ -264,6 +264,48 @@ Design decisions:
 - **Achievements unlock once.** `unlockedAt` is set the first time progress
   reaches the target and is never cleared, even if progress is recalculated.
 
+### Tournament models
+
+These models back tournaments. The types for the client and server are in
+`shared/src/tournament.types.ts`.
+
+```mermaid
+erDiagram
+    Tournament {
+        string tournamentId "key"
+        string description ""
+        string rules ""
+        userId createdBy ""
+        Date createdAt ""
+        userId host ""
+        userId coHost "can be null"
+        Participant[] participants "user and ParticipantStatus"
+        boolean roundRobin ""
+        boolean bracket ""
+        string[] bannedWords ""
+        number bannedWordLimit "can be null"
+        number roundCount "can be null"
+        Date editedAt "can be null"
+        Date date "when the tournament is hosted"
+    }
+    Tournament ||--|| User: "Tournament.createdBy"
+    Tournament ||--|| User: "Tournament.host"
+    Tournament |o--o| User: "Tournament.coHost"
+    Tournament ||--o{ User: "Tournament.participants"
+
+    ParticipantStatus {
+        enum status "invited, accepted, banned, or waitlist"
+    }
+    Tournament ||--o{ ParticipantStatus: "Tournament.participants"
+
+    TournamentRounds {
+        number fullRoundRobinRounds "every contestant plays every other"
+        number partialRoundRobins "partial round rotations"
+        number normalRounds "one contestant progresses"
+        number[] brackets "contestants progressing per bracket round; defaults to []"
+    }
+```
+
 ## Games
 
 To create a new game `example`, you need to take the following steps:
