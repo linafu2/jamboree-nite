@@ -334,3 +334,61 @@ To create a new game `example`, you need to take the following steps:
   for `'example'` needs to be added.
 - In the existing file `client/src/util/consts.ts`, a mapping from `example`
   to the user-facing name for the game needs to be added.
+
+### Jamboree Board Game
+
+#### Rules
+
+- Four players take turns in order joined. Host chooses 5, 10, or 15 rounds.
+  Each player starts with 10 coins and 0 stars on position 0 of 24 spaces on
+  board loop.
+- On a turn, the server rolls a 10-sided dice and moves the player 1-10 spaces
+  clockwise. Blue spaces award 3 coins. Red spaces remove 3 coins, down to a
+  minimum of 0.
+- The first star is at space 5. Landing on a star space lets a player with at
+  least 20 coins spend 20 coins for one star. After purchase, the star moves
+  through spaces 11, 17, 23, then 5 and repeats. Declining leaves it in place.
+- After each round, including the last, play one randomly selected minigame:
+  digging (10-second click contest), fishing (three casts each), or lumber
+  tumble (five lane-dodge waves). Winner gets 10 coins.
+- Player with most stars wins. Most coins breaks a star tie. A tie on both is
+  a shared win.
+
+Initial board spaces, indexed from 0 (`B` = +3 coins, `R` = -3 coins, `*` =
+star):
+
+```text
+B B R B B * B R B B B * R B B B R * B B R B B *
+```
+
+#### Screens
+
+- **Lobby:** Invite link, host, four player seats, character choices, round
+  selector, and host-only start button. Start is enabled only with four seats.
+- **Board:** Board is the main visual. Show round and active turn at the top,
+  roll and star purchase controls on left, and all four characters' coin/star
+  totals in a persistent bottom strip.
+- **Minigame/Results:** Use an interaction view with a timer and four scores.
+  Show awards, then continue to the next round or final standings.
+
+#### Integration Notes
+
+- Follow the existing pipeline: shared tagged views and `GameKey`, server
+  `GameLogic` and `GameService`, socket updates, and client `GameDispatch`.
+  Register the game in each location and add service, socket, and end-to-end
+  tests.
+- Validate every action against the current phase, player, and round on the
+  server. Keep dice rolls, movement, and scores server-authoritative. The
+  phase loop is `Turn(0..3) -> Minigame -> next-round Turn(0)`, ending in
+  `finished` after the final minigame.
+- The current controller auto-starts games when full. For this game, require
+  an explicit start from the creator/host once all four seats are filled, and
+  disable auto-start.
+- Persist round count, board layout, and four seat character choices in the
+  existing `GameRecord.boardGameLobby` field and expose it through `GameInfo`.
+  Keep runtime data in `GameRecord.state`; `BoardGameView` omits server-only
+  player IDs from `BoardGameState`.
+- Reuse `SafeUserInfo[]` for player identity and display names. Fetch profile
+  details separately only if avatars or customization are needed.
+- Give bot seats a distinct server-controlled identity and route their actions
+  through the same validation path as human players.

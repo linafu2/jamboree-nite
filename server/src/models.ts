@@ -1,5 +1,6 @@
 import type {
   ActivityOutcome,
+  BoardGameLobbyConfig,
   GameKey,
   OutcomeCounts,
   ProfileCustomization,
@@ -66,6 +67,7 @@ export interface CommentRecord {
 export interface GameRecord {
   type: GameKey;
   state?: unknown;
+  boardGameLobby?: BoardGameLobbyConfig;
   done: boolean;
   chat: RecordId; // References Chat records
   players: RecordId[]; // References User records

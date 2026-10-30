@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type SafeUserInfo } from "./user.types.ts";
+import type { BoardGameLobbyConfig } from "./games/boardGame.types.ts";
 
 /**
  * Represents game information needed to load the game page
@@ -21,6 +22,7 @@ export interface GameInfo {
   createdAt: Date;
   createdBy: SafeUserInfo;
   minPlayers: number;
+  boardGameLobby?: BoardGameLobbyConfig;
 }
 
 /**

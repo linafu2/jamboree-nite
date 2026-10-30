@@ -1,4 +1,9 @@
-import { type GameInfo, type GameKey, type TaggedGameView } from "@gamenite/shared";
+import {
+  type BoardGameLobbyConfig,
+  type GameInfo,
+  type GameKey,
+  type TaggedGameView,
+} from "@gamenite/shared";
 import { createChat } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
@@ -31,6 +36,7 @@ async function populateGameInfo(gameId: string): Promise<GameInfo> {
     type: game.type,
     status: !game.state ? "waiting" : game.done ? "done" : "active",
     minPlayers: gameServices[game.type].minPlayers,
+    ...(game.boardGameLobby ? { boardGameLobby: game.boardGameLobby } : {}),
   };
 }
 
@@ -46,6 +52,7 @@ export async function createGame(
   user: UserWithId,
   type: GameKey,
   createdAt: Date,
+  boardGameLobby?: BoardGameLobbyConfig,
 ): Promise<GameInfo> {
   const chat = await createChat(createdAt);
   const gameId = await GameRepo.add({
@@ -55,6 +62,7 @@ export async function createGame(
     createdAt: createdAt.toISOString(),
     createdBy: user.userId,
     players: [user.userId],
+    ...(boardGameLobby ? { boardGameLobby } : {}),
   });
   return populateGameInfo(gameId);
 }
