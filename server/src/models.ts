@@ -1,4 +1,9 @@
-import type { GameKey } from "@gamenite/shared";
+import type {
+  ActivityOutcome,
+  GameKey,
+  OutcomeCounts,
+  ProfileCustomization,
+} from "@gamenite/shared";
 
 /**
  * Record identifiers used to look up records in a database. This type
@@ -106,4 +111,78 @@ export interface UserRecord {
   username: string; // References Auth records
   display: string;
   createdAt: DateISO;
+}
+
+/**
+ * Represents a user's editable profile details in the database. Stored under
+ * the user's own `RecordId` as the key, so there is at most one per user.
+ * - `bio`: a short description of themself
+ * - `avatar`: where to load the avatar image from
+ * - `customization`: which titles, badges, achievements and appearance
+ *   options they show on their profile
+ */
+export interface ProfileRecord {
+  bio: string;
+  avatar?: string;
+  customization: ProfileCustomization;
+}
+
+/**
+ * Represents one player's record of one completed game in the database.
+ * Stored under the key `${gameId}:${userId}`, so recording a finished game
+ * a second time overwrites the first record instead of double-counting it.
+ * - `userId`: the player this activity belongs to
+ * - `gameId`: the game that was played
+ * - `type`: which game was played
+ * - `outcome`: how the game ended for this player
+ * - `metrics`: numeric details of the result
+ * - `opponents`: the other players in the game
+ * - `startedAt`: when the game started
+ * - `completedAt`: when the game finished
+ */
+export interface ActivityRecord {
+  userId: RecordId; // References User records
+  gameId: RecordId; // References Game records
+  type: GameKey;
+  outcome: ActivityOutcome;
+  metrics: Record<string, number>;
+  opponents: RecordId[]; // References User records
+  startedAt: DateISO;
+  completedAt: DateISO;
+}
+
+/**
+ * Represents a user's statistics summary in the database. Stored under the
+ * user's own `RecordId` as the key. It is derived from the user's
+ * `ActivityRecord`s and can be rebuilt from them.
+ * - `overall`: counts across every game
+ * - `byGame`: counts for each game the user has played
+ * - `currentWinStreak`: consecutive wins ending at the latest activity
+ * - `bestWinStreak`: the longest win streak ever reached
+ * - `xp`: total experience points earned
+ * - `lastActivityAt`: when the latest activity finished
+ */
+export interface StatisticsRecord {
+  overall: OutcomeCounts;
+  byGame: Partial<Record<GameKey, OutcomeCounts>>;
+  currentWinStreak: number;
+  bestWinStreak: number;
+  xp: number;
+  lastActivityAt?: DateISO;
+}
+
+/**
+ * Represents a user's progress toward one achievement in the database.
+ * Stored under the key `${achievementId}:${userId}`, so there is at most one
+ * per user per achievement.
+ * - `userId`: the user making progress
+ * - `achievementId`: the id of an `AchievementDefinition` from the catalog
+ * - `progress`: the user's current value for the achievement's metric
+ * - `unlockedAt`: when it was unlocked; once set it is never changed
+ */
+export interface AchievementProgressRecord {
+  userId: RecordId; // References User records
+  achievementId: string; // References the static achievement catalog
+  progress: number;
+  unlockedAt?: DateISO;
 }
