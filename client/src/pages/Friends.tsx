@@ -1,8 +1,28 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import useFriends from "../hooks/useFriends.ts";
+import type { SafeUserInfo } from "@gamenite/shared";
+import "./Friends.css";
 
 type Tab = "friends" | "incoming" | "outgoing";
+
+/**
+ * One player in a friends list: their avatar, names, and action buttons.
+ */
+function FriendRow({ user, children }: { user: SafeUserInfo; children: ReactNode }) {
+  return (
+    <li className="friendRow">
+      <div className="friendAvatar" aria-hidden="true">
+        {user.display.charAt(0).toUpperCase()}
+      </div>
+      <div className="friendName">
+        <Link to={`/profile/${user.username}`}>{user.display}</Link>
+        <span className="friendUsername">@{user.username}</span>
+      </div>
+      <div className="friendActions">{children}</div>
+    </li>
+  );
+}
 
 /**
  * The friends page: lets the player send friend requests, and switch the view between
@@ -16,75 +36,118 @@ export default function Friends() {
 
   if (!info) return err ? <p>{err}</p> : <p>Loading...</p>;
 
+  const sendRequest = () => {
+    void handleSend(username.trim());
+    setUsername("");
+  };
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: "friends", label: "Friends", count: info.friends.length },
+    { key: "incoming", label: "Incoming", count: info.incomingRequests.length },
+    { key: "outgoing", label: "Outgoing", count: info.outgoingRequests.length },
+  ];
+
   return (
-    <div>
+    <div className="friendsPage">
       <h1>Friends</h1>
-      {err && <p className="error">{err}</p>}
+      <p className="friendsSubtitle">
+        Add players, answer requests, and keep up with your friends.
+      </p>
 
       <div className="addFriend">
         <input
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          placeholder="Enter a username"
+          onKeyDown={(e) => e.key === "Enter" && username.trim() !== "" && sendRequest()}
+          placeholder="Add a friend by username"
+          aria-label="Username to add"
         />
         <button
+          className="friendButton primary"
           disabled={username.trim() === ""}
-          onClick={() => {
-            void handleSend(username.trim());
-            setUsername("");
-          }}
+          onClick={sendRequest}
         >
           Send request
         </button>
       </div>
 
-      <div className="friendTabs">
-        <button className={tab === "friends" ? "selected" : ""} onClick={() => setTab("friends")}>
-          Friends ({info.friends.length})
-        </button>
-        <button className={tab === "incoming" ? "selected" : ""} onClick={() => setTab("incoming")}>
-          Incoming ({info.incomingRequests.length})
-        </button>
-        <button className={tab === "outgoing" ? "selected" : ""} onClick={() => setTab("outgoing")}>
-          Outgoing ({info.outgoingRequests.length})
-        </button>
+      {err && <p className="friendError">{err}</p>}
+
+      <div className="friendTabs" role="tablist">
+        {tabs.map(({ key, label, count }) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? "selected" : ""}
+            onClick={() => setTab(key)}
+          >
+            {label}
+            <span className={`tabCount ${key === "incoming" && count > 0 ? "highlight" : ""}`}>
+              {count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {tab === "friends" &&
         (info.friends.length === 0 ? (
-          <p>No friends yet.</p>
+          <p className="friendEmpty">No friends yet. Add someone by their username above!</p>
         ) : (
-          info.friends.map((friend) => (
-            <div key={friend.username}>
-              <Link to={`/profile/${friend.username}`}>{friend.display}</Link>
-              <button onClick={() => void handleRemove(friend.username)}>Remove</button>
-            </div>
-          ))
+          <ul className="friendList">
+            {info.friends.map((friend) => (
+              <FriendRow key={friend.username} user={friend}>
+                <button
+                  className="friendButton danger"
+                  onClick={() => void handleRemove(friend.username)}
+                >
+                  Remove
+                </button>
+              </FriendRow>
+            ))}
+          </ul>
         ))}
 
       {tab === "incoming" &&
         (info.incomingRequests.length === 0 ? (
-          <p>No incoming requests.</p>
+          <p className="friendEmpty">No incoming requests right now.</p>
         ) : (
-          info.incomingRequests.map((request) => (
-            <div key={request.requestID}>
-              <Link to={`/profile/${request.sentBy.username}`}>{request.sentBy.display}</Link>
-              <button onClick={() => void handleAccept(request.requestID)}>Accept</button>
-              <button onClick={() => void handleDecline(request.requestID)}>Decline</button>
-            </div>
-          ))
+          <ul className="friendList">
+            {info.incomingRequests.map((request) => (
+              <FriendRow key={request.requestID} user={request.sentBy}>
+                <button
+                  className="friendButton primary"
+                  onClick={() => void handleAccept(request.requestID)}
+                >
+                  Accept
+                </button>
+                <button
+                  className="friendButton"
+                  onClick={() => void handleDecline(request.requestID)}
+                >
+                  Decline
+                </button>
+              </FriendRow>
+            ))}
+          </ul>
         ))}
 
       {tab === "outgoing" &&
         (info.outgoingRequests.length === 0 ? (
-          <p>No outgoing requests.</p>
+          <p className="friendEmpty">You haven't sent any pending requests.</p>
         ) : (
-          info.outgoingRequests.map((request) => (
-            <div key={request.requestID}>
-              <Link to={`/profile/${request.sentTo.username}`}>{request.sentTo.display}</Link>
-              <button onClick={() => void handleRevoke(request.requestID)}>Cancel</button>
-            </div>
-          ))
+          <ul className="friendList">
+            {info.outgoingRequests.map((request) => (
+              <FriendRow key={request.requestID} user={request.sentTo}>
+                <button
+                  className="friendButton"
+                  onClick={() => void handleRevoke(request.requestID)}
+                >
+                  Cancel
+                </button>
+              </FriendRow>
+            ))}
+          </ul>
         ))}
     </div>
   );
