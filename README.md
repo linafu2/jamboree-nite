@@ -106,14 +106,14 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/friend`
 
-| Endpoint   | Method | Description                                  |
-| ---------- | ------ | -------------------------------------------- |
-| `/info`    | POST   | Get the user's friends and pending requests  |
-| `/request` | POST   | Send a friend request to a username          |
-| `/accept`  | POST   | Accept a received friend request             |
-| `/decline` | POST   | Decline a received friend request            |
-| `/revoke`  | POST   | Cancel a sent friend request                 |
-| `/remove`  | POST   | Remove a friend                              |
+| Endpoint   | Method | Description                                 |
+| ---------- | ------ | ------------------------------------------- |
+| `/info`    | POST   | Get the user's friends and pending requests |
+| `/request` | POST   | Send a friend request to a username         |
+| `/accept`  | POST   | Accept a received friend request            |
+| `/decline` | POST   | Decline a received friend request           |
+| `/revoke`  | POST   | Cancel a sent friend request                |
+| `/remove`  | POST   | Remove a friend                             |
 
 ### Websockets
 
@@ -288,6 +288,7 @@ Design decisions:
   later goes down (for example, a friend is removed) or is recalculated.
 
 ### Friend models
+
 These models back friend requests and friendships. The types for the client
 and server are in `shared/src/friend.types.ts`, and the database record is in
 `server/src/models.ts`.
@@ -310,8 +311,8 @@ Design decisions:
 - **One record per pair of players.** The key is both user ids in sorted
   order, so a request from A to B and from B to A share a key and can't both
   exist. The key is also used as the request's id.
-- **A friendship is an accepted request.** There is no separate friend list;
-  a player's friends and pending requests are built from the records that
+- **A friendship is an accepted request.** There is no separate friend list; a
+  player's friends and pending requests are built from the records that
   include them.
 - **Revoking and removing delete the record,** so the players can send a new
   request later. Declined requests are kept, and can be replaced by a new
@@ -319,7 +320,7 @@ Design decisions:
 - **Friend counts are reported to achievements.** Accepting a request or
   removing a friend records both players' current friend count toward Social
   Butterfly.
-  
+
 ### Tournament models
 
 These models back tournaments. The types for the client and server are in
