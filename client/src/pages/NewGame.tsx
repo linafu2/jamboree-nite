@@ -2,7 +2,8 @@ import useNewGameForm from "../hooks/useNewGameForm.ts";
 import { gameNames } from "../util/consts.ts";
 
 export default function NewGame() {
-  const { gameKey, handleInputChange, err, handleSubmit } = useNewGameForm();
+  const { gameKey, rounds, handleInputChange, handleRoundsChange, err, handleSubmit } =
+    useNewGameForm();
 
   return (
     <form className="content spacedSection" onSubmit={handleSubmit}>
@@ -17,6 +18,16 @@ export default function NewGame() {
           ))}
         </select>
       </div>
+      {gameKey === "jamboree" && (
+        <label>
+          Rounds
+          <select aria-label="Number of rounds" value={rounds} onChange={handleRoundsChange}>
+            <option value={5}>5</option>
+            <option value={10}>10</option>
+            <option value={15}>15</option>
+          </select>
+        </label>
+      )}
       {err && <p className="error-message">{err}</p>}
       <div>
         <button className="primary narrow">Create New Game</button>

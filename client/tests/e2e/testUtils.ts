@@ -97,10 +97,7 @@ export async function createAndLoadGame(
     await expect(page1.getByText("you are player #1")).toBeVisible();
     await expect(page2.getByText("you are player #2")).toBeVisible();
 
-    // React's strict mode causes chat to be joined twice
-    // https://react.dev/reference/react/StrictMode
-    // To avoid flakiness, we merely require the entered-chat message to appear >= 1 time
-    expect(await page1.getByText("Sénior Dos entered chat").count()).toBeGreaterThanOrEqual(1);
+    await expect(page1.getByText("Sénior Dos entered chat")).toHaveCount(1);
   }
 
   if (gameStartsAutomatically) {

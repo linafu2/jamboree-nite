@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { type SafeUserInfo } from "./user.types.ts";
-import type { BoardGameLobbyConfig } from "./games/boardGame.types.ts";
+import {
+  type BoardGameLobbyConfig,
+  type BoardGameView,
+  zBoardGameLobbyConfig,
+} from "./games/boardGame.types.ts";
 
 /**
  * Represents game information needed to load the game page
@@ -22,6 +26,7 @@ export interface GameInfo {
   createdAt: Date;
   createdBy: SafeUserInfo;
   minPlayers: number;
+  maxPlayers: number | null;
   boardGameLobby?: BoardGameLobbyConfig;
 }
 
@@ -47,6 +52,13 @@ export const zGameMakeMovePayload = z.object({
   move: z.unknown(),
 });
 
+export type GameCreatePayload = z.infer<typeof zGameCreatePayload>;
+export const zGameCreatePayload = z.union([
+  z.literal("nim"),
+  z.literal("guess"),
+  z.object({ type: z.literal("jamboree"), lobby: zBoardGameLobbyConfig }),
+]);
+
 /*** INDIVIDUAL GAME TYPES ***/
 import type { NimView } from "./games/nim.types.ts";
 export * from "./games/nim.types.ts";
@@ -60,7 +72,7 @@ export * from "./games/guess.types.ts";
  * add a new game.
  */
 export type GameKey = z.infer<typeof zGameKey>;
-export const zGameKey = z.union([z.literal("nim"), z.literal("guess")]);
+export const zGameKey = z.union([z.literal("nim"), z.literal("guess"), z.literal("jamboree")]);
 
 /**
  * The TaggedGameView type allows the views for different game to be
@@ -69,4 +81,7 @@ export const zGameKey = z.union([z.literal("nim"), z.literal("guess")]);
  * Each game should have a tagged game view. The `type` should be the game's
  * GameKey, and the `view` should be the type of the games view.
  */
-export type TaggedGameView = { type: "nim"; view: NimView } | { type: "guess"; view: GuessView };
+export type TaggedGameView =
+  | { type: "nim"; view: NimView }
+  | { type: "guess"; view: GuessView }
+  | { type: "jamboree"; view: BoardGameView };

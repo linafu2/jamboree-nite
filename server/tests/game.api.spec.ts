@@ -47,6 +47,7 @@ describe("POST /api/game/create", () => {
       },
       createdAt: expect.anything(),
       minPlayers: 2,
+      maxPlayers: 2,
       players: [
         {
           username: "user3",
@@ -54,6 +55,36 @@ describe("POST /api/game/create", () => {
           createdAt: expect.anything(),
         },
       ],
+    });
+  });
+
+  it("should create a Jamboree lobby with its selected rounds", async () => {
+    response = await supertest(app)
+      .post(`/api/game/create`)
+      .send({
+        auth: auth3,
+        payload: {
+          type: "jamboree",
+          lobby: {
+            rounds: 15,
+            boardLayoutId: "classic",
+            characterIds: [null, null, null, null],
+          },
+        },
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      type: "jamboree",
+      status: "waiting",
+      minPlayers: 4,
+      maxPlayers: 4,
+      boardGameLobby: {
+        rounds: 15,
+        boardLayoutId: "classic",
+        characterIds: [null, null, null, null],
+      },
+      players: [{ username: "user3" }],
     });
   });
 });

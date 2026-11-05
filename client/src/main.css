@@ -48,6 +48,13 @@ button.primary:hover {
   background-color: oklch(0.45 0.1 260);
 }
 
+button.primary:disabled,
+button.primary:disabled:hover {
+  color: #fff;
+  background-color: #767676;
+  cursor: not-allowed;
+}
+
 button.secondary {
   color: #fff;
   background-color: oklch(0.55 0.1 140);

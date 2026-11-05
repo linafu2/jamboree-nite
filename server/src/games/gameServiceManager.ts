@@ -19,12 +19,21 @@ export interface GameServicer {
    */
   maxPlayers: number | null;
 
+  /** Whether joining the final seat should start the game automatically. */
+  autoStartWhenFull: boolean;
+
+  /** Whether only the game's creator may explicitly start it. */
+  hostOnlyStart: boolean;
+
   /**
    * Initializes a new game with a given list of players
    * @param players - All game players' user IDs (needed to prepare updates)
    * @returns the game ID and initial views for all players
    */
-  create: (players: string[]) => { state: unknown; views: GameViewUpdates };
+  create: (
+    players: string[],
+    configuration?: unknown,
+  ) => { state: unknown; views: GameViewUpdates };
 
   /**
    * Generate a view of the game
@@ -65,6 +74,14 @@ export class GameService<State, View> implements GameServicer {
     return this._logic.maxPlayers;
   }
 
+  get autoStartWhenFull() {
+    return this._logic.autoStartWhenFull ?? true;
+  }
+
+  get hostOnlyStart() {
+    return this._logic.hostOnlyStart ?? false;
+  }
+
   private _view(state: State, playerIndex: number) {
     return this._logic.tagView(this._logic.viewAs(state, playerIndex));
   }
@@ -79,8 +96,8 @@ export class GameService<State, View> implements GameServicer {
     };
   }
 
-  create(players: string[]) {
-    const state = this._logic.start(players.length);
+  create(players: string[], configuration?: unknown) {
+    const state = this._logic.start(players.length, configuration, players);
     return { state: state, views: this._makePlayerViews(players, state) };
   }
 

@@ -1,4 +1,4 @@
-import type { ErrorMsg, GameInfo, GameKey, UserAuth } from "@gamenite/shared";
+import type { ErrorMsg, GameCreatePayload, GameInfo, UserAuth } from "@gamenite/shared";
 import { api } from "./api.ts";
 
 const GAME_API_URL = `/api/game`;
@@ -6,10 +6,10 @@ const GAME_API_URL = `/api/game`;
 /**
  * Sends a POST request to create a game
  */
-export const createGame = async (auth: UserAuth, gameKey: GameKey): Promise<GameInfo> => {
+export const createGame = async (auth: UserAuth, payload: GameCreatePayload): Promise<GameInfo> => {
   const res = await api.post<GameInfo | ErrorMsg>(`${GAME_API_URL}/create`, {
     auth,
-    payload: gameKey,
+    payload,
   });
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data;

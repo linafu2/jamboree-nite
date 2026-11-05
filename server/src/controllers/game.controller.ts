@@ -1,4 +1,9 @@
-import { type GameInfo, withAuth, zGameKey, zGameMakeMovePayload } from "@gamenite/shared";
+import {
+  type GameInfo,
+  withAuth,
+  zGameCreatePayload,
+  zGameMakeMovePayload,
+} from "@gamenite/shared";
 import { type RestAPI, type GameViewUpdates, type SocketAPI, type GameServer } from "../types.ts";
 import {
   createGame,
@@ -19,7 +24,7 @@ import { checkAuth, enforceAuth } from "../services/auth.service.ts";
  * starts with one player, the user who made the POST request.
  */
 export const postCreate: RestAPI<GameInfo> = async (req, res) => {
-  const body = withAuth(zGameKey).safeParse(req.body);
+  const body = withAuth(zGameCreatePayload).safeParse(req.body);
   if (body.error) {
     res.status(400).send({ error: "Poorly-formed request" });
     return;
@@ -31,7 +36,11 @@ export const postCreate: RestAPI<GameInfo> = async (req, res) => {
     return;
   }
 
-  const game = await createGame(user, body.data.payload, new Date());
+  const { type, boardGameLobby } =
+    typeof body.data.payload === "string"
+      ? { type: body.data.payload, boardGameLobby: undefined }
+      : { type: body.data.payload.type, boardGameLobby: body.data.payload.lobby };
+  const game = await createGame(user, type, new Date(), boardGameLobby);
   res.send(game);
 };
 
@@ -119,7 +128,10 @@ export const socketJoinAsPlayer: SocketAPI = (socket, io) => async (body) => {
     }
 
     // If the game is full, it starts automatically
-    if (game.players.length === gameServices[game.type].maxPlayers) {
+    if (
+      gameServices[game.type].autoStartWhenFull &&
+      game.players.length === gameServices[game.type].maxPlayers
+    ) {
       sendViewUpdates(io, gameId, await startGame(gameId, user));
     }
   } catch (err) {

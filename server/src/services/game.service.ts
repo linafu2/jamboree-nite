@@ -9,6 +9,7 @@ import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
 import { nimGameService } from "../games/nim.ts";
 import { guessGameService } from "../games/guess.ts";
+import { jamboreeGameService } from "../games/jamboree.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
 import { GameRepo } from "../repository.ts";
 /**
@@ -17,6 +18,7 @@ import { GameRepo } from "../repository.ts";
 export const gameServices: { [key in GameKey]: GameServicer } = {
   nim: nimGameService,
   guess: guessGameService,
+  jamboree: jamboreeGameService,
 };
 
 /**
@@ -36,6 +38,7 @@ async function populateGameInfo(gameId: string): Promise<GameInfo> {
     type: game.type,
     status: !game.state ? "waiting" : game.done ? "done" : "active",
     minPlayers: gameServices[game.type].minPlayers,
+    maxPlayers: gameServices[game.type].maxPlayers,
     ...(game.boardGameLobby ? { boardGameLobby: game.boardGameLobby } : {}),
   };
 }
@@ -98,7 +101,8 @@ export async function joinGame(gameId: string, user: UserWithId): Promise<GameIn
   if (game.players.some((userId) => userId === user.userId)) {
     throw new Error(`user ${user.username} joining game they are in already`);
   }
-  if (game.players.length === gameServices[game.type].maxPlayers) {
+  const maxPlayers = gameServices[game.type].maxPlayers;
+  if (maxPlayers !== null && game.players.length >= maxPlayers) {
     throw new Error(`user ${user.username} joining full`);
   }
 
@@ -126,13 +130,20 @@ export async function startGame(gameId: string, user: UserWithId): Promise<GameV
 
   const key: GameKey = game.type;
 
-  if (game.players.length < gameServices[key].minPlayers) {
+  const service = gameServices[key];
+  if (
+    game.players.length < service.minPlayers ||
+    (service.maxPlayers !== null && game.players.length !== service.maxPlayers)
+  ) {
     throw new Error(`user ${user.username} starting underpopulated game`);
   }
   if (!game.players.some((userId) => userId === user.userId)) {
     throw new Error(`user ${user.username} starting game they're not in`);
   }
-  const { state, views } = gameServices[key].create(game.players);
+  if (service.hostOnlyStart && game.createdBy !== user.userId) {
+    throw new Error(`user ${user.username} starting a game they don't host`);
+  }
+  const { state, views } = service.create(game.players, game.boardGameLobby);
 
   game.state = state;
   await GameRepo.set(gameId, game);

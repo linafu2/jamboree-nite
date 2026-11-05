@@ -14,7 +14,10 @@ export default function GamePanel({
   type,
   players: initialPlayers,
   createdAt,
+  createdBy,
   minPlayers,
+  maxPlayers,
+  boardGameLobby,
 }: GameInfo) {
   const { user } = useLoginContext();
   const timeSince = useTimeSince();
@@ -23,12 +26,38 @@ export default function GamePanel({
     gameId,
     initialPlayers,
   );
+  const isJamboree = type === "jamboree";
+  const isHost = user.username === createdBy.username;
+  const isFull = maxPlayers !== null && players.length >= maxPlayers;
+  const playersNeeded = Math.max(0, 4 - players.length);
 
   return hasWatched ? (
     <div className="gamePanel">
       <div className="gameRoster">
         <h2>{gameNames[type]}</h2>
         <div className="smallAndGray">Game room created {timeSince(createdAt)}</div>
+        {isJamboree && !view && (
+          <div className="content">
+            <p>Rounds: {boardGameLobby?.rounds ?? "Not set"}</p>
+            <p role="status" aria-live="polite">
+              {playersNeeded > 0
+                ? `Waiting for ${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} to join.`
+                : "All 4 players are here. Waiting for the host to start."}
+            </p>
+            <ol aria-label="Lobby seats">
+              {Array.from({ length: 4 }, (_, index) => {
+                const player = players[index];
+                return (
+                  <li key={player?.username ?? `open-seat-${index}`}>
+                    {player
+                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}`
+                      : "Open seat"}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
         <div className="dottedList">
           {players.map((player, index) => (
             <div className="dottedListItem" role="listitem" key={player.username}>
@@ -40,7 +69,7 @@ export default function GamePanel({
         </div>
         {
           // If the game hasn't started and user hasn't joined, they can join
-          userPlayerIndex < 0 && !view && (
+          userPlayerIndex < 0 && !view && !isFull && (
             <button className="primary narrow" onClick={joinGame}>
               Join Game
             </button>
@@ -48,7 +77,19 @@ export default function GamePanel({
         }
         {
           // If the game hasn't started and the user has joined, they can start the game if a minimum number of players are present
-          userPlayerIndex >= 0 && !view && players.length >= minPlayers && (
+          userPlayerIndex >= 0 && !view && isJamboree && (
+            <button
+              className="primary narrow"
+              disabled={!isHost || players.length !== 4}
+              onClick={startGame}
+            >
+              {!isHost ? "Host starts game" : "Start Game"}
+            </button>
+          )
+        }
+        {
+          // Other games retain their existing player-start behavior.
+          userPlayerIndex >= 0 && !view && !isJamboree && players.length >= minPlayers && (
             <button className="primary narrow" onClick={startGame}>
               Start Game
             </button>

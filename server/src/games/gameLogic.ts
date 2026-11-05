@@ -18,7 +18,9 @@ import { type TaggedGameView } from "@gamenite/shared";
 export interface GameLogic<GameState, GameView> {
   minPlayers: number;
   maxPlayers: number | null;
-  start: (numPlayers: number) => GameState;
+  autoStartWhenFull?: boolean;
+  hostOnlyStart?: boolean;
+  start: (numPlayers: number, configuration?: unknown, playerIds?: string[]) => GameState;
   update: (state: GameState, movePayload: unknown, playerIndex: number) => GameState | null;
   isDone: (state: GameState) => boolean;
   viewAs: (state: GameState, playerIndex: number) => GameView;

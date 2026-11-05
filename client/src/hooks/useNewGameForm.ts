@@ -1,4 +1,4 @@
-import type { GameKey } from "@gamenite/shared";
+import type { BoardGameRoundCount, GameCreatePayload, GameKey } from "@gamenite/shared";
 import { type ChangeEvent, type SubmitEvent, useState } from "react";
 import useAuth from "./useAuth.ts";
 import { useNavigate } from "react-router-dom";
@@ -14,6 +14,7 @@ import { createGame } from "../services/gameService.ts";
  */
 export default function useNewGameForm() {
   const [gameKey, setGameKey] = useState<GameKey | "">("");
+  const [rounds, setRounds] = useState<BoardGameRoundCount>(5);
   const [err, setErr] = useState<string | null>(null);
   const auth = useAuth();
   const navigate = useNavigate();
@@ -26,6 +27,10 @@ export default function useNewGameForm() {
     setGameKey(e.target.value as GameKey | "");
   };
 
+  const handleRoundsChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    setRounds(Number(e.target.value) as BoardGameRoundCount);
+  };
+
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -35,7 +40,18 @@ export default function useNewGameForm() {
     }
     setErr(null);
     try {
-      const game = await createGame(auth, gameKey);
+      const payload: GameCreatePayload =
+        gameKey === "jamboree"
+          ? {
+              type: "jamboree",
+              lobby: {
+                rounds,
+                boardLayoutId: "classic",
+                characterIds: [null, null, null, null],
+              },
+            }
+          : gameKey;
+      const game = await createGame(auth, payload);
       await navigate(`/game/${game.gameId}`);
     } catch (err) {
       setErr(`${err}`);
@@ -44,8 +60,10 @@ export default function useNewGameForm() {
 
   return {
     gameKey,
+    rounds,
     err,
     handleInputChange,
+    handleRoundsChange,
     handleSubmit,
   };
 }
