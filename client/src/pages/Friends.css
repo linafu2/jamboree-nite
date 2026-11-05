@@ -1,0 +1,61 @@
+.addFriend {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.addFriend input {
+  flex: 1;
+  max-width: 20rem;
+}
+
+.friendTabs {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--gray-foreground);
+}
+
+.friendTabs button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-bottom: 0.2rem solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+.friendTabs button.selected {
+  border-bottom-color: oklch(0.55 0.12 230);
+  font-weight: 600;
+}
+
+.friendRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px dashed black;
+}
+
+.friendRow a {
+  flex: 1;
+}
+
+.friendRow button {
+  flex-shrink: 0;
+}
+
+.friendError {
+  padding: 0.5rem 0.75rem;
+  border-left: 0.35rem solid #b00020;
+  border-radius: 0.25rem;
+  color: #b00020;
+  background-color: oklch(0.96 0.02 20);
+}
+
+.friendEmpty {
+  color: var(--gray-foreground);
+}

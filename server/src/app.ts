@@ -9,6 +9,7 @@ import * as game from "./controllers/game.controller.ts";
 import * as profile from "./controllers/profile.controller.ts";
 import * as user from "./controllers/user.controller.ts";
 import * as thread from "./controllers/thread.controller.ts";
+import * as friend from "./controllers/friend.controller.ts";
 import { type GameServer } from "./types.ts";
 
 export const app = express();
@@ -52,6 +53,17 @@ app.use(
         .post("/signup", user.postSignup)
         .post("/:username", user.postByUsername)
         .get("/:username", user.getByUsername),
+    )
+    .use(
+      "/friend",
+      express
+        .Router() //
+        .post("/info", friend.postInfo)
+        .post("/request", friend.postRequest)
+        .post("/accept", friend.postAccept)
+        .post("/decline", friend.postDecline)
+        .post("/revoke", friend.postRevoke)
+        .post("/remove", friend.postRemove),
     ),
 );
 
