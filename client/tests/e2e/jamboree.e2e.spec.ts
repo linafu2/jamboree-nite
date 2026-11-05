@@ -12,18 +12,34 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
   const pages = await Promise.all(contexts.map((context) => context.newPage()));
 
   try {
-    await Promise.all(
-      pages.map((page, index) => logInUser(page, credentials[index][0], credentials[index][1])),
-    );
+    await logInUser(pages[0], credentials[0][0], credentials[0][1]);
 
-    await pages[0].goto("/game/new");
+    await pages[0].getByRole("button", { name: "Create New Game" }).click();
+    await pages[0].waitForURL("/game/new");
     await pages[0].getByLabel("Game selection").selectOption("jamboree");
     await pages[0].getByLabel("Number of rounds").selectOption("5");
     await pages[0].getByRole("button", { name: "Create New Game" }).click();
     await pages[0].waitForURL(/\/game\//);
-    const lobbyUrl = pages[0].url();
 
-    await Promise.all(pages.slice(1).map((page) => page.goto(lobbyUrl)));
+    // Login only lives in memory, so reloading a page would log that player out. The other
+    // players log in after the game exists and open it from the home page's game list instead.
+    await Promise.all(
+      pages
+        .slice(1)
+        .map((page, index) =>
+          logInUser(page, credentials[index + 1][0], credentials[index + 1][1]),
+        ),
+    );
+    await Promise.all(
+      pages.slice(1).map((page) =>
+        page
+          .getByRole("listitem")
+          .filter({ hasText: "Jamboree Board Game" })
+          .first()
+          .getByRole("link", { name: /^A game of .+/ })
+          .click(),
+      ),
+    );
     await expect(pages[0].getByText("Rounds: 5")).toBeVisible();
     await expect(pages[0].getByRole("status")).toHaveText("Waiting for 3 more players to join.");
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeDisabled();
