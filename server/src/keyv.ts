@@ -60,6 +60,13 @@ export interface Repo<Value> {
    * @returns
    */
   clear: () => Promise<void>;
+
+  /**
+   * Removes the record stored under the given key.
+   * Does nothing if no record exists for that key.
+   * @returns
+   */
+  delete: (key: string) => Promise<void>;
 }
 
 /** Singleton initializer for databases */
@@ -159,6 +166,11 @@ export function createRepo<T = unknown>(repoName: string): Repo<T> {
       if (_store !== null) {
         await _store.clear();
       }
+    },
+
+    delete: async (key) => {
+      const store = getStore();
+      await store.delete(key);
     },
   };
 }
