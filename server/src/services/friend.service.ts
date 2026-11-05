@@ -117,9 +117,9 @@ export async function sendFriendRequest(fromId: string, toId: string): Promise<s
     sentBy: fromId,
     sentTo: toId,
     status: "pending",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   };
-  
+
   await FriendRequestRepo.set(key, record);
   return key;
 }
@@ -147,7 +147,7 @@ export async function getFriendInfo(userId: string): Promise<FriendRequestInfo> 
   return {
     friends: await Promise.all(friendIds.map((id) => toSafeUserInfoById(id))),
     incomingRequests: await Promise.all(incomingRequests.map((record) => toFriendRequest(record))),
-    outgoingRequests: await Promise.all(outgoingRequests.map((record) => toFriendRequest(record)))
+    outgoingRequests: await Promise.all(outgoingRequests.map((record) => toFriendRequest(record))),
   };
 }
 

@@ -46,7 +46,9 @@ describe("friend requests with auth", () => {
   });
 
   it("rejects a request without credentials or payload", () => {
-    expect(withAuth(zFriendUsernameRequest).safeParse({ payload: { username: "user1" } })).toMatchObject({
+    expect(
+      withAuth(zFriendUsernameRequest).safeParse({ payload: { username: "user1" } }),
+    ).toMatchObject({
       success: false,
     });
     expect(withAuth(zFriendRequestAction).safeParse({ auth })).toMatchObject({ success: false });
