@@ -201,12 +201,10 @@ export interface AchievementProgressRecord {
  * - `sentTo`: user id of the receiver
  * - `status`: pending, accepted, or declined
  * - `createdAt`: when the request was sent
- * - `respondedAt`: when it was accepted or declined
  */
 export interface FriendRequestRecord {
   sentBy: RecordId; // References User records
   sentTo: RecordId; // References User records
   status: FriendRequestStatus;
   createdAt: DateISO;
-  respondedAt?: DateISO;
 }

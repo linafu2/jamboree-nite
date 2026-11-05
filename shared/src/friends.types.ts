@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SafeUserInfo } from "./user.types.ts";
 
 /**
@@ -32,3 +33,24 @@ export interface FriendRequestInfo {
   incomingRequests: FriendRequest[];
   outgoingRequests: FriendRequest[];
 }
+
+/*** TYPES USED IN THE FRIEND API ***/
+
+/**
+ * A request naming another player, used to send them a friend request or to
+ * remove them as a friend.
+ * - `username`: the username of the other player
+ */
+export type FriendUsernameRequest = z.infer<typeof zFriendUsernameRequest>;
+export const zFriendUsernameRequest = z.object({
+  username: z.string().min(1),
+});
+
+/**
+ * A request to accept, decline, or revoke a friend request.
+ * - `requestID`: the id of the friend request
+ */
+export type FriendRequestAction = z.infer<typeof zFriendRequestAction>;
+export const zFriendRequestAction = z.object({
+  requestID: z.string().min(1),
+});

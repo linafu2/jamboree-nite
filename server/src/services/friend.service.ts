@@ -4,8 +4,8 @@ import type { FriendRequestRecord } from "../models.ts";
 import { recordAchievementProgress } from "./achievement.service.ts";
 
 /**
- * The key for a player's friend request. using the same key would prevent the player from sending 
- * the same request to one player or if they already have a request from that player. 
+ * The key for a friend request between two players. The ids are sorted, so
+ * both players get the same key no matter who sent the request.
  */
 export function friendKey(userId1: string, userId2: string): string {
   const [user1, user2] = [userId1, userId2].sort();
@@ -16,11 +16,7 @@ export function friendKey(userId1: string, userId2: string): string {
  * Gets the specific friend request that between the given key.
  */
 export async function getFriendRecord(key: string): Promise<FriendRequestRecord | null> {
-  try {
-    return await FriendRequestRepo.get(key);
-  } catch (error) {
-    return null;
-  }
+  return await FriendRequestRepo.find(key);
 }
 
 /**
@@ -108,7 +104,7 @@ export async function sendFriendRequest(fromId: string, toId: string): Promise<s
     sentTo: toId,
     status: "pending",
     createdAt: new Date().toISOString()
-  }
+  };
   
   await FriendRequestRepo.set(key, record);
   return key;
@@ -132,7 +128,7 @@ export async function getFriendInfo(userId: string): Promise<FriendRequestInfo> 
     friends: await Promise.all(friendIds.map((id) => toSafeUserInfoById(id))),
     incomingRequests: await Promise.all(incomingRequests.map((record) => toFriendRequest(record))),
     outgoingRequests: await Promise.all(outgoingRequests.map((record) => toFriendRequest(record)))
-  }
+  };
 }
 
 /**

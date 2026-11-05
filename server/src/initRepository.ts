@@ -19,6 +19,7 @@ import { recordAchievementProgress } from "./services/achievement.service.ts";
 import { activityKey } from "./services/activity.service.ts";
 import { createChat } from "./services/chat.service.ts";
 import { createUser, updateUser } from "./services/user.service.ts";
+import { acceptFriendRequest, sendFriendRequest } from "./services/friend.service.ts";
 
 /** Reset stored games with example data. */
 async function resetStoredGames() {
@@ -113,11 +114,15 @@ async function resetStoredUsers() {
   await createUser("user1", "pwd1111", new Date());
   await createUser("user2", "pwd2222", new Date());
   await createUser("user3", "pwd3333", new Date());
+  await createUser("user4", "pwd4444", new Date());
+  await createUser("user5", "pwd5555", new Date());
 
   await updateUser("user0", { display: "The Knight Of Games" });
   await updateUser("user1", { display: "Yāo" });
   await updateUser("user2", { display: "Sénior Dos" });
   await updateUser("user3", { display: "Frau Drei" });
+  await updateUser("user4", { display: "John" });
+  await updateUser("user5", { display: "Sam" });
 }
 
 /**
@@ -189,8 +194,7 @@ async function resetStoredProfiles() {
 /**
  * Reset the progress that other features report, with example data: user0 has
  * made 5 friends, user1 has made 2, and user2 has won a tournament. (The
- * friends and tournaments features will record this themselves; until then,
- * these examples show what the achievements look like.)
+ * friends and tournaments features will record this themselves)
  */
 async function resetStoredAchievementProgress() {
   const dayMs = 24 * 60 * 60 * 1000;
@@ -201,6 +205,28 @@ async function resetStoredAchievementProgress() {
   await recordAchievementProgress(user0id, "social-butterfly", 5, daysAgo(8));
   await recordAchievementProgress(user1id, "social-butterfly", 2, daysAgo(8));
   await recordAchievementProgress(user2id, "winner", 1, daysAgo(5));
+}
+
+/**
+ * Reset stored friendships with example data that matches the seeded
+ * achievement progress: user0 has 5 friends and user1 has 2.
+ */
+async function resetStoredFriendRequests() {
+  const id = async (username: string) => (await getUserByUsername(username))!.userId;
+  const befriend = async (from: string, to: string) => {
+    const key = await sendFriendRequest(await id(from), await id(to));
+    await acceptFriendRequest(key, await id(to));
+  };
+
+  await befriend("user0", "user1");
+  await befriend("user0", "user2");
+  await befriend("user0", "user3");
+  await befriend("user0", "user4");
+  await befriend("user0", "user5");
+  await befriend("user1", "user4");
+
+  await sendFriendRequest(await id("user3"), await id("user1")); // user1 incoming request
+  await sendFriendRequest(await id("user1"), await id("user5")); // user1 outgoing request
 }
 
 export async function resetEverythingToDefaults() {
@@ -222,4 +248,5 @@ export async function resetEverythingToDefaults() {
   await resetStoredActivities();
   await resetStoredProfiles();
   await resetStoredAchievementProgress();
+  await resetStoredFriendRequests();
 }
