@@ -1,6 +1,7 @@
 import type {
   ActivityOutcome,
   BoardGameLobbyConfig,
+  FriendRequestStatus,
   GameKey,
   OutcomeCounts,
   ProfileCustomization,
@@ -190,4 +191,22 @@ export interface AchievementProgressRecord {
   achievementId: string; // References the static achievement catalog
   progress: number;
   unlockedAt?: DateISO;
+}
+
+/**
+ * Represents a friend request (and, once accepted, a friendship) in the
+ * database. Stored under the key `${userIdA}:${userIdB}` with the two ids
+ * sorted, so there is at most one record per pair of users.
+ * - `sentBy`: user id of the sender
+ * - `sentTo`: user id of the receiver
+ * - `status`: pending, accepted, or declined
+ * - `createdAt`: when the request was sent
+ * - `respondedAt`: when it was accepted or declined
+ */
+export interface FriendRequestRecord {
+  sentBy: RecordId; // References User records
+  sentTo: RecordId; // References User records
+  status: FriendRequestStatus;
+  createdAt: DateISO;
+  respondedAt?: DateISO;
 }
