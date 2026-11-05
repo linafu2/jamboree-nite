@@ -1,6 +1,16 @@
 div.gameContainer {
   display: grid;
   height: var(--content-vh);
-  overflow-y: clip;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  gap: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  div.gameContainer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 0.38fr);
+    gap: 0.25rem;
+  }
 }
