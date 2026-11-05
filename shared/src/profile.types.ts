@@ -1,7 +1,16 @@
 import { z } from "zod";
+import { type AchievementStatus } from "./achievement.types.ts";
+import { type ActivityInfo } from "./activity.types.ts";
+import { type StatisticsInfo } from "./statistics.types.ts";
+import { type SafeUserInfo } from "./user.types.ts";
 
 export const MAX_BIO_LENGTH = 300;
+export const MAX_AVATAR_URL_LENGTH = 2048;
 export const MAX_SHOWCASED_ACHIEVEMENTS = 5;
+
+/** The profile themes a player can choose from. Having no theme is the default look. */
+export const PROFILE_THEMES = ["ocean", "forest", "sunset", "midnight"] as const;
+export type ProfileTheme = (typeof PROFILE_THEMES)[number];
 
 /**
  * Which items a player has chosen to show on their profile. Each item has to
@@ -36,3 +45,37 @@ export interface ProfileDetails {
   avatar?: string;
   customization: ProfileCustomization;
 }
+
+/**
+ * Everything shown on a player's profile page.
+ * - `user`: who the profile belongs to
+ * - `details`: their bio, avatar, and customization
+ * - `statistics`: their statistics summary
+ * - `achievements`: the full catalog with their progress on each
+ * - `recentActivity`: their most recently completed activities, newest first
+ */
+export interface ProfileInfo {
+  user: SafeUserInfo;
+  details: ProfileDetails;
+  statistics: StatisticsInfo;
+  achievements: AchievementStatus[];
+  recentActivity: ActivityInfo[];
+}
+
+/*** TYPES USED IN THE PROFILE API ***/
+
+/**
+ * Represents allowed updates to a profile. Absent fields are left unchanged,
+ * a `null` avatar removes the avatar, and a `null` theme goes back to the
+ * default theme. The display name is changed with `UserUpdateRequest`.
+ */
+export type ProfileUpdateRequest = z.infer<typeof zProfileUpdateRequest>;
+export const zProfileUpdateRequest = z.object({
+  bio: z.string().max(MAX_BIO_LENGTH).optional(),
+  avatar: z
+    .url({ protocol: /^https?$/ })
+    .max(MAX_AVATAR_URL_LENGTH)
+    .nullable()
+    .optional(),
+  theme: z.enum(PROFILE_THEMES).nullable().optional(),
+});

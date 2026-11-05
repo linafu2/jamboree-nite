@@ -2,20 +2,40 @@ import { z } from "zod";
 import { zGameKey } from "./game.types.ts";
 
 /**
- * A statistic that an achievement can be measured against. These are the
- * counters on `StatisticsInfo`:
+ * The metrics that come from `StatisticsInfo`. They are worked out by
+ * replaying the player's activities.
  * - `played`, `wins`, `losses`, `draws`: the matching `OutcomeCounts` field
  * - `bestWinStreak`: `StatisticsInfo.bestWinStreak`
  */
+export type StatisticMetric = z.infer<typeof zStatisticMetric>;
+export const zStatisticMetric = z.enum(["played", "wins", "losses", "draws", "bestWinStreak"]);
+
+/**
+ * The metrics that are reported by the feature they belong to, because they
+ * are not part of the statistics. That feature records the player's progress
+ * (see `recordAchievementProgress` on the server) when it happens.
+ * - `friends`: how many friends the player has
+ * - `tournamentWins`: how many tournaments the player has won
+ * - `themeChanges`: how many times the player has changed their profile theme
+ */
+export type EventMetric = z.infer<typeof zEventMetric>;
+export const zEventMetric = z.enum(["friends", "tournamentWins", "themeChanges"]);
+
+/**
+ * A value that an achievement can be measured against.
+ */
 export type AchievementMetric = z.infer<typeof zAchievementMetric>;
-export const zAchievementMetric = z.enum(["played", "wins", "losses", "draws", "bestWinStreak"]);
+export const zAchievementMetric = z.union([zStatisticMetric, zEventMetric]);
+
+/** The metrics that count matches, so they can be limited to one game. */
+const COUNT_METRICS: AchievementMetric[] = ["played", "wins", "losses", "draws"];
 
 /**
  * The requirement to unlock an achievement: the player's value for `metric`
  * has to reach `target`.
- * - `metric`: which statistic to measure
- * - `game`: if present, measure only within that game (not allowed for
- *   `bestWinStreak`, which is tracked across all games)
+ * - `metric`: which value to measure
+ * - `game`: if present, measure only within that game (only allowed for
+ *   `played`, `wins`, `losses` and `draws`)
  * - `target`: the value that unlocks the achievement
  */
 export type AchievementCondition = z.infer<typeof zAchievementCondition>;
@@ -25,8 +45,8 @@ export const zAchievementCondition = z
     game: zGameKey.optional(),
     target: z.int().gte(1),
   })
-  .refine((c) => c.game === undefined || c.metric !== "bestWinStreak", {
-    message: "bestWinStreak cannot be limited to one game",
+  .refine((c) => c.game === undefined || COUNT_METRICS.includes(c.metric), {
+    message: "Only played, wins, losses, and draws can be limited to one game",
   });
 
 /**
@@ -74,4 +94,13 @@ export interface AchievementProgressInfo {
   achievementId: string;
   progress: number;
   unlockedAt: Date | null;
+}
+
+/**
+ * An achievement along with a player's progress toward it, as displayed on
+ * the profile.
+ */
+export interface AchievementStatus {
+  definition: AchievementDefinition;
+  progress: AchievementProgressInfo;
 }

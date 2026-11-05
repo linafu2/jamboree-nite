@@ -174,7 +174,10 @@ export interface StatisticsRecord {
 }
 
 /**
- * Represents a user's progress toward one achievement in the database.
+ * Represents a user's progress toward one achievement in the database. Only
+ * achievements whose metric is reported by another feature (`friends`,
+ * `tournamentWins`, `themeChanges`) are stored; the rest are calculated from
+ * the user's `ActivityRecord`s.
  * Stored under the key `${achievementId}:${userId}`, so there is at most one
  * per user per achievement.
  * - `userId`: the user making progress

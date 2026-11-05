@@ -257,12 +257,20 @@ Design decisions:
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
-  written in the codebase (task 21); only each player's `AchievementProgress`
-  is stored. Conditions are a `metric` (`played`, `wins`, `losses`, `draws`,
-  `bestWinStreak`), an optional `game`, and a `target`, so new achievements
-  need no new code.
-- **Achievements unlock once.** `unlockedAt` is set the first time progress
-  reaches the target and is never cleared, even if progress is recalculated.
+  written in `shared/src/achievement.catalog.ts` (task 21). There are six:
+  First Win (win 1 match), Hot Streak (win 3 matches in a row), Veteran
+  (complete 25 matches), Social Butterfly (add 5 friends), Winner (win 1
+  tournament), and Customizer (change the profile theme for the first time).
+  Conditions are a `metric`, an optional `game`, and a `target`.
+- **Two kinds of metric.** `played`, `wins`, `losses`, `draws`, and
+  `bestWinStreak` come from the player's activities, so their progress is
+  calculated on demand and never stored. `friends`, `tournamentWins`, and
+  `themeChanges` are reported by the feature they belong to, which calls
+  `recordAchievementProgress` or `incrementAchievementProgress` on the server;
+  only these are stored as `AchievementProgress`.
+- **Achievements unlock automatically, once.** `unlockedAt` is set the first
+  time progress reaches the target and is never cleared, even if progress
+  later goes down (for example, a friend is removed) or is recalculated.
 
 ### Tournament models
 

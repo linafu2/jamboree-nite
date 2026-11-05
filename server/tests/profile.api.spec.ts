@@ -1,0 +1,404 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import supertest, { type Response } from "supertest";
+import {
+  ACHIEVEMENT_CATALOG,
+  type AchievementProgressInfo,
+  type ActivityInfo,
+  type ProfileInfo,
+} from "@gamenite/shared";
+import { app } from "../src/app.ts";
+import { ActivityRepo } from "../src/repository.ts";
+import { activityKey } from "../src/services/activity.service.ts";
+import { getUserByUsername } from "../src/services/auth.service.ts";
+
+let response: Response;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const auth0 = { username: "user0", password: "pwd0000" };
+const auth1 = { username: "user1", password: "pwd1111" };
+const auth3 = { username: "user3", password: "pwd3333" };
+
+/** The ids of the unlocked achievements in a profile, sorted */
+function unlockedIds({ achievements }: ProfileInfo): string[] {
+  return achievements
+    .filter(({ progress }) => progress.unlockedAt !== null)
+    .map(({ definition }) => definition.id)
+    .sort();
+}
+
+/** The progress object for each achievement in a profile, by id */
+function progressById({ achievements }: ProfileInfo): { [id: string]: AchievementProgressInfo } {
+  return Object.fromEntries(
+    achievements.map(({ definition, progress }) => [definition.id, progress]),
+  );
+}
+
+/** Whether a date is within a minute of the given number of days ago */
+function isDaysAgo(date: Date | string | null, days: number): boolean {
+  if (date === null) return false;
+  return Math.abs(new Date(date).getTime() - (Date.now() - days * DAY_MS)) < 60 * 1000;
+}
+
+describe("GET /api/profile/:username", () => {
+  it("should 404 for nonexistent users", async () => {
+    response = await supertest(app).get(`/api/profile/${randomUUID().toString()}`);
+    expect(response.status).toBe(404);
+    expect(response.body).toStrictEqual({ error: "User not found" });
+  });
+
+  it("should return who the profile belongs to and their bio", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.status).toBe(200);
+    expect(response.body.user).toStrictEqual({
+      username: "user0",
+      display: "The Knight Of Games",
+      createdAt: expect.anything(),
+    });
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.avatar).toBeUndefined();
+  });
+
+  it("should calculate statistics from the seeded matches", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.statistics).toMatchObject({
+      overall: { played: 11, wins: 9, losses: 2, draws: 0 },
+      byGame: {
+        nim: { played: 9, wins: 8, losses: 1, draws: 0 },
+        guess: { played: 2, wins: 1, losses: 1, draws: 0 },
+      },
+      currentWinStreak: 4,
+      bestWinStreak: 4,
+    });
+    expect(isDaysAgo((response.body as ProfileInfo).statistics.lastActivityAt, 9)).toBe(true);
+
+    response = await supertest(app).get("/api/profile/user1");
+    expect(response.body.statistics).toMatchObject({
+      overall: { played: 7, wins: 1, losses: 5, draws: 1 },
+      currentWinStreak: 0,
+      bestWinStreak: 1,
+    });
+  });
+
+  it("should list the five most recent activities, newest first, with opponents", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    const recent = response.body.recentActivity as ActivityInfo[];
+    expect(
+      recent.map((a) => `${a.type}:${a.outcome}:${a.opponents.map((o) => o.display)}`),
+    ).toStrictEqual([
+      "nim:win:Sénior Dos",
+      "nim:win:Yāo",
+      "guess:win:Sénior Dos",
+      "nim:win:Yāo",
+      "nim:loss:Sénior Dos",
+    ]);
+    const times = recent.map((a) => new Date(a.completedAt).getTime());
+    expect(times).toStrictEqual([...times].sort((a, b) => b - a));
+    expect(recent[0].metrics).toStrictEqual({ moves: 15, durationSeconds: 225 });
+  });
+
+  it("should only include the user's own activities", async () => {
+    const user1 = (await getUserByUsername("user1"))!.userId;
+    response = await supertest(app).get("/api/profile/user1");
+    expect(response.body.recentActivity).toHaveLength(5);
+    for (const activity of response.body.recentActivity as ActivityInfo[]) {
+      expect(activity.activityId.endsWith(`:${user1}`)).toBe(true);
+      expect(activity.opponents.map((o) => o.username)).not.toContain("user1");
+    }
+  });
+
+  it("should include every catalog achievement in catalog order", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    expect((response.body as ProfileInfo).achievements.map((a) => a.definition.id)).toStrictEqual(
+      ACHIEVEMENT_CATALOG.map(({ id }) => id),
+    );
+  });
+
+  it("should unlock the right achievements for the seeded data", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual([
+      "first-win",
+      "hot-streak",
+      "social-butterfly",
+    ]);
+
+    response = await supertest(app).get("/api/profile/user1");
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual(["first-win"]);
+
+    response = await supertest(app).get("/api/profile/user2");
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual(["first-win", "winner"]);
+  });
+
+  it("should show partial progress on locked achievements", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    const progress0 = progressById(response.body as ProfileInfo);
+    expect(progress0["veteran"]).toMatchObject({ progress: 11, unlockedAt: null });
+    expect(progress0["winner"]).toMatchObject({ progress: 0, unlockedAt: null });
+    expect(progress0["customizer"]).toMatchObject({ progress: 0, unlockedAt: null });
+
+    response = await supertest(app).get("/api/profile/user1");
+    const progress1 = progressById(response.body as ProfileInfo);
+    expect(progress1["hot-streak"]).toMatchObject({ progress: 1, unlockedAt: null });
+    expect(progress1["veteran"]).toMatchObject({ progress: 7, unlockedAt: null });
+    expect(progress1["social-butterfly"]).toMatchObject({ progress: 2, unlockedAt: null });
+  });
+
+  it("should unlock each achievement when its target was first reached", async () => {
+    response = await supertest(app).get("/api/profile/user0");
+    const progress = progressById(response.body as ProfileInfo);
+    expect(isDaysAgo(progress["first-win"].unlockedAt, 20)).toBe(true);
+    // The third win in a row, even though the best streak later grew to four
+    expect(isDaysAgo(progress["hot-streak"].unlockedAt, 15)).toBe(true);
+    expect(isDaysAgo(progress["social-butterfly"].unlockedAt, 8)).toBe(true);
+  });
+
+  it("should show an empty profile for a user who has never played or edited their profile", async () => {
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.status).toBe(200);
+    expect(response.body.details).toStrictEqual({
+      bio: "",
+      customization: { badges: [], showcase: [], decorations: [] },
+    });
+    expect(response.body.statistics).toStrictEqual({
+      overall: { played: 0, wins: 0, losses: 0, draws: 0 },
+      byGame: {},
+      currentWinStreak: 0,
+      bestWinStreak: 0,
+      xp: 0,
+      lastActivityAt: null,
+    });
+    expect(response.body.recentActivity).toStrictEqual([]);
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual([]);
+    expect(progressById(response.body as ProfileInfo)["first-win"]).toMatchObject({ progress: 0 });
+  });
+
+  it("should update statistics, the activity feed, and achievements when an activity is recorded", async () => {
+    const user3 = (await getUserByUsername("user3"))!.userId;
+    const user1 = (await getUserByUsername("user1"))!.userId;
+    const completedAt = new Date(Date.now() - 60 * 1000).toISOString();
+    await ActivityRepo.set(activityKey("new-match", user3), {
+      userId: user3,
+      gameId: "new-match",
+      type: "guess",
+      outcome: "win",
+      metrics: { guesses: 3 },
+      opponents: [user1],
+      startedAt: completedAt,
+      completedAt,
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.statistics).toMatchObject({
+      overall: { played: 1, wins: 1, losses: 0, draws: 0 },
+      byGame: { guess: { played: 1, wins: 1, losses: 0, draws: 0 } },
+      currentWinStreak: 1,
+      bestWinStreak: 1,
+      lastActivityAt: completedAt,
+    });
+    expect(response.body.recentActivity).toHaveLength(1);
+    expect(response.body.recentActivity[0]).toMatchObject({
+      type: "guess",
+      outcome: "win",
+      opponents: [{ username: "user1" }],
+    });
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual(["first-win"]);
+    expect(progressById(response.body as ProfileInfo)["hot-streak"]).toMatchObject({
+      progress: 1,
+      unlockedAt: null,
+    });
+    expect(progressById(response.body as ProfileInfo)["veteran"]).toMatchObject({ progress: 1 });
+  });
+
+  it("should not count a game twice if it is recorded twice", async () => {
+    const user0 = (await getUserByUsername("user0"))!.userId;
+    const key = activityKey("seed-match-12", user0);
+    const record = (await ActivityRepo.find(key))!;
+    await ActivityRepo.set(key, record);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.statistics.overall).toStrictEqual({
+      played: 11,
+      wins: 9,
+      losses: 2,
+      draws: 0,
+    });
+  });
+});
+
+describe("POST /api/profile/:username", () => {
+  it("should return 400 on ill-formed payloads", async () => {
+    const bad = [
+      4,
+      { bio: "x".repeat(301) },
+      { bio: 5 },
+      { avatar: "javascript:alert(1)" },
+      { avatar: "not a link" },
+      { avatar: 3 },
+      { theme: "neon" },
+      { theme: 3 },
+    ];
+    for (const payload of bad) {
+      response = await supertest(app).post("/api/profile/user0").send({ auth: auth0, payload });
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ payload: { bio: "hi" } });
+    expect(response.status).toBe(400);
+  });
+
+  it("should reject invalid authorization", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: { ...auth0, password: "wrong" }, payload: { bio: "hacked" } });
+    expect(response.status).toBe(403);
+  });
+
+  it("requires the authorization to match the route", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth1, payload: { bio: "hacked" } });
+    expect(response.status).toBe(403);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+  });
+
+  it("should change the bio and keep it for later requests", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth0, payload: { bio: "A brand new bio" } });
+    expect(response.status).toBe(200);
+    expect(response.body.bio).toBe("A brand new bio");
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("A brand new bio");
+  });
+
+  it("should set an avatar, keep it when only the bio changes, and remove it with null", async () => {
+    const avatar = "https://example.com/me.png";
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { avatar } });
+    expect(response.body.avatar).toBe(avatar);
+
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { bio: "Hello" } });
+    expect(response.body).toMatchObject({ bio: "Hello", avatar });
+
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { avatar: null } });
+    expect(response.body.avatar).toBeUndefined();
+    expect(response.body.bio).toBe("Hello");
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.avatar).toBeUndefined();
+  });
+
+  it("should not change anyone else's profile or the user's statistics", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth0, payload: { bio: "Changed", avatar: "https://example.com/a.png" } });
+
+    response = await supertest(app).get("/api/profile/user1");
+    expect(response.body.details.bio).toBe("Always up for a round of Number Guesser.");
+    expect(response.body.details.avatar).toBeUndefined();
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.statistics.overall.played).toBe(11);
+    expect(unlockedIds(response.body as ProfileInfo)).toHaveLength(3);
+  });
+
+  it("should set a theme, keep it when other things change, and go back to the default with null", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { theme: "ocean" } });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.theme).toBe("ocean");
+
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { bio: "Hello" } });
+    expect(response.body).toMatchObject({ bio: "Hello", customization: { theme: "ocean" } });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization.theme).toBe("ocean");
+
+    response = await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { theme: null } });
+    expect(response.body.customization.theme).toBeUndefined();
+    expect(response.body.bio).toBe("Hello");
+  });
+
+  it("should unlock Customizer the first time the theme is changed", async () => {
+    response = await supertest(app).get("/api/profile/user3");
+    expect(progressById(response.body as ProfileInfo)["customizer"]).toMatchObject({
+      progress: 0,
+      unlockedAt: null,
+    });
+
+    await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { theme: "forest" } });
+
+    response = await supertest(app).get("/api/profile/user3");
+    const customizer = progressById(response.body as ProfileInfo)["customizer"];
+    expect(customizer.progress).toBe(1);
+    expect(isDaysAgo(customizer.unlockedAt, 0)).toBe(true);
+    expect(unlockedIds(response.body as ProfileInfo)).toStrictEqual(["customizer"]);
+  });
+
+  it("should unlock Customizer only once, keeping the first unlock time", async () => {
+    await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { theme: "forest" } });
+    response = await supertest(app).get("/api/profile/user3");
+    const first = progressById(response.body as ProfileInfo)["customizer"].unlockedAt;
+
+    await supertest(app)
+      .post("/api/profile/user3")
+      .send({ auth: auth3, payload: { theme: "sunset" } });
+    response = await supertest(app).get("/api/profile/user3");
+    expect(progressById(response.body as ProfileInfo)["customizer"]).toMatchObject({
+      progress: 2,
+      unlockedAt: first,
+    });
+  });
+
+  it("should only count real theme changes toward Customizer", async () => {
+    const theme = (payload: object) =>
+      supertest(app).post("/api/profile/user3").send({ auth: auth3, payload });
+    const customizerProgress = async () => {
+      response = await supertest(app).get("/api/profile/user3");
+      return progressById(response.body as ProfileInfo)["customizer"].progress;
+    };
+
+    // Choosing the default theme when already on it is not a change
+    await theme({ theme: null });
+    expect(await customizerProgress()).toBe(0);
+
+    await theme({ theme: "midnight" });
+    expect(await customizerProgress()).toBe(1);
+
+    // Neither is saving the same theme again, or editing other things
+    await theme({ theme: "midnight", bio: "Same theme" });
+    await theme({ bio: "Only the bio", avatar: "https://example.com/a.png" });
+    expect(await customizerProgress()).toBe(1);
+  });
+
+  it("should keep the bio when the display name is changed through the user api", async () => {
+    await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth0, payload: { bio: "Still here" } });
+    response = await supertest(app)
+      .post("/api/user/user0")
+      .send({ auth: auth0, payload: { display: "Sir Games" } });
+    expect(response.status).toBe(200);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.user.display).toBe("Sir Games");
+    expect(response.body.details.bio).toBe("Still here");
+  });
+});

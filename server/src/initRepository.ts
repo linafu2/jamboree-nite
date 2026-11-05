@@ -1,15 +1,21 @@
 import { randomUUID } from "node:crypto";
+import type { GameKey } from "@gamenite/shared";
 import { getUserByUsername } from "./services/auth.service.ts";
 import {
+  AchievementProgressRepo,
+  ActivityRepo,
   AuthRepo,
   ChatRepo,
   CommentRepo,
   GameRepo,
   MessageRepo,
+  ProfileRepo,
   ThreadRepo,
   UserRepo,
 } from "./repository.ts";
 import type { GameRecord, ThreadRecord } from "./models.ts";
+import { recordAchievementProgress } from "./services/achievement.service.ts";
+import { activityKey } from "./services/activity.service.ts";
 import { createChat } from "./services/chat.service.ts";
 import { createUser, updateUser } from "./services/user.service.ts";
 
@@ -113,16 +119,105 @@ async function resetStoredUsers() {
   await updateUser("user3", { display: "Frau Drei" });
 }
 
+/**
+ * Seeded matches between the example users, oldest first. They give the
+ * profile's statistics, recent activity, and achievements something to show:
+ * user0 has plenty of wins, user1 has lost a lot, user2 is in between, and
+ * user3 has never played.
+ */
+const SEEDED_MATCHES: {
+  type: GameKey;
+  daysAgo: number;
+  players: string[];
+  winner: string | null;
+}[] = [
+  { type: "nim", daysAgo: 20, players: ["user0", "user1"], winner: "user0" },
+  { type: "nim", daysAgo: 19, players: ["user0", "user2"], winner: "user0" },
+  { type: "guess", daysAgo: 18, players: ["user0", "user1"], winner: "user1" },
+  { type: "nim", daysAgo: 17, players: ["user0", "user1"], winner: "user0" },
+  { type: "nim", daysAgo: 16, players: ["user0", "user2"], winner: "user0" },
+  { type: "nim", daysAgo: 15, players: ["user0", "user1"], winner: "user0" },
+  { type: "guess", daysAgo: 14, players: ["user1", "user2"], winner: null },
+  { type: "nim", daysAgo: 13, players: ["user0", "user2"], winner: "user2" },
+  { type: "nim", daysAgo: 12, players: ["user0", "user1"], winner: "user0" },
+  { type: "guess", daysAgo: 11, players: ["user0", "user2"], winner: "user0" },
+  { type: "nim", daysAgo: 10, players: ["user0", "user1"], winner: "user0" },
+  { type: "nim", daysAgo: 9, players: ["user0", "user2"], winner: "user0" },
+];
+
+/** Reset stored activities with the seeded matches. */
+async function resetStoredActivities() {
+  const now = new Date().getTime();
+  const dayMs = 24 * 60 * 60 * 1000;
+  for (const [i, { type, daysAgo, players, winner }] of SEEDED_MATCHES.entries()) {
+    const gameId = `seed-match-${String(i + 1).padStart(2, "0")}`;
+    const completedAt = new Date(now - daysAgo * dayMs);
+    const ids = await Promise.all(
+      players.map(async (name) => (await getUserByUsername(name))!.userId),
+    );
+    for (const [p, username] of players.entries()) {
+      await ActivityRepo.set(activityKey(gameId, ids[p]), {
+        userId: ids[p],
+        gameId,
+        type,
+        outcome: winner === null ? "draw" : winner === username ? "win" : "loss",
+        metrics: { moves: 4 + i, durationSeconds: 60 + 15 * i },
+        opponents: ids.filter((_, o) => o !== p),
+        startedAt: new Date(completedAt.getTime() - 10 * 60 * 1000).toISOString(),
+        completedAt: completedAt.toISOString(),
+      });
+    }
+  }
+}
+
+/** Reset stored profiles with example data */
+async function resetStoredProfiles() {
+  const user0id = (await getUserByUsername("user0"))!.userId;
+  const user1id = (await getUserByUsername("user1"))!.userId;
+  const customization = { badges: [], showcase: [], decorations: [] };
+  await ProfileRepo.set(user0id, {
+    bio: "Nim enthusiast and proud knight of games.",
+    customization,
+  });
+  await ProfileRepo.set(user1id, {
+    bio: "Always up for a round of Number Guesser.",
+    customization,
+  });
+}
+
+/**
+ * Reset the progress that other features report, with example data: user0 has
+ * made 5 friends, user1 has made 2, and user2 has won a tournament. (The
+ * friends and tournaments features will record this themselves; until then,
+ * these examples show what the achievements look like.)
+ */
+async function resetStoredAchievementProgress() {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const daysAgo = (days: number) => new Date(new Date().getTime() - days * dayMs);
+  const user0id = (await getUserByUsername("user0"))!.userId;
+  const user1id = (await getUserByUsername("user1"))!.userId;
+  const user2id = (await getUserByUsername("user2"))!.userId;
+  await recordAchievementProgress(user0id, "social-butterfly", 5, daysAgo(8));
+  await recordAchievementProgress(user1id, "social-butterfly", 2, daysAgo(8));
+  await recordAchievementProgress(user2id, "winner", 1, daysAgo(5));
+}
+
 export async function resetEverythingToDefaults() {
+  await AchievementProgressRepo.clear();
+  await ActivityRepo.clear();
   await AuthRepo.clear();
   await ChatRepo.clear();
   await CommentRepo.clear();
   await GameRepo.clear();
   await MessageRepo.clear();
+  await ProfileRepo.clear();
   await ThreadRepo.clear();
   await UserRepo.clear();
 
   await resetStoredUsers();
   await resetStoredThreads();
   await resetStoredGames();
+  await resetStoredActivities();
+  await resetStoredProfiles();
+  await resetStoredAchievementProgress();
 }

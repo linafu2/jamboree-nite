@@ -6,7 +6,7 @@
 export interface ErrorMsg {
   error: string;
 }
-
+export * from "./achievement.catalog.ts";
 export * from "./achievement.types.ts";
 export * from "./activity.types.ts";
 export * from "./auth.types.ts";
