@@ -8,6 +8,7 @@ import Layout from "./components/Layout.tsx";
 import Home from "./pages/Home.tsx";
 import ThreadList from "./pages/ThreadList.tsx";
 import Profile from "./pages/Profile.tsx";
+import EditProfile from "./pages/EditProfile.tsx";
 import { io } from "socket.io-client";
 import type { GameSocket } from "./util/types.ts";
 import LoggedInRoute from "./components/LoggedInRoute.tsx";
@@ -69,6 +70,7 @@ export default function App() {
             <Route path="/game/new" element={<NewGame />} />
             <Route path="/game/:gameId" element={<Game />} />
             <Route path="/profile/:username" element={<Profile />} />
+            <Route path="/profile/:username/edit" element={<EditProfile />} />
             <Route path="/*" element={<NoSuchRoute />} />
           </Route>
         </Routes>

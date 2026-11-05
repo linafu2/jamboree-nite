@@ -1,0 +1,166 @@
+/* Styles shared by the profile overview and edit pages */
+
+/* Themes: a theme sets the accent color that the profile's highlights use.
+   The default look has no data-profile-theme, so it uses the fallbacks. */
+[data-profile-theme="ocean"] {
+  --profile-accent: oklch(0.55 0.12 230);
+  --profile-tint: oklch(0.95 0.03 230);
+}
+
+[data-profile-theme="forest"] {
+  --profile-accent: oklch(0.5 0.12 150);
+  --profile-tint: oklch(0.95 0.03 150);
+}
+
+[data-profile-theme="sunset"] {
+  --profile-accent: oklch(0.62 0.17 45);
+  --profile-tint: oklch(0.96 0.04 60);
+}
+
+[data-profile-theme="midnight"] {
+  --profile-accent: oklch(0.4 0.14 280);
+  --profile-tint: oklch(0.93 0.03 280);
+}
+
+.profileHeader {
+  padding: 0.75rem;
+  border-left: 0.35rem solid var(--profile-accent, transparent);
+  border-radius: 0.25rem;
+  background-color: var(--profile-tint, transparent);
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.avatar {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background-color: var(--profile-accent, oklch(0.55 0.1 260));
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.statTiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.statTile {
+  min-width: 6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--gray-background);
+  text-align: center;
+}
+
+.statValue {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.plainList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement,
+.activityItem {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px dashed black;
+}
+
+.achievementIcon {
+  width: 2.5rem;
+  flex-shrink: 0;
+  font-size: 1.75rem;
+  text-align: center;
+}
+
+.achievement.locked .achievementIcon {
+  filter: grayscale(1);
+}
+
+.achievement progress {
+  width: 12rem;
+}
+
+.unlockedTag {
+  color: oklch(0.45 0.1 140);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.outcome {
+  width: 3.5rem;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.outcome-win {
+  color: oklch(0.45 0.1 140);
+}
+
+.outcome-loss {
+  color: #b00020;
+}
+
+.outcome-draw {
+  color: var(--gray-foreground);
+}
+
+.editProfileColumns {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+
+.editProfileColumns > * {
+  flex: 1 1 20rem;
+}
+
+.previewPanel {
+  padding: 1rem;
+  border: 1px dashed var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--gray-background);
+}
+
+.inlineRow {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+}
+
+.buttonRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.primary:disabled {
+  color: oklch(0.9 0 0);
+  background-color: oklch(0.75 0 0);
+  cursor: not-allowed;
+}

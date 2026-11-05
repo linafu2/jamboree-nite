@@ -22,10 +22,14 @@ export async function getFriendRecord(key: string): Promise<FriendRequestRecord 
 /**
  * Gets all the records/requests involving the given player.
  */
-export async function getFriendInvolving(userId: string): Promise<{ key: string, record: FriendRequestRecord}[]> {
-  const keys = (await FriendRequestRepo.getAllKeys()).filter((key) => key.split(":").includes(userId));
+export async function getFriendInvolving(
+  userId: string,
+): Promise<{ key: string; record: FriendRequestRecord }[]> {
+  const keys = (await FriendRequestRepo.getAllKeys()).filter((key) =>
+    key.split(":").includes(userId),
+  );
   const records = await FriendRequestRepo.getMany(keys);
-  return records.map((record, i) => ({ key: keys[i], record}));
+  return records.map((record, i) => ({ key: keys[i], record }));
 }
 
 /**
@@ -62,7 +66,13 @@ export async function toSafeUserInfoById(userId: string): Promise<SafeUserInfo> 
 /**
  * Converts a stored friend request record into FriendRequest.
  */
-async function toFriendRequest({ key, record }: { key: string, record: FriendRequestRecord}): Promise<FriendRequest> {
+async function toFriendRequest({
+  key,
+  record,
+}: {
+  key: string;
+  record: FriendRequestRecord;
+}): Promise<FriendRequest> {
   return {
     requestID: key,
     sentBy: await toSafeUserInfoById(record.sentBy),
@@ -90,13 +100,17 @@ async function updateFriendCount(userId: string): Promise<void> {
  */
 export async function sendFriendRequest(fromId: string, toId: string): Promise<string> {
   if (fromId === toId) throw new Error("Cannot send friend request to yourself.");
-  
+
   const key = friendKey(fromId, toId);
   const existing = await getFriendRecord(key);
-  
+
   if (existing?.status === "accepted") throw new Error("Already friends.");
   if (existing?.status === "pending") {
-    throw new Error(existing.sentBy === fromId ? "Request already sent." : "This user already sent you a request.");
+    throw new Error(
+      existing.sentBy === fromId
+        ? "Request already sent."
+        : "This user already sent you a request.",
+    );
   }
 
   const record: FriendRequestRecord = {
@@ -119,10 +133,16 @@ export async function getFriendInfo(userId: string): Promise<FriendRequestInfo> 
   const records = await getFriendInvolving(userId);
 
   const friends = records.filter((record) => record.record.status === "accepted");
-  const incomingRequests = records.filter((record) => (record.record.status === "pending") && (record.record.sentBy !== userId));
-  const outgoingRequests = records.filter((record) => (record.record.status === "pending") && (record.record.sentBy === userId));
+  const incomingRequests = records.filter(
+    (record) => record.record.status === "pending" && record.record.sentBy !== userId,
+  );
+  const outgoingRequests = records.filter(
+    (record) => record.record.status === "pending" && record.record.sentBy === userId,
+  );
 
-  const friendIds = friends.map((record) => record.record.sentBy === userId ? record.record.sentTo : record.record.sentBy);
+  const friendIds = friends.map((record) =>
+    record.record.sentBy === userId ? record.record.sentTo : record.record.sentBy,
+  );
 
   return {
     friends: await Promise.all(friendIds.map((id) => toSafeUserInfoById(id))),
@@ -179,7 +199,8 @@ export async function acceptFriendRequest(key: string, userId: string): Promise<
 export async function deleteFriend(userId: string, friendId: string): Promise<void> {
   const key = friendKey(userId, friendId);
   const friend = await getFriendRecord(key);
-  if (friend?.status !== "accepted") throw new Error("Cannot delete someone that is not your friend.");
+  if (friend?.status !== "accepted")
+    throw new Error("Cannot delete someone that is not your friend.");
   await FriendRequestRepo.delete(key);
   await Promise.all([updateFriendCount(userId), updateFriendCount(friendId)]);
 }
