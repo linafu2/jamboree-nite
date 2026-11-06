@@ -21,6 +21,7 @@ const lobby = {
   rounds: 5 as const,
   boardLayoutId: "classic",
   characterIds: [null, null, null, null],
+  botCount: 0,
 };
 
 const socket = { id: "jamboree-test-socket" } as GameServerSocket;
@@ -108,5 +109,53 @@ describe("Jamboree socket moves", () => {
     };
     expect(secondRoll.view.currentPlayerIndex).toBe(2);
     expect(secondRoll.view.activityLog.at(-3)).toMatchObject({ playerIndex: 1, type: "roll" });
+  });
+
+  it("runs all consecutive bot turns after the host rolls", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const broadcasts: { room: string; event: string; payload: unknown }[] = [];
+    const io = {
+      to: (room: string) => ({
+        emit: (event: string, payload: unknown) => broadcasts.push({ room, event, payload }),
+      }),
+    } as unknown as GameServer;
+    const host = await getUserByUsername("user0");
+    if (!host) throw new Error("Missing test host user0");
+    const game = await createGame(host, "jamboree", new Date(), {
+      ...lobby,
+      botCount: 3,
+    });
+    await startGame(game.gameId, host);
+
+    await socketMakeMove(
+      socket,
+      io,
+    )({
+      auth: PLAYER_CREDENTIALS[0],
+      payload: { gameId: game.gameId, move: { type: "roll" } },
+    });
+
+    expect(logSocketError).not.toHaveBeenCalled();
+    const finalWatcherUpdate = broadcasts.filter(({ room }) => room === game.gameId).at(-1)
+      ?.payload as {
+      type: string;
+      view: {
+        phase: string;
+        players: { isBot: boolean }[];
+        activityLog: { type: string; playerIndex: number }[];
+      };
+    };
+    expect(finalWatcherUpdate).toMatchObject({
+      type: "jamboree",
+      view: {
+        phase: "minigame",
+        players: [{ isBot: false }, { isBot: true }, { isBot: true }, { isBot: true }],
+      },
+    });
+    expect(
+      finalWatcherUpdate.view.activityLog
+        .filter((entry) => entry.type === "roll")
+        .map(({ playerIndex }) => playerIndex),
+    ).toEqual([0, 1, 2, 3]);
   });
 });

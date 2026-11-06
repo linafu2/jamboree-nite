@@ -15,7 +15,12 @@ export default function JamboreeGame({
   userPlayerIndex,
   makeMove,
 }: GameProps<BoardGameView, BoardGameAction>) {
-  const activePlayer = players[view.currentPlayerIndex];
+  const getPlayerName = (playerIndex: number) => {
+    const human = players[playerIndex];
+    if (human) return human.display;
+    if (view.players[playerIndex]?.isBot) return `Bot ${playerIndex - players.length + 1}`;
+    return `Player ${playerIndex + 1}`;
+  };
   const isMyTurn = userPlayerIndex === view.currentPlayerIndex && view.phase === "turn";
   const lastRollEvent = [...view.activityLog].reverse().find((event) => event.type === "roll");
   const lastTurnEvents = lastRollEvent
@@ -23,7 +28,7 @@ export default function JamboreeGame({
     : [];
   const lastMoveEvent = lastTurnEvents.find((event) => event.type === "move");
   const lastCoinEvent = lastTurnEvents.find((event) => event.type === "coins");
-  const activePlayerName = activePlayer?.display ?? `Player ${view.currentPlayerIndex + 1}`;
+  const activePlayerName = getPlayerName(view.currentPlayerIndex);
 
   return (
     <section className="jamboreeGame" aria-label="Jamboree game">
@@ -36,7 +41,7 @@ export default function JamboreeGame({
         </div>
         <p className="jamboreeTurn" aria-live="polite">
           <span className="jamboreeTurnDot" />
-          {activePlayer?.display ?? `Player ${view.currentPlayerIndex + 1}`} is up
+          {activePlayerName} is up
         </p>
       </header>
 
@@ -45,10 +50,8 @@ export default function JamboreeGame({
           <h3>{view.phase === "turn" ? `${activePlayerName}'s turn` : "Round complete"}</h3>
           {lastRollEvent && lastMoveEvent ? (
             <p className="jamboreeRollResult" aria-live="polite">
-              {players[lastRollEvent.playerIndex]?.display ??
-                `Player ${lastRollEvent.playerIndex + 1}`}{" "}
-              rolled {lastRollEvent.value} and moved from space {lastMoveEvent.from + 1} to{" "}
-              {lastMoveEvent.to + 1}
+              {getPlayerName(lastRollEvent.playerIndex)} rolled {lastRollEvent.value} and moved from
+              space {lastMoveEvent.from + 1} to {lastMoveEvent.to + 1}
               {lastCoinEvent &&
                 `; ${lastCoinEvent.change > 0 ? "gained" : "lost"} ${Math.abs(lastCoinEvent.change)} coins`}
               .
@@ -141,7 +144,7 @@ export default function JamboreeGame({
                 {index + 1}
               </span>
               <div className="jamboreeScoreName">
-                <strong>{player?.display ?? `Player ${index + 1}`}</strong>
+                <strong>{getPlayerName(index)}</strong>
                 <span>{boardPlayer.characterId}</span>
               </div>
               <div className="jamboreeScoreStat" aria-label={`${boardPlayer.coins} coins`}>

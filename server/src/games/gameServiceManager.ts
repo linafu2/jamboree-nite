@@ -19,6 +19,9 @@ export interface GameServicer {
    */
   maxPlayers: number | null;
 
+  /** Count occupied human and automated seats for lobby capacity checks. */
+  seatCount: (humanPlayerCount: number, configuration?: unknown) => number;
+
   /** Whether joining the final seat should start the game automatically. */
   autoStartWhenFull: boolean;
 
@@ -72,6 +75,10 @@ export class GameService<State, View> implements GameServicer {
 
   get maxPlayers() {
     return this._logic.maxPlayers;
+  }
+
+  seatCount(humanPlayerCount: number, configuration?: unknown) {
+    return this._logic.seatCount?.(humanPlayerCount, configuration) ?? humanPlayerCount;
   }
 
   get autoStartWhenFull() {

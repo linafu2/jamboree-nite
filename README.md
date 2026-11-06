@@ -513,8 +513,9 @@ B B R B B * B R B B B * R B B B R * B B R B B *
   tests.
 - Validate every action against the current phase, player, and round on the
   server. Keep dice rolls, movement, and scores server-authoritative. The
-  phase loop is `Turn(0..3) -> Minigame -> next-round Turn(0)`, ending in
-  `finished` after the final minigame.
+  server moves to the minigame phase after four turns. Minigame play,
+  advancing rounds, and the final `finished` transition remain to be
+  implemented.
 - The current controller auto-starts games when full. For this game, require
   an explicit start from the creator/host once all four seats are filled, and
   disable auto-start.
@@ -524,8 +525,9 @@ B B R B B * B R B B B * R B B B R * B B R B B *
   player IDs from `BoardGameState`.
 - Reuse `SafeUserInfo[]` for player identity and display names. Fetch profile
   details separately only if avatars or customization are needed.
-- Give bot seats a distinct server-controlled identity and route their actions
-  through the same validation path as human players.
+- Jamboree supports 0-3 server-controlled bot seats. Bot IDs are separate from
+  user accounts, and automated rolls use the same validated game update path
+  as human rolls.
 
 ### Jamboree Tournament
 

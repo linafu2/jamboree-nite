@@ -10,6 +10,9 @@ export const BOARD_GAME_DIE_SIDES = 10 as const;
 export const zBoardGameRoundCount = z.union([z.literal(5), z.literal(10), z.literal(15)]);
 export type BoardGameRoundCount = z.infer<typeof zBoardGameRoundCount>;
 
+export const zBoardGameBotCount = z.int().min(0).max(3).default(0);
+export type BoardGameBotCount = z.infer<typeof zBoardGameBotCount>;
+
 export const zBoardGamePosition = z.int().gte(0).lt(BOARD_GAME_SPACE_COUNT);
 export type BoardGamePosition = z.infer<typeof zBoardGamePosition>;
 
@@ -41,6 +44,7 @@ export const boardGameCharacterLabels: Record<BoardGameCharacterId, string> = {
 
 export const zBoardGameLobbyConfig = zBoardGameSetup.extend({
   characterIds: z.array(zBoardGameCharacterId.nullable()).length(BOARD_GAME_PLAYER_COUNT),
+  botCount: zBoardGameBotCount,
 });
 export type BoardGameLobbyConfig = z.infer<typeof zBoardGameLobbyConfig>;
 

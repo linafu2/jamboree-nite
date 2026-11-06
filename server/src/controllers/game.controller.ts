@@ -11,6 +11,7 @@ import {
   getGameById,
   getGames,
   joinGame,
+  runBotTurns,
   startGame,
   updateGame,
   viewGame,
@@ -147,6 +148,9 @@ export const socketStart: SocketAPI = (socket, io) => async (body) => {
     const { auth, payload: gameId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
     sendViewUpdates(io, gameId, await startGame(gameId, user));
+    for (const updates of await runBotTurns(gameId)) {
+      sendViewUpdates(io, gameId, updates);
+    }
   } catch (err) {
     logSocketError(socket, err);
   }
@@ -164,6 +168,9 @@ export const socketMakeMove: SocketAPI = (socket, io) => async (body) => {
     const user = await enforceAuth(auth);
     const viewUpdates = await updateGame(gameId, user, move);
     sendViewUpdates(io, gameId, viewUpdates);
+    for (const updates of await runBotTurns(gameId)) {
+      sendViewUpdates(io, gameId, updates);
+    }
   } catch (err) {
     logSocketError(socket, err);
   }

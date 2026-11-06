@@ -27,9 +27,11 @@ export default function GamePanel({
     initialPlayers,
   );
   const isJamboree = type === "jamboree";
+  const botCount = isJamboree ? (boardGameLobby?.botCount ?? 0) : 0;
+  const humanSeatCount = isJamboree ? 4 - botCount : (maxPlayers ?? Number.POSITIVE_INFINITY);
   const isHost = user.username === createdBy.username;
-  const isFull = maxPlayers !== null && players.length >= maxPlayers;
-  const playersNeeded = Math.max(0, 4 - players.length);
+  const isFull = players.length >= humanSeatCount;
+  const playersNeeded = Math.max(0, humanSeatCount - players.length);
 
   return hasWatched ? (
     <div className="gamePanel">
@@ -42,16 +44,19 @@ export default function GamePanel({
             <p role="status" aria-live="polite">
               {playersNeeded > 0
                 ? `Waiting for ${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} to join.`
-                : "All 4 players are here. Waiting for the host to start."}
+                : "All 4 seats are filled. Waiting for the host to start."}
             </p>
             <ol aria-label="Lobby seats">
               {Array.from({ length: 4 }, (_, index) => {
-                const player = players[index];
+                const humanSeatCount = 4 - botCount;
+                const player = index < humanSeatCount ? players[index] : undefined;
                 return (
-                  <li key={player?.username ?? `open-seat-${index}`}>
+                  <li key={player?.username ?? `seat-${index}`}>
                     {player
                       ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}`
-                      : "Open seat"}
+                      : index >= humanSeatCount
+                        ? `Bot ${index - humanSeatCount + 1}`
+                        : "Open seat"}
                   </li>
                 );
               })}
@@ -80,7 +85,7 @@ export default function GamePanel({
           userPlayerIndex >= 0 && !view && isJamboree && (
             <button
               className="primary narrow"
-              disabled={!isHost || players.length !== 4}
+              disabled={!isHost || players.length !== humanSeatCount}
               onClick={startGame}
             >
               {!isHost ? "Host starts game" : "Start Game"}

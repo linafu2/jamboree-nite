@@ -17,6 +17,7 @@ describe("Jamboree lobby", () => {
       rounds: 10,
       boardLayoutId: "classic",
       characterIds: [null, null, null, null],
+      botCount: 0,
     });
 
     for (const user of users.slice(1)) await joinGame(game.gameId, user);
@@ -39,6 +40,38 @@ describe("Jamboree lobby", () => {
       phase: "turn",
       totalRounds: 10,
       playerIds: users.map(({ userId }) => userId),
+    });
+  });
+
+  it("fills the remaining seats with server-controlled bots", async () => {
+    const host = await getUserByUsername("user0");
+    if (!host) throw new Error("Missing test host user0");
+    const game = await createGame(host, "jamboree", new Date(), {
+      rounds: 5,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 3,
+    });
+
+    expect(game.players.map(({ username }) => username)).toEqual(["user0"]);
+    await expect(joinGame(game.gameId, (await getUserByUsername("user1"))!)).rejects.toThrow(
+      "joining full",
+    );
+
+    const updates = await startGame(game.gameId, host);
+    expect(updates.watchers).toMatchObject({
+      type: "jamboree",
+      view: { players: [{ isBot: false }, { isBot: true }, { isBot: true }, { isBot: true }] },
+    });
+    const storedGame = await GameRepo.get(game.gameId);
+    expect(storedGame.players).toHaveLength(1);
+    expect(storedGame.state).toMatchObject({
+      playerIds: [
+        host.userId,
+        expect.stringMatching(/^bot:/),
+        expect.stringMatching(/^bot:/),
+        expect.stringMatching(/^bot:/),
+      ],
     });
   });
 });

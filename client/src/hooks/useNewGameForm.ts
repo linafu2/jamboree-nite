@@ -1,4 +1,9 @@
-import type { BoardGameRoundCount, GameCreatePayload, GameKey } from "@gamenite/shared";
+import type {
+  BoardGameBotCount,
+  BoardGameRoundCount,
+  GameCreatePayload,
+  GameKey,
+} from "@gamenite/shared";
 import { type ChangeEvent, type SubmitEvent, useState } from "react";
 import useAuth from "./useAuth.ts";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +20,7 @@ import { createGame } from "../services/gameService.ts";
 export default function useNewGameForm() {
   const [gameKey, setGameKey] = useState<GameKey | "">("");
   const [rounds, setRounds] = useState<BoardGameRoundCount>(5);
+  const [botCount, setBotCount] = useState<BoardGameBotCount>(0);
   const [err, setErr] = useState<string | null>(null);
   const auth = useAuth();
   const navigate = useNavigate();
@@ -29,6 +35,10 @@ export default function useNewGameForm() {
 
   const handleRoundsChange = (e: ChangeEvent<HTMLSelectElement>) => {
     setRounds(Number(e.target.value) as BoardGameRoundCount);
+  };
+
+  const handleBotCountChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    setBotCount(Number(e.target.value));
   };
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -48,6 +58,7 @@ export default function useNewGameForm() {
                 rounds,
                 boardLayoutId: "classic",
                 characterIds: [null, null, null, null],
+                botCount,
               },
             }
           : gameKey;
@@ -61,9 +72,11 @@ export default function useNewGameForm() {
   return {
     gameKey,
     rounds,
+    botCount,
     err,
     handleInputChange,
     handleRoundsChange,
+    handleBotCountChange,
     handleSubmit,
   };
 }

@@ -56,7 +56,7 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     }
 
     await expect(pages[0].getByRole("status")).toHaveText(
-      "All 4 players are here. Waiting for the host to start.",
+      "All 4 seats are filled. Waiting for the host to start.",
     );
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeEnabled();
     await expect(pages[1].getByRole("button", { name: "Host starts game" })).toBeDisabled();
@@ -96,5 +96,37 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     await expect(pages[2].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
+test("the host can add bots that take server-controlled turns", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+
+  try {
+    await logInUser(page, "user0", "pwd0000");
+    await page.getByRole("button", { name: "Create New Game" }).click();
+    await page.waitForURL("/game/new");
+    await page.getByLabel("Game selection").selectOption("jamboree");
+    await page.getByLabel("Number of rounds").selectOption("5");
+    await page.getByLabel("Number of AI bots").selectOption("3");
+    await page.getByRole("button", { name: "Create New Game" }).click();
+    await page.waitForURL(/\/game\//);
+
+    const lobbySeats = page.getByRole("list", { name: "Lobby seats" });
+    for (const botNumber of [1, 2, 3]) {
+      await expect(
+        lobbySeats.getByRole("listitem").filter({ hasText: `Bot ${botNumber}` }),
+      ).toBeVisible();
+    }
+    await expect(page.getByRole("button", { name: "Start Game" })).toBeEnabled();
+    await page.getByRole("button", { name: "Start Game" }).click();
+    await expect(page.getByText("Round 1 of 5")).toBeVisible();
+
+    await page.getByRole("button", { name: "Roll Dice" }).click();
+    await expect(page.locator(".jamboreeRollResult")).toContainText("Bot 3 rolled");
+    await expect(page.getByText("Round complete")).toBeVisible();
+  } finally {
+    await context.close();
   }
 });

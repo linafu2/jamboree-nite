@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   BOARD_GAME_PLAYER_COUNT,
   BOARD_GAME_STARTING_COINS,
@@ -44,28 +45,36 @@ const SPACE_KINDS: BoardGameSpace["kind"][] = [
 export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
   minPlayers: BOARD_GAME_PLAYER_COUNT,
   maxPlayers: BOARD_GAME_PLAYER_COUNT,
+  seatCount: (humanPlayerCount, configuration) =>
+    humanPlayerCount + zBoardGameLobbyConfig.parse(configuration).botCount,
   autoStartWhenFull: false,
   hostOnlyStart: true,
   start: (numPlayers, configuration, playerIds = []) => {
     const lobby = zBoardGameLobbyConfig.parse(configuration);
-    if (numPlayers !== BOARD_GAME_PLAYER_COUNT || playerIds.length !== BOARD_GAME_PLAYER_COUNT) {
+    if (
+      numPlayers < 1 ||
+      playerIds.length !== numPlayers ||
+      numPlayers + lobby.botCount !== BOARD_GAME_PLAYER_COUNT
+    ) {
       throw new Error("Jamboree requires exactly four players");
     }
 
     const spaces: BoardGameSpace[] = SPACE_KINDS.map((kind, index) => ({ index, kind }));
+    const botPlayerIds = Array.from({ length: lobby.botCount }, () => `bot:${randomUUID()}`);
+    const seatIds = [...playerIds, ...botPlayerIds];
     return {
       phase: "turn",
       round: 1,
       totalRounds: lobby.rounds,
       turnOrder: [0, 1, 2, 3],
       currentPlayerIndex: 0,
-      playerIds,
-      players: playerIds.map((_, index) => ({
+      playerIds: seatIds,
+      players: seatIds.map((_, index) => ({
         characterId: lobby.characterIds[index] ?? DEFAULT_CHARACTERS[index],
         position: 0,
         coins: BOARD_GAME_STARTING_COINS,
         stars: 0,
-        isBot: false,
+        isBot: index >= numPlayers,
       })),
       spaces,
       starSpaceIndex: 5,

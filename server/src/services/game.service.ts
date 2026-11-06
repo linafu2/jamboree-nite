@@ -101,8 +101,12 @@ export async function joinGame(gameId: string, user: UserWithId): Promise<GameIn
   if (game.players.some((userId) => userId === user.userId)) {
     throw new Error(`user ${user.username} joining game they are in already`);
   }
-  const maxPlayers = gameServices[game.type].maxPlayers;
-  if (maxPlayers !== null && game.players.length >= maxPlayers) {
+  const service = gameServices[game.type];
+  const maxPlayers = service.maxPlayers;
+  if (
+    maxPlayers !== null &&
+    service.seatCount(game.players.length + 1, game.boardGameLobby) > maxPlayers
+  ) {
     throw new Error(`user ${user.username} joining full`);
   }
 
@@ -131,9 +135,10 @@ export async function startGame(gameId: string, user: UserWithId): Promise<GameV
   const key: GameKey = game.type;
 
   const service = gameServices[key];
+  const seatCount = service.seatCount(game.players.length, game.boardGameLobby);
   if (
-    game.players.length < service.minPlayers ||
-    (service.maxPlayers !== null && game.players.length !== service.maxPlayers)
+    seatCount < service.minPlayers ||
+    (service.maxPlayers !== null && seatCount !== service.maxPlayers)
   ) {
     throw new Error(`user ${user.username} starting underpopulated game`);
   }
@@ -190,6 +195,35 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
   await GameRepo.set(gameId, game);
 
   return result.views;
+}
+
+/**
+ * Run consecutive Jamboree bot turns through the same game service used by
+ * human moves. Bot identities never enter the authenticated-player list.
+ */
+export async function runBotTurns(gameId: string): Promise<GameViewUpdates[]> {
+  const game = await GameRepo.find(gameId);
+  if (!game?.state || game.type !== "jamboree") return [];
+
+  const service = gameServices[game.type];
+  const updates: GameViewUpdates[] = [];
+  while (true) {
+    const view = service.view(game.state, -1);
+    if (view.type !== "jamboree" || view.view.phase !== "turn") break;
+
+    const botIndex = view.view.currentPlayerIndex;
+    if (!view.view.players[botIndex]?.isBot) break;
+
+    const result = service.update(game.state, { type: "roll" }, botIndex, game.players);
+    if (!result) break;
+
+    game.state = result.state;
+    game.done = game.done || result.done;
+    await GameRepo.set(gameId, game);
+    updates.push(result.views);
+  }
+
+  return updates;
 }
 
 /**
