@@ -104,6 +104,21 @@ endpoints in `server/src/app.ts`.
 | `/:username` | POST   | Update user's displayname or password |
 | `/:username` | GET    | Get information about a user          |
 
+#### `/api/profile`
+
+| Endpoint     | Method | Description                                                                 |
+| ------------ | ------ | --------------------------------------------------------------------------- |
+| `/:username` | GET    | Get a user's profile page: details, statistics, achievements, and activity  |
+| `/:username` | POST   | Update the signed-in user's bio, avatar, or theme (any subset of the three) |
+
+`GET` returns 404 for an unknown username. `POST` takes `auth` and a `payload`
+with optional `bio` (at most 300 characters), `avatar` (an `http://` or
+`https://` link, or `null` to remove it), and `theme` (one of `ocean`,
+`forest`, `sunset`, `midnight`, or `null` for the default). It returns 400 for
+a poorly-formed request and 403 for wrong credentials or another user's
+profile. Display name and password are still changed through
+`/api/user/:username`.
+
 #### `/api/friend`
 
 | Endpoint   | Method | Description                                 |
@@ -278,9 +293,9 @@ Design decisions:
   overwrites rather than double-counts, and one player's history can be
   filtered without touching anyone else's.
 - **`Activity` is the source of truth; `Statistics` is a summary.** Stats can
-  be rebuilt by replaying a user's activities in `completedAt` order. Whether
-  to update the summary incrementally or compute it on demand is still open
-  (tasks 10 and 11); either works with these models.
+  be rebuilt by replaying a user's activities in `completedAt` order.
+  Statistics are computed on demand from the activities each time a profile is
+  requested, so they are never stored and cannot drift out of date.
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
@@ -298,6 +313,41 @@ Design decisions:
 - **Achievements unlock automatically, once.** `unlockedAt` is set the first
   time progress reaches the target and is never cleared, even if progress
   later goes down (for example, a friend is removed) or is recalculated.
+
+#### Profile pages and themes
+
+- `/profile/:username` shows the avatar, bio, overall and per-game statistics,
+  the six achievements with progress, and the five most recent activities
+  (opponents link to their own profiles). Users with no activity see empty
+  states instead. Only the signed-in user sees an edit button on their own
+  profile.
+- `/profile/:username/edit` is the Edit Profile form for display name, bio,
+  avatar link, theme, and password. It edits a draft: a preview lists the
+  pending changes and shows the chosen theme, and nothing is saved until the
+  form is submitted. Discard resets the draft. Profile fields are saved first
+  through `/api/profile`, then display name or password through `/api/user`.
+  Changing the display name or password logs the user out, so they sign in
+  again with the new details.
+- Themes are `ocean`, `forest`, `sunset`, and `midnight`, applied on the
+  profile page through a `data-profile-theme` attribute and CSS variables in
+  `client/src/components/Profile.css`. The first time a user's theme actually
+  changes, the server records progress for the Customizer achievement; saving
+  the same theme again does not count.
+- The seed data (`server/src/initRepository.ts`) gives user0 through user2
+  match histories, plus recorded friends and tournament progress, so every
+  achievement state can be seen when running locally.
+
+Tests for this feature:
+
+- `shared/src/achievement.catalog.spec.ts` and
+  `shared/src/profile.types.spec.ts` check the catalog and the profile update
+  schema.
+- `server/tests/service/statistics.service.spec.ts`,
+  `server/tests/service/achievement.service.spec.ts`, and
+  `server/tests/profile.api.spec.ts` cover statistics, unlock logic, and the
+  profile endpoints, including auth errors and the Customizer unlock.
+- `client/tests/e2e/profile.e2e.spec.ts` drives the profile page and the Edit
+  Profile form in a browser with Playwright.
 
 ### Friend models
 
