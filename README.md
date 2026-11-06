@@ -476,3 +476,38 @@ B B R B B * B R B B B * R B B B R * B B R B B *
   details separately only if avatars or customization are needed.
 - Give bot seats a distinct server-controlled identity and route their actions
   through the same validation path as human players.
+
+### Jamboree Tournament
+
+#### Rules
+
+- Built on top of the Jamboree Board Game: tournament matches are Jamboree
+  games, played between the tournament's accepted participants.
+- Any logged-in player can host a tournament, and can optionally add one
+  cohost. The host and cohost share organizing powers, such as making invite
+  links; the host can't be the cohost or invite themself.
+- The host sets the tournament's date and time (with a time zone), which must
+  be in the future. Once that time arrives, invite links stop working.
+- The host sets the format: round robin (every player plays every other in the
+  first half), bracket (the top two players progress each round in the second
+  half), or both, and a number of rounds from 1 to 10.
+- Capacity is the most players who can be accepted, from 2 to 100. Players who
+  join after that are put on the waitlist.
+- The host can list banned words for tournament chat, with a limit from 1 to
+  1000 uses. If kick out is turned on, a limit is required, and a player who
+  reaches it is banned from the tournament.
+- Each participant has a status: `invited`, `accepted`, `waitlist`, or
+  `banned`.
+
+#### Invite Links
+
+- The host or cohost makes an invite link, `/tournament/invite/:inviteId`, for
+  either one player (shared in an individual chat) or a group chat.
+- A link for one player only works for that player. A group link works for
+  whoever is a member of the group chat when the link is used, so players who
+  join the chat later can use it and players who left cannot.
+- Using a link accepts the player if there is room and waitlists them
+  otherwise. Either way, the link stops working for that player; a group link
+  keeps working for the other members.
+- A link doesn't work if the tournament has started, if the player is the
+  host, is banned, or has already joined (accepted or waitlisted).
