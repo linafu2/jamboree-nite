@@ -100,6 +100,14 @@ endpoints in `server/src/app.ts`.
 | `/:username` | POST   | Update user's displayname or password |
 | `/:username` | GET    | Get information about a user          |
 
+#### `/api/tournament`
+| Endpoint         | Method | Description                                    |
+| ---------------- | ------ | ---------------------------------------------- |
+| `/create`        | POST   | Create new tournament                          |
+| `/:id`           | GET    | Get information about a specific tournament    |
+| `/list`          | GET    | List all games                                 |
+| `/invite/create` | POST   | Create invite link for user or group           |
+
 ### Websockets
 
 The Socket.io API for event-driven communication between clients and the
