@@ -1,22 +1,8 @@
 import { type ChangeEvent, type SubmitEvent, useState } from "react";
 import { loginUser, signupUser } from "../services/userService.ts";
 import type { AuthContext } from "../contexts/LoginContext.ts";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { SafeUserInfo } from "@gamenite/shared";
-
-/**
- * The page to go to after logging in: the page the user was sent to the login
- * page from, if there is one, or the home page. Only paths within this site
- * are allowed, so a crafted link can't send the user to another website.
- *
- * @param state - The location state that `LoggedInRoute` passes to `/login`
- */
-function redirectTarget(state: unknown): string {
-  const from = (state as { from?: unknown } | null)?.from;
-  if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//")) return "/";
-  if (from.startsWith("/login")) return "/";
-  return from;
-}
 
 /**
  * Custom hook to manage login page logic.
@@ -38,7 +24,6 @@ export default function useLoginForm(setAuth: (auth: AuthContext | null) => void
   const [confirm, setConfirm] = useState<string>("");
   const [err, setErr] = useState<string | null>(null);
   const navigate = useNavigate();
-  const location = useLocation();
 
   /**
    * Validates the input fields for the form.
@@ -101,7 +86,7 @@ export default function useLoginForm(setAuth: (auth: AuthContext | null) => void
         user = await loginUser({ username, password });
       }
       setAuth({ user, pass: password, reset: () => setAuth(null) });
-      await navigate(redirectTarget(location.state), { replace: true });
+      await navigate("/");
     } catch (err) {
       setErr(`${err}`);
     }
