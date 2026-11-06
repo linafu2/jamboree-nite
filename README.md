@@ -345,9 +345,9 @@ To create a new game `example`, you need to take the following steps:
 - On a turn, the server rolls a 10-sided dice and moves the player 1-10 spaces
   clockwise. Blue spaces award 3 coins. Red spaces remove 3 coins, down to a
   minimum of 0.
-- The first star is at space 5. Landing on a star space lets a player with at
+- The first star is at space 6. Landing on a star space lets a player with at
   least 20 coins spend 20 coins for one star. After purchase, the star moves
-  through spaces 11, 17, 23, then 5 and repeats. Declining leaves it in place.
+  through spaces 12, 18, 24, then repeats. Declining leaves it in place.
 - After each round, including the last, play one randomly selected minigame:
   digging (10-second click contest), fishing (three casts each), or lumber
   tumble (five lane-dodge waves). Winner gets 10 coins.
@@ -367,8 +367,8 @@ B B R B B * B R B B B * R B B B R * B B R B B *
   selector, and an AI bot selector (0-3 bots). The host-only start button is
   enabled when human and bot seats together fill all four places.
 - **Board:** Board is the main visual. Show round and active turn at the top,
-  roll and star purchase controls in middle, and all four characters' coin/star
-  totals in a persistent bottom strip.
+  roll and star purchase controls in middle, and all four characters'
+  coin/star totals in a persistent bottom strip.
 - **Minigame/Results:** Use an interaction view with a timer and four scores.
   Show awards, then continue to the next round or final standings.
 
