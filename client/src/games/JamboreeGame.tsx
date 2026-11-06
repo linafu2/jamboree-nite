@@ -9,8 +9,21 @@ function getSpaceGridPosition(index: number) {
   return { gridColumn: 1, gridRow: 25 - index };
 }
 
-export default function JamboreeGame({ view, players }: GameProps<BoardGameView, BoardGameAction>) {
+export default function JamboreeGame({
+  view,
+  players,
+  userPlayerIndex,
+  makeMove,
+}: GameProps<BoardGameView, BoardGameAction>) {
   const activePlayer = players[view.currentPlayerIndex];
+  const isMyTurn = userPlayerIndex === view.currentPlayerIndex && view.phase === "turn";
+  const lastRollEvent = [...view.activityLog].reverse().find((event) => event.type === "roll");
+  const lastTurnEvents = lastRollEvent
+    ? view.activityLog.slice(view.activityLog.lastIndexOf(lastRollEvent))
+    : [];
+  const lastMoveEvent = lastTurnEvents.find((event) => event.type === "move");
+  const lastCoinEvent = lastTurnEvents.find((event) => event.type === "coins");
+  const activePlayerName = activePlayer?.display ?? `Player ${view.currentPlayerIndex + 1}`;
 
   return (
     <section className="jamboreeGame" aria-label="Jamboree game">
@@ -29,11 +42,35 @@ export default function JamboreeGame({ view, players }: GameProps<BoardGameView,
 
       <div className="jamboreeBoard" role="grid" aria-label="24-space board">
         <div className="jamboreeBoardCenter">
-          <h3>{activePlayer?.display ?? `Player ${view.currentPlayerIndex + 1}`}&apos;s turn</h3>
-          <p>Follow the trail to the star.</p>
+          <h3>{view.phase === "turn" ? `${activePlayerName}'s turn` : "Round complete"}</h3>
+          {lastRollEvent && lastMoveEvent ? (
+            <p className="jamboreeRollResult" aria-live="polite">
+              {players[lastRollEvent.playerIndex]?.display ??
+                `Player ${lastRollEvent.playerIndex + 1}`}{" "}
+              rolled {lastRollEvent.value} and moved from space {lastMoveEvent.from + 1} to{" "}
+              {lastMoveEvent.to + 1}
+              {lastCoinEvent &&
+                `; ${lastCoinEvent.change > 0 ? "gained" : "lost"} ${Math.abs(lastCoinEvent.change)} coins`}
+              .
+            </p>
+          ) : (
+            <p>Roll to move 1-10 spaces.</p>
+          )}
           <div className="jamboreeStarLocation">
             <span aria-hidden="true">★</span> Star at space {view.starSpaceIndex + 1}
           </div>
+          {view.phase === "turn" ? (
+            <button
+              type="button"
+              className="primary narrow jamboreeRollButton"
+              disabled={!isMyTurn}
+              onClick={() => makeMove({ type: "roll" })}
+            >
+              {isMyTurn ? "Roll Dice" : `Waiting for ${activePlayerName}`}
+            </button>
+          ) : (
+            <p className="jamboreePhaseNotice">Minigame phase is next.</p>
+          )}
         </div>
 
         {view.spaces.map((space) => {

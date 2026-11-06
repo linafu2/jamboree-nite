@@ -1,10 +1,13 @@
 import {
   BOARD_GAME_PLAYER_COUNT,
   BOARD_GAME_STARTING_COINS,
+  BOARD_GAME_DIE_SIDES,
   type BoardGameCharacterId,
+  type BoardGameLogEntry,
   type BoardGameSpace,
   type BoardGameState,
   type BoardGameView,
+  zBoardGameAction,
   zBoardGameLobbyConfig,
 } from "@gamenite/shared";
 import { GameService } from "./gameServiceManager.ts";
@@ -71,7 +74,69 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       activityLog: [],
     };
   },
-  update: () => null,
+  update: (state, payload, playerIndex) => {
+    const action = zBoardGameAction.safeParse(payload);
+    if (!action.success || action.data.type !== "roll") return null;
+    if (state.phase !== "turn" || playerIndex !== state.currentPlayerIndex) return null;
+
+    const turnOrderIndex = state.turnOrder.indexOf(playerIndex);
+    if (turnOrderIndex < 0) return null;
+
+    const player = state.players[playerIndex];
+    if (!player) return null;
+
+    const roll = Math.floor(Math.random() * BOARD_GAME_DIE_SIDES) + 1;
+    const position = (player.position + roll) % state.spaces.length;
+    const space = state.spaces[position];
+    if (!space) return null;
+
+    const coinChange =
+      space.kind === "blue" ? 3 : space.kind === "red" ? -Math.min(3, player.coins) : 0;
+    const updatedPlayer = {
+      ...player,
+      position,
+      coins: player.coins + coinChange,
+    };
+    const nextTurnIndex = turnOrderIndex + 1;
+    const roundComplete = nextTurnIndex === state.turnOrder.length;
+    const nextPlayerIndex = roundComplete
+      ? state.currentPlayerIndex
+      : state.turnOrder[nextTurnIndex];
+    if (nextPlayerIndex === undefined) return null;
+
+    const entries: BoardGameLogEntry[] = [
+      { round: state.round, playerIndex, type: "roll", value: roll },
+      {
+        round: state.round,
+        playerIndex,
+        type: "move",
+        from: player.position,
+        to: position,
+      },
+    ];
+    if (coinChange !== 0) {
+      entries.push({
+        round: state.round,
+        playerIndex,
+        type: "coins",
+        change: coinChange,
+        reason: space.kind === "blue" ? "blue-space" : "red-space",
+      });
+    }
+
+    const updatedState: BoardGameState = {
+      ...state,
+      phase: roundComplete ? "minigame" : "turn",
+      currentPlayerIndex: nextPlayerIndex,
+      players: state.players.map((existingPlayer, index) =>
+        index === playerIndex ? updatedPlayer : existingPlayer,
+      ),
+      lastRoll: roll,
+      activityLog: [...state.activityLog, ...entries],
+    };
+
+    return updatedState;
+  },
   isDone: ({ phase }) => phase === "finished",
   viewAs: ({ playerIds: _playerIds, ...view }) => view,
   tagView: (view) => ({ type: "jamboree", view }),

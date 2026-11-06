@@ -64,6 +64,25 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
 
     await pages[0].getByRole("button", { name: "Start Game" }).click();
     await Promise.all(pages.map((page) => expect(page.getByText("Round 1 of 5")).toBeVisible()));
+
+    await expect(pages[0].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
+    for (const page of pages.slice(1)) {
+      await expect(
+        page.getByRole("button", { name: "Waiting for The Knight Of Games" }),
+      ).toBeDisabled();
+    }
+
+    await pages[0].getByRole("button", { name: "Roll Dice" }).click();
+    const rollResults = await Promise.all(
+      pages.map(async (page) => {
+        const result = page.locator(".jamboreeRollResult");
+        await expect(result).toBeVisible();
+        return result.textContent();
+      }),
+    );
+    expect(new Set(rollResults).size).toBe(1);
+    await expect(pages[0].getByRole("button", { name: "Waiting for Yāo" })).toBeDisabled();
+    await expect(pages[1].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

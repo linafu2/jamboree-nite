@@ -101,6 +101,19 @@
   overflow-wrap: anywhere;
 }
 
+.jamboreeRollResult {
+  max-width: 34rem;
+}
+
+.jamboreeRollButton {
+  min-width: 9rem;
+}
+
+.jamboreePhaseNotice {
+  color: #63817c;
+  font-weight: 700;
+}
+
 .jamboreeStarLocation {
   padding: 0.45rem 0.7rem;
   border-radius: 999px;
