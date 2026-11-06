@@ -18,10 +18,6 @@ Read the complete assignment specification
 Run `npm install` in the root directory to install all dependencies for the
 `client`, `server`, and `shared` folders.
 
-You can use the default username/password combinations user0/pwd0000,
-user1/pwd1111, user2/pwd2222, user3/pwd3333, user4/pwd4444, and user5/pwd5555
-to log in.
-
 ### Working on the application
 
 While you're working on the application, it's useful to run it in "development
@@ -104,43 +100,6 @@ endpoints in `server/src/app.ts`.
 | `/:username` | POST   | Update user's displayname or password |
 | `/:username` | GET    | Get information about a user          |
 
-#### `/api/profile`
-
-| Endpoint     | Method | Description                                                                 |
-| ------------ | ------ | --------------------------------------------------------------------------- |
-| `/:username` | GET    | Get a user's profile page: details, statistics, achievements, and activity  |
-| `/:username` | POST   | Update the signed-in user's bio, avatar, or theme (any subset of the three) |
-
-`GET` returns 404 for an unknown username. `POST` takes `auth` and a `payload`
-with optional `bio` (at most 300 characters), `avatar` (an `http://` or
-`https://` link, or `null` to remove it), and `theme` (one of `ocean`,
-`forest`, `sunset`, `midnight`, or `null` for the default). It returns 400 for
-a poorly-formed request and 403 for wrong credentials or another user's
-profile. Display name and password are still changed through
-`/api/user/:username`.
-
-#### `/api/friend`
-
-| Endpoint   | Method | Description                                 |
-| ---------- | ------ | ------------------------------------------- |
-| `/info`    | POST   | Get the user's friends and pending requests |
-| `/request` | POST   | Send a friend request to a username         |
-| `/accept`  | POST   | Accept a received friend request            |
-| `/decline` | POST   | Decline a received friend request           |
-| `/revoke`  | POST   | Cancel a sent friend request                |
-| `/remove`  | POST   | Remove a friend                             |
-
-#### `/api/tournament`
-
-| Endpoint         | Method | Description                                                        |
-| ---------------- | ------ | ------------------------------------------------------------------ |
-| `/create`        | POST   | Create a new tournament hosted by the user                         |
-| `/invite/create` | POST   | Host or cohost creates an invite link for one user or a group chat |
-| `/invite/check`  | POST   | Check whether an invite link works for the user, and get the event |
-| `/invite/join`   | POST   | Use an invite link to join, or join the waitlist if at capacity    |
-| `/list`          | GET    | List all tournaments, newest first                                 |
-| `/:id`           | GET    | Get information about a specific tournament                        |
-
 ### Websockets
 
 The Socket.io API for event-driven communication between clients and the
@@ -206,7 +165,6 @@ erDiagram
         chatId chatId "generated key"
         messageId[] messages ""
         Date createdAt ""
-        userId[] members "group chats only; can be null"
     }
     Chat ||--o{ Message: "Chat.messages"
 
@@ -293,101 +251,23 @@ Design decisions:
   overwrites rather than double-counts, and one player's history can be
   filtered without touching anyone else's.
 - **`Activity` is the source of truth; `Statistics` is a summary.** Stats can
-  be rebuilt by replaying a user's activities in `completedAt` order.
-  Statistics are computed on demand from the activities each time a profile is
-  requested, so they are never stored and cannot drift out of date.
+  be rebuilt by replaying a user's activities in `completedAt` order. Whether
+  to update the summary incrementally or compute it on demand is still open
+  (tasks 10 and 11); either works with these models.
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
-  written in `shared/src/achievement.catalog.ts` (task 21). There are six:
-  First Win (win 1 match), Hot Streak (win 3 matches in a row), Veteran
-  (complete 25 matches), Social Butterfly (add 5 friends), Winner (win 1
-  tournament), and Customizer (change the profile theme for the first time).
-  Conditions are a `metric`, an optional `game`, and a `target`.
-- **Two kinds of metric.** `played`, `wins`, `losses`, `draws`, and
-  `bestWinStreak` come from the player's activities, so their progress is
-  calculated on demand and never stored. `friends`, `tournamentWins`, and
-  `themeChanges` are reported by the feature they belong to, which calls
-  `recordAchievementProgress` or `incrementAchievementProgress` on the server;
-  only these are stored as `AchievementProgress`.
-- **Achievements unlock automatically, once.** `unlockedAt` is set the first
-  time progress reaches the target and is never cleared, even if progress
-  later goes down (for example, a friend is removed) or is recalculated.
-
-#### Profile pages and themes
-
-- `/profile/:username` shows the avatar, bio, overall and per-game statistics,
-  the six achievements with progress, and the five most recent activities
-  (opponents link to their own profiles). Users with no activity see empty
-  states instead. Only the signed-in user sees an edit button on their own
-  profile.
-- `/profile/:username/edit` is the Edit Profile form for display name, bio,
-  avatar link, theme, and password. It edits a draft: a preview lists the
-  pending changes and shows the chosen theme, and nothing is saved until the
-  form is submitted. Discard resets the draft. Profile fields are saved first
-  through `/api/profile`, then display name or password through `/api/user`.
-  Changing the display name or password logs the user out, so they sign in
-  again with the new details.
-- Themes are `ocean`, `forest`, `sunset`, and `midnight`, applied on the
-  profile page through a `data-profile-theme` attribute and CSS variables in
-  `client/src/components/Profile.css`. The first time a user's theme actually
-  changes, the server records progress for the Customizer achievement; saving
-  the same theme again does not count.
-- The seed data (`server/src/initRepository.ts`) gives user0 through user2
-  match histories, plus recorded friends and tournament progress, so every
-  achievement state can be seen when running locally.
-
-Tests for this feature:
-
-- `shared/src/achievement.catalog.spec.ts` and
-  `shared/src/profile.types.spec.ts` check the catalog and the profile update
-  schema.
-- `server/tests/service/statistics.service.spec.ts`,
-  `server/tests/service/achievement.service.spec.ts`, and
-  `server/tests/profile.api.spec.ts` cover statistics, unlock logic, and the
-  profile endpoints, including auth errors and the Customizer unlock.
-- `client/tests/e2e/profile.e2e.spec.ts` drives the profile page and the Edit
-  Profile form in a browser with Playwright.
-
-### Friend models
-
-These models back friend requests and friendships. The types for the client
-and server are in `shared/src/friend.types.ts`, and the database record is in
-`server/src/models.ts`.
-
-```mermaid
-erDiagram
-    FriendRequest {
-        string key "userId:userId, sorted"
-        userId sentBy ""
-        userId sentTo ""
-        FriendRequestStatus status "pending, accepted, or declined"
-        Date createdAt ""
-    }
-    FriendRequest ||--|| User: "FriendRequest.sentBy"
-    FriendRequest ||--|| User: "FriendRequest.sentTo"
-```
-
-Design decisions:
-
-- **One record per pair of players.** The key is both user ids in sorted
-  order, so a request from A to B and from B to A share a key and can't both
-  exist. The key is also used as the request's id.
-- **A friendship is an accepted request.** There is no separate friend list; a
-  player's friends and pending requests are built from the records that
-  include them.
-- **Revoking and removing delete the record,** so the players can send a new
-  request later. Declined requests are kept, and can be replaced by a new
-  request.
-- **Friend counts are reported to achievements.** Accepting a request or
-  removing a friend records both players' current friend count toward Social
-  Butterfly.
+  written in the codebase (task 21); only each player's `AchievementProgress`
+  is stored. Conditions are a `metric` (`played`, `wins`, `losses`, `draws`,
+  `bestWinStreak`), an optional `game`, and a `target`, so new achievements
+  need no new code.
+- **Achievements unlock once.** `unlockedAt` is set the first time progress
+  reaches the target and is never cleared, even if progress is recalculated.
 
 ### Tournament models
 
 These models back tournaments. The types for the client and server are in
-`shared/src/tournament.types.ts`, and the database record is in
-`server/src/models.ts`.
+`shared/src/tournament.types.ts`.
 
 ```mermaid
 erDiagram
@@ -403,10 +283,8 @@ erDiagram
         boolean roundRobin ""
         boolean bracket ""
         string[] bannedWords ""
-        number bannedWordLimit "can be null; 1 to 1000"
-        boolean kickOut "kick out after the banned word limit"
-        number roundCount "can be null; 1 to 10"
-        number capacity "most accepted participants; 2 to 100"
+        number bannedWordLimit "can be null"
+        number roundCount "can be null"
         Date editedAt "can be null"
         Date date "when the tournament is hosted"
     }
@@ -419,18 +297,6 @@ erDiagram
         enum status "invited, accepted, banned, or waitlist"
     }
     Tournament ||--o{ ParticipantStatus: "Tournament.participants"
-
-    TournamentInvite {
-        string inviteId "random key; the secret part of the link"
-        tournamentId tournamentId ""
-        userId createdBy "host or cohost"
-        Date createdAt ""
-        Audience audience "one userId, or a group chatId"
-        userId[] redeemedBy "the link no longer works for these users"
-    }
-    TournamentInvite }o--|| Tournament: "TournamentInvite.tournamentId"
-    TournamentInvite }o--o| User: "audience.userId"
-    TournamentInvite }o--o| Chat: "audience.chatId"
 
     TournamentRounds {
         number fullRoundRobinRounds "every contestant plays every other"
@@ -498,36 +364,13 @@ B B R B B * B R B B B * R B B B R * B B R B B *
 #### Screens
 
 - **Lobby:** Invite link, host, four player seats, character choices, round
-  selector, and host-only start button. Start is enabled only with four seats.
+  selector, and an AI bot selector (0-3 bots). The host-only start button is
+  enabled when human and bot seats together fill all four places.
 - **Board:** Board is the main visual. Show round and active turn at the top,
-  roll and star purchase controls on left, and all four characters' coin/star
+  roll and star purchase controls in middle, and all four characters' coin/star
   totals in a persistent bottom strip.
 - **Minigame/Results:** Use an interaction view with a timer and four scores.
   Show awards, then continue to the next round or final standings.
-
-#### Integration Notes
-
-- Follow the existing pipeline: shared tagged views and `GameKey`, server
-  `GameLogic` and `GameService`, socket updates, and client `GameDispatch`.
-  Register the game in each location and add service, socket, and end-to-end
-  tests.
-- Validate every action against the current phase, player, and round on the
-  server. Keep dice rolls, movement, and scores server-authoritative. The
-  server moves to the minigame phase after four turns. Minigame play,
-  advancing rounds, and the final `finished` transition remain to be
-  implemented.
-- The current controller auto-starts games when full. For this game, require
-  an explicit start from the creator/host once all four seats are filled, and
-  disable auto-start.
-- Persist round count, board layout, and four seat character choices in the
-  existing `GameRecord.boardGameLobby` field and expose it through `GameInfo`.
-  Keep runtime data in `GameRecord.state`; `BoardGameView` omits server-only
-  player IDs from `BoardGameState`.
-- Reuse `SafeUserInfo[]` for player identity and display names. Fetch profile
-  details separately only if avatars or customization are needed.
-- Jamboree supports 0-3 server-controlled bot seats. Bot IDs are separate from
-  user accounts, and automated rolls use the same validated game update path
-  as human rolls.
 
 ### Jamboree Tournament
 
