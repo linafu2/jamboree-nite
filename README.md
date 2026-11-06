@@ -115,6 +115,17 @@ endpoints in `server/src/app.ts`.
 | `/revoke`  | POST   | Cancel a sent friend request                |
 | `/remove`  | POST   | Remove a friend                             |
 
+#### `/api/tournament`
+
+| Endpoint         | Method | Description                                                        |
+| ---------------- | ------ | ------------------------------------------------------------------ |
+| `/create`        | POST   | Create a new tournament hosted by the user                         |
+| `/invite/create` | POST   | Host or cohost creates an invite link for one user or a group chat |
+| `/invite/check`  | POST   | Check whether an invite link works for the user, and get the event |
+| `/invite/join`   | POST   | Use an invite link to join, or join the waitlist if at capacity    |
+| `/list`          | GET    | List all tournaments, newest first                                 |
+| `/:id`           | GET    | Get information about a specific tournament                        |
+
 ### Websockets
 
 The Socket.io API for event-driven communication between clients and the
@@ -180,6 +191,7 @@ erDiagram
         chatId chatId "generated key"
         messageId[] messages ""
         Date createdAt ""
+        userId[] members "group chats only; can be null"
     }
     Chat ||--o{ Message: "Chat.messages"
 
@@ -324,7 +336,8 @@ Design decisions:
 ### Tournament models
 
 These models back tournaments. The types for the client and server are in
-`shared/src/tournament.types.ts`.
+`shared/src/tournament.types.ts`, and the database record is in
+`server/src/models.ts`.
 
 ```mermaid
 erDiagram
@@ -340,8 +353,10 @@ erDiagram
         boolean roundRobin ""
         boolean bracket ""
         string[] bannedWords ""
-        number bannedWordLimit "can be null"
-        number roundCount "can be null"
+        number bannedWordLimit "can be null; 1 to 1000"
+        boolean kickOut "kick out after the banned word limit"
+        number roundCount "can be null; 1 to 10"
+        number capacity "most accepted participants; 2 to 100"
         Date editedAt "can be null"
         Date date "when the tournament is hosted"
     }
@@ -354,6 +369,18 @@ erDiagram
         enum status "invited, accepted, banned, or waitlist"
     }
     Tournament ||--o{ ParticipantStatus: "Tournament.participants"
+
+    TournamentInvite {
+        string inviteId "random key; the secret part of the link"
+        tournamentId tournamentId ""
+        userId createdBy "host or cohost"
+        Date createdAt ""
+        Audience audience "one userId, or a group chatId"
+        userId[] redeemedBy "the link no longer works for these users"
+    }
+    TournamentInvite }o--|| Tournament: "TournamentInvite.tournamentId"
+    TournamentInvite }o--o| User: "audience.userId"
+    TournamentInvite }o--o| Chat: "audience.chatId"
 
     TournamentRounds {
         number fullRoundRobinRounds "every contestant plays every other"

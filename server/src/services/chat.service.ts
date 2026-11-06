@@ -71,3 +71,15 @@ export async function addMessageToChat(
   await ChatRepo.set(chatId, newChat);
   return populateChatInfo(chatId);
 }
+
+/**
+ * Gets the members of a group chat.
+ *
+ * @param chatId - Ostensible chat id
+ * @returns the user ids of the chat's members, or null if there is no such
+ * chat or it isn't a group chat
+ */
+export async function getChatMemberIds(chatId: string): Promise<RecordId[] | null> {
+  const chat = await ChatRepo.find(chatId);
+  return chat?.members ?? null;
+}

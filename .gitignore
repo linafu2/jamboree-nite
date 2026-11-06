@@ -134,3 +134,6 @@ test-results/
 # misc
 client/build
 .DS_Store
+
+# images for claude
+images/

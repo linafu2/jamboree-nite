@@ -10,6 +10,7 @@ import * as profile from "./controllers/profile.controller.ts";
 import * as user from "./controllers/user.controller.ts";
 import * as thread from "./controllers/thread.controller.ts";
 import * as friend from "./controllers/friend.controller.ts";
+import * as tournament from "./controllers/tournament.controller.ts";
 import { type GameServer } from "./types.ts";
 
 export const app = express();
@@ -44,6 +45,17 @@ app.use(
         .get("/list", thread.getList)
         .get("/:id", thread.getById)
         .post("/:id/comment", thread.postByIdComment),
+    )
+    .use(
+      "/tournament",
+      express
+        .Router() //
+        .post("/create", tournament.postCreate)
+        .post("/invite/create", tournament.postInviteCreate)
+        .post("/invite/check", tournament.postInviteCheck)
+        .post("/invite/join", tournament.postInviteJoin)
+        .get("/list", tournament.getList)
+        .get("/:id", tournament.getById),
     )
     .use(
       "/user",

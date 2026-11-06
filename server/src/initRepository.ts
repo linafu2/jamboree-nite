@@ -12,6 +12,8 @@ import {
   MessageRepo,
   ProfileRepo,
   ThreadRepo,
+  TournamentInviteRepo,
+  TournamentRepo,
   UserRepo,
 } from "./repository.ts";
 import type { GameRecord, ThreadRecord } from "./models.ts";
@@ -240,6 +242,8 @@ export async function resetEverythingToDefaults() {
   await MessageRepo.clear();
   await ProfileRepo.clear();
   await ThreadRepo.clear();
+  await TournamentRepo.clear();
+  await TournamentInviteRepo.clear();
   await UserRepo.clear();
 
   await resetStoredUsers();

@@ -4,6 +4,7 @@ import type {
   FriendRequestStatus,
   GameKey,
   OutcomeCounts,
+  ParticipantStatus,
   ProfileCustomization,
 } from "@gamenite/shared";
 
@@ -36,10 +37,13 @@ export interface AuthRecord {
  * Represents a chat document in the database.
  * - `messages`: the ordered list of messages in the chat
  * - `createdAt`: when the chat was created
+ * - `members`: the users in a group chat; absent for chats that aren't group
+ *   chats, such as game chats
  */
 export interface ChatRecord {
   messages: RecordId[]; // References Message models
   createdAt: DateISO;
+  members?: RecordId[]; // References User records
 }
 
 /**
@@ -207,4 +211,60 @@ export interface FriendRequestRecord {
   sentTo: RecordId; // References User records
   status: FriendRequestStatus;
   createdAt: DateISO;
+}
+
+/**
+ * Represents a tournament in the database.
+ * - `description`: tournament description
+ * - `rules`: tournament rules
+ * - `createdBy`: user id of the person who created the tournament
+ * - `createdAt`: when the tournament was created
+ * - `host`: user id of the tournament host
+ * - `coHost`: user id of the tournament cohost (if there is one)
+ * - `participants`: each participant's user id and their status
+ * - `roundRobin`: every player plays against each other in the first half of tournament
+ * - `bracket`: top two players progress to next round in second half of tournament
+ * - `bannedWords`: words not allowed in tournament chat
+ * - `bannedWordLimit`: number of times contestant can say banned words before being banned
+ * - `kickOut`: kick out contestants after reaching banned word limit
+ * - `roundCount`: total number of rounds
+ * - `capacity`: the most participants who can be accepted
+ * - `editedAt`: when the tournament was last modified (if, indeed, it was)
+ * - `date`: when the tournament will be hosted
+ */
+export interface TournamentRecord {
+  description: string;
+  rules: string;
+  createdBy: RecordId; // References User records
+  createdAt: DateISO;
+  host: RecordId; // References User records
+  coHost?: RecordId; // References User records
+  participants: { userId: RecordId; status: ParticipantStatus }[]; // References User records
+  roundRobin: boolean;
+  bracket: boolean;
+  bannedWords: string[];
+  bannedWordLimit?: number;
+  kickOut: boolean;
+  roundCount?: number;
+  capacity: number;
+  editedAt?: DateISO;
+  date: DateISO;
+}
+
+/**
+ * Represents a tournament invite link in the database. The key is random, and
+ * is the secret part of the link.
+ * - `tournamentId`: the tournament the link invites players to
+ * - `createdBy`: user id of the host or cohost who made the link
+ * - `createdAt`: when the link was made
+ * - `audience`: who the link is for: one user, or every member of a group chat
+ * - `redeemedBy`: users who have joined or been waitlisted with this link; the
+ *   link no longer works for them
+ */
+export interface TournamentInviteRecord {
+  tournamentId: RecordId; // References Tournament records
+  createdBy: RecordId; // References User records
+  createdAt: DateISO;
+  audience: { kind: "user"; userId: RecordId } | { kind: "group"; chatId: RecordId };
+  redeemedBy: RecordId[]; // References User records
 }

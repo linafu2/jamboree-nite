@@ -40,6 +40,19 @@ export const signupUser = async (user: UserAuth): Promise<SafeUserInfo> => {
 };
 
 /**
+ * Sends a POST request for the data of several users
+ *
+ * @param usernames - The usernames to look up
+ * @returns The users' information, in the same order as the usernames
+ * @throws if any of the usernames do not exist
+ */
+export const getUsersByUsername = async (usernames: string[]): Promise<SafeUserInfo[]> => {
+  const res = await api.post<SafeUserInfo[] | ErrorMsg>(`${USER_API_URL}/list`, usernames);
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
  * Sends a GET request for a user's data
  *
  * @param username - The username

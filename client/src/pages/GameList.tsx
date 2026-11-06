@@ -26,6 +26,11 @@ export default function GameList() {
             </div>
           )}
         </>
+        <div>
+          <button className="primary narrow" onClick={() => navigate("/tournament/new")}>
+            Host Tournament
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,141 @@
+import {
+  type TournamentInfo,
+  type TournamentInviteInfo,
+  withAuth,
+  zTournamentCreatePayload,
+  zTournamentInviteAction,
+  zTournamentInviteCreatePayload,
+} from "@gamenite/shared";
+import {
+  createTournament,
+  getTournamentById,
+  getTournaments,
+} from "../services/tournament.service.ts";
+import {
+  checkTournamentInvite,
+  createTournamentInvite,
+  joinWithTournamentInvite,
+} from "../services/tournamentInvite.service.ts";
+import { checkAuth } from "../services/auth.service.ts";
+import { type RestAPI } from "../types.ts";
+
+/**
+ * Handle POST requests to `/api/tournament/create` by creating a tournament
+ * hosted by the user who made the POST request.
+ */
+export const postCreate: RestAPI<TournamentInfo> = async (req, res) => {
+  const body = withAuth(zTournamentCreatePayload).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    res.send(await createTournament(user, body.data.payload, new Date()));
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+};
+
+/**
+ * Handle GET requests to `/api/tournament/:id`. Returns either 404 or a
+ * tournament info object.
+ */
+export const getById: RestAPI<TournamentInfo, { id: string }> = async (req, res) => {
+  const tournament = await getTournamentById(req.params.id);
+  if (!tournament) {
+    res.status(404).send({ error: "Tournament not found" });
+    return;
+  }
+
+  res.send(tournament);
+};
+
+/**
+ * Handle GET requests to `/api/tournament/list` by returning information about
+ * all tournaments, sorted in reverse chronological order by creation.
+ */
+export const getList: RestAPI<TournamentInfo[]> = async (req, res) => {
+  res.send(await getTournaments());
+};
+
+/**
+ * Handle POST requests to `/api/tournament/invite/create` by creating an
+ * invite link for one user or a group chat. Only the tournament's host or
+ * cohost can do this.
+ */
+export const postInviteCreate: RestAPI<TournamentInviteInfo> = async (req, res) => {
+  const body = withAuth(zTournamentInviteCreatePayload).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  const { tournamentId, audience } = body.data.payload;
+  try {
+    res.send(await createTournamentInvite(user, tournamentId, audience, new Date()));
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+};
+
+/**
+ * Handle POST requests to `/api/tournament/invite/check` by checking whether
+ * an invite link works for the user. Returns the tournament if it does, or
+ * the reason it doesn't.
+ */
+export const postInviteCheck: RestAPI<TournamentInfo> = async (req, res) => {
+  const body = withAuth(zTournamentInviteAction).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    res.send(await checkTournamentInvite(body.data.payload.inviteId, user, new Date()));
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+};
+
+/**
+ * Handle POST requests to `/api/tournament/invite/join` by using an invite
+ * link to join the tournament, or its waitlist if it is full.
+ */
+export const postInviteJoin: RestAPI<TournamentInfo> = async (req, res) => {
+  const body = withAuth(zTournamentInviteAction).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    res.send(await joinWithTournamentInvite(body.data.payload.inviteId, user, new Date()));
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+};

@@ -10,6 +10,8 @@ import {
   type MessageRecord,
   type ProfileRecord,
   type ThreadRecord,
+  type TournamentInviteRecord,
+  type TournamentRecord,
   type UserRecord,
 } from "./models.ts";
 
@@ -23,4 +25,6 @@ export const GameRepo = createRepo<GameRecord>("game");
 export const MessageRepo = createRepo<MessageRecord>("message");
 export const ProfileRepo = createRepo<ProfileRecord>("profile");
 export const ThreadRepo = createRepo<ThreadRecord>("thread");
+export const TournamentRepo = createRepo<TournamentRecord>("tournament");
+export const TournamentInviteRepo = createRepo<TournamentInviteRecord>("tournamentInvite");
 export const UserRepo = createRepo<UserRecord>("user");

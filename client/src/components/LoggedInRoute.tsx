@@ -1,7 +1,7 @@
 import { type JSX, useMemo } from "react";
 import { type AuthContext, LoginContext } from "../contexts/LoginContext.ts";
 import type { GameSocket } from "../util/types.ts";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 interface LoggedInRouteParams {
   auth: AuthContext | null;
@@ -18,8 +18,13 @@ interface LoggedInRouteParams {
  * to initialize correctly. If socket is null when auth becomes non-null, we
  * will navigate back to the login page, even though the user will have just,
  * from their perspective, logged in.
+ *
+ * The page the user was trying to reach is passed to `/login` as `from`, so
+ * that, for example, someone who opens a tournament invite link while logged
+ * out ends up back at that link after logging in.
  */
 export default function LoggedInRoute({ auth, socket, children }: LoggedInRouteParams) {
+  const { pathname, search } = useLocation();
   // This use of `useMemo` is critical, because there are there are other
   // places in the app where `context` appears as part of a dependency array
   // (notably in `useAuth`). If we don't use `useMemo` here, those dependency
@@ -28,6 +33,6 @@ export default function LoggedInRoute({ auth, socket, children }: LoggedInRouteP
   return context ? (
     <LoginContext.Provider value={context}>{children}</LoginContext.Provider>
   ) : (
-    <Navigate to="/login" />
+    <Navigate to="/login" state={{ from: pathname + search }} replace />
   );
 }
