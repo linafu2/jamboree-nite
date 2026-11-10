@@ -45,19 +45,23 @@ export async function createChat(
  * members of a direct chat must still be friends.
  *
  * @param chatId - Ostensible chat id
- * @param userId - Authenticated user
+ * @param user - Authenticated user
  * @throws if the chat id is not valid or the user may not use the chat
  */
-export async function enforceChatAccess(chatId: string, userId: UserWithId): Promise<void> {
+export async function enforceChatAccess(chatId: string, user: UserWithId): Promise<void> {
   const chat = await ChatRepo.find(chatId);
-  if (!chat) throw new Error("Chat not in system.");
+  if (!chat) throw new Error(`user ${user.username} accessed invalid chat id '${chatId}'`);
   if (!chat.members) return; //public chat
 
-  if (!chat.members.includes(userId.userId)) throw new Error("You cannot access this chat.");
+  if (!chat.members.includes(user.userId))
+    throw new Error(`user ${user.username} is not a member of chat '${chatId}'`);
   if (chat.kind === "direct") {
-    const other = chat.members.find((id) => userId.userId !== id)!;
-    const areFriend = await areFriends(userId.userId, other);
-    if (!areFriend) throw new Error("You are no longer friends with this user.");
+    const other = chat.members.find((id) => user.userId !== id)!;
+    const areFriend = await areFriends(user.userId, other);
+    if (!areFriend)
+      throw new Error(
+        `user ${user.username} is no longer friends with the other member of chat '${chatId}'`,
+      );
   }
 }
 
