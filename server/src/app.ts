@@ -35,7 +35,11 @@ app.use(
       express
         .Router() //
         .get("/:username", profile.getByUsername)
-        .post("/:username", profile.postByUsername),
+        .post("/:username", profile.postByUsername)
+        .get("/:username/trend", profile.getTrend)
+        .get("/:username/compare", profile.getComparison)
+        .get("/:username/activities", profile.getActivities)
+        .get("/:username/activities/:activityId", profile.getActivityMetrics),
     )
     .use(
       "/thread",

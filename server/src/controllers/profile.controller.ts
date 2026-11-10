@@ -1,12 +1,28 @@
 import {
   withAuth,
+  zComparisonQuery,
   zProfileUpdateRequest,
+  zTrendQuery,
+  type ActivityInfo,
+  type ActivityMetricsInfo,
+  type PeriodComparison,
   type ProfileDetails,
   type ProfileInfo,
+  type StatisticTrend,
 } from "@gamenite/shared";
-import { checkAuth } from "../services/auth.service.ts";
+import { getActivities as getActivitiesByUserId } from "../services/activity.service.ts";
+import { checkAuth, getUserByUsername } from "../services/auth.service.ts";
+import {
+  comparePeriods,
+  computeTrend,
+  describeActivityMetrics,
+} from "../services/chart.service.ts";
 import { getProfileInfo, updateProfile } from "../services/profile.service.ts";
+import { byCompletionTime } from "../services/statistics.service.ts";
 import { type RestAPI } from "../types.ts";
+
+/** The most activities the activity list returns */
+const MAX_LISTED_ACTIVITIES = 100;
 
 /**
  * Retrieves everything shown on a user's profile page.
@@ -41,4 +57,90 @@ export const postByUsername: RestAPI<ProfileDetails, { username: string }> = asy
   }
 
   res.send(await updateProfile(req.params.username, body.data.payload));
+};
+
+/**
+ * Looks up a player's activities by username.
+ * @returns the activities, or null if there is no such player
+ */
+async function activitiesOf(username: string): Promise<ActivityInfo[] | null> {
+  const user = await getUserByUsername(username);
+  return user ? getActivitiesByUserId(user.userId) : null;
+}
+
+/**
+ * Retrieves how one statistic changed over time.
+ * @param req The request containing the username as a route parameter and
+ *   what to plot (see `TrendQuery`) in the query string.
+ * @param res The response, either returning the trend (200) or an error.
+ */
+export const getTrend: RestAPI<StatisticTrend, { username: string }> = async (req, res) => {
+  const query = zTrendQuery.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+  const activities = await activitiesOf(req.params.username);
+  if (!activities) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  res.send(computeTrend(activities, query.data));
+};
+
+/**
+ * Retrieves how a player did in two time periods.
+ * @param req The request containing the username as a route parameter and
+ *   the two periods (see `ComparisonQuery`) in the query string.
+ * @param res The response, either returning the comparison (200) or an error.
+ */
+export const getComparison: RestAPI<PeriodComparison, { username: string }> = async (req, res) => {
+  const query = zComparisonQuery.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+  const activities = await activitiesOf(req.params.username);
+  if (!activities) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  res.send(comparePeriods(activities, query.data));
+};
+
+/**
+ * Lists a player's activities, most recent first, so one can be picked for a
+ * detailed chart.
+ * @param req The request containing the username as a route parameter.
+ * @param res The response, either returning the activities (200) or an error.
+ */
+export const getActivities: RestAPI<ActivityInfo[], { username: string }> = async (req, res) => {
+  const activities = await activitiesOf(req.params.username);
+  if (!activities) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  res.send(activities.sort(byCompletionTime).reverse().slice(0, MAX_LISTED_ACTIVITIES));
+};
+
+/**
+ * Retrieves the detailed results of one activity next to the player's averages.
+ * @param req The request containing the username and activity id as route parameters.
+ * @param res The response, either returning the metrics (200) or an error.
+ */
+export const getActivityMetrics: RestAPI<
+  ActivityMetricsInfo,
+  { username: string; activityId: string }
+> = async (req, res) => {
+  const activities = await activitiesOf(req.params.username);
+  if (!activities) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  const metrics = describeActivityMetrics(activities, req.params.activityId);
+  if (!metrics) {
+    res.status(404).send({ error: "Activity not found" });
+    return;
+  }
+  res.send(metrics);
 };
