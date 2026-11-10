@@ -1,12 +1,20 @@
 import "./Profile.css";
 import type { GameKey, StatisticsInfo } from "@gamenite/shared";
+import { NavLink } from "react-router-dom";
 import { gameNames } from "../util/consts.ts";
 
 /**
  * The profile's statistics section: totals, win rate, streak, and a
- * breakdown for each game the player has played.
+ * breakdown for each game the player has played, with a link to charts
+ * of how they have changed over time.
  */
-export default function StatisticsSummary({ statistics }: { statistics: StatisticsInfo }) {
+export default function StatisticsSummary({
+  username,
+  statistics,
+}: {
+  username: string;
+  statistics: StatisticsInfo;
+}) {
   const { overall, byGame, bestWinStreak } = statistics;
   const tiles = [
     { label: "Played", value: overall.played },
@@ -46,6 +54,7 @@ export default function StatisticsSummary({ statistics }: { statistics: Statisti
           ))}
         </ul>
       )}
+      <NavLink to={`/profile/${username}/statistics`}>View charts and comparisons</NavLink>
     </section>
   );
 }

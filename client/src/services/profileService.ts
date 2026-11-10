@@ -1,8 +1,14 @@
 import type {
+  ActivityInfo,
+  ActivityMetricsInfo,
+  ComparisonQuery,
   ErrorMsg,
+  PeriodComparison,
   ProfileDetails,
   ProfileInfo,
   ProfileUpdateRequest,
+  StatisticTrend,
+  TrendQuery,
   UserAuth,
 } from "@gamenite/shared";
 import { api } from "./api.ts";
@@ -38,3 +44,70 @@ export const updateProfile = async (
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data;
 };
+
+function isErrorMsg(data: unknown): data is ErrorMsg {
+  return typeof data === "object" && data !== null && "error" in data;
+}
+
+/**
+ * Sends a GET request for part of a user's statistics and returns the body,
+ * or throws the server's error message.
+ */
+async function getStatistics<T>(
+  path: string,
+  params?: Record<string, string | undefined>,
+): Promise<T> {
+  const query = new URLSearchParams(
+    Object.entries(params ?? {}).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value]],
+    ),
+  );
+  // Accept 4xx responses so that messages like "User not found" reach the page
+  const res = await api.get<unknown>(`${PROFILE_API_URL}/${path}?${query}`, {
+    validateStatus: (status) => status < 500,
+  });
+  if (isErrorMsg(res.data)) throw new Error(res.data.error);
+  return res.data as T;
+}
+
+/**
+ * Sends a GET request for how a statistic changed over time
+ *
+ * @param username - The player
+ * @param query - What to plot and over which time range
+ */
+export const getTrend = (username: string, query: TrendQuery): Promise<StatisticTrend> =>
+  getStatistics(`${username}/trend`, {
+    statistic: query.statistic,
+    bucket: query.bucket,
+    cumulative: `${query.cumulative}`,
+    game: query.game,
+    from: query.from,
+    to: query.to,
+  });
+
+/**
+ * Sends a GET request comparing how a player did in two time periods
+ *
+ * @param username - The player
+ * @param query - The two periods and, optionally, the one game to compare
+ */
+export const getComparison = (
+  username: string,
+  query: ComparisonQuery,
+): Promise<PeriodComparison> => getStatistics(`${username}/compare`, { ...query });
+
+/**
+ * Sends a GET request for a player's activities, most recent first
+ */
+export const getActivityList = (username: string): Promise<ActivityInfo[]> =>
+  getStatistics(`${username}/activities`);
+
+/**
+ * Sends a GET request for one activity's metrics next to the player's averages
+ */
+export const getActivityMetrics = (
+  username: string,
+  activityId: string,
+): Promise<ActivityMetricsInfo> =>
+  getStatistics(`${username}/activities/${encodeURIComponent(activityId)}`);

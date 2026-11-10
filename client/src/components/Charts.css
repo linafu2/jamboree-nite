@@ -1,0 +1,175 @@
+/* Styles for the statistics charts: the line chart, paired bars, and comparison table.
+   The first series uses the profile theme's accent color, if the page has a theme. */
+
+.chartControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.chartControls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.chartControls .checkboxLabel {
+  flex-direction: row;
+  align-items: center;
+}
+
+.chart {
+  --chart-first: var(--profile-accent, oklch(0.55 0.12 250));
+  --chart-second: oklch(0.65 0.16 50);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 44rem;
+}
+
+.chartReadout {
+  min-height: 2.6em;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  background-color: var(--profile-tint, var(--gray-background));
+}
+
+/* Line chart */
+
+.lineChart {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--gray-background);
+  border-radius: 0.25rem;
+}
+
+.lineChart .gridline {
+  stroke: var(--gray-background);
+  stroke-width: 1;
+}
+
+.lineChart .axisLabel {
+  fill: var(--gray-foreground);
+  font-size: 11px;
+}
+
+.lineChart .chartLine {
+  fill: none;
+  stroke: var(--chart-first);
+  stroke-width: 2;
+}
+
+.lineChart .hitArea {
+  fill: transparent;
+}
+
+.lineChart .dot {
+  fill: var(--chart-first);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.lineChart .chartPoint {
+  cursor: pointer;
+  outline: none;
+}
+
+.lineChart .chartPoint:focus-visible .dot,
+.lineChart .chartPoint.active .dot {
+  stroke: var(--chart-second);
+  stroke-width: 3;
+}
+
+/* Paired bars */
+
+.chartLegend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.15rem;
+}
+
+.swatch.first,
+.bar.first {
+  background-color: var(--chart-first);
+}
+
+.swatch.second,
+.bar.second {
+  background-color: var(--chart-second);
+}
+
+.pairedBars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pairedRow {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.pairedRow:hover,
+.pairedRow:focus-visible,
+.pairedRow.active {
+  background-color: var(--profile-tint, var(--gray-background));
+  outline: none;
+}
+
+.pairedTracks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.barTrack {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bar {
+  display: inline-block;
+  height: 0.9rem;
+  min-width: 2px;
+  border-radius: 0.15rem;
+}
+
+.barValue {
+  font-size: 0.8rem;
+}
+
+/* Comparison table */
+
+.comparisonTable {
+  border-collapse: collapse;
+  max-width: 44rem;
+}
+
+.comparisonTable th,
+.comparisonTable td {
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid var(--gray-background);
+  text-align: right;
+}
+
+.comparisonTable th[scope="row"] {
+  text-align: left;
+  font-weight: normal;
+}
