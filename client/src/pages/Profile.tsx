@@ -42,7 +42,7 @@ export default function Profile() {
         )}
       </ProfileHeader>
       <hr />
-      <StatisticsSummary statistics={profile.statistics} />
+      <StatisticsSummary username={profile.user.username} statistics={profile.statistics} />
       <hr />
       <AchievementSummary achievements={profile.achievements} />
       <hr />

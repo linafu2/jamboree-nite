@@ -9,6 +9,7 @@ import Home from "./pages/Home.tsx";
 import ThreadList from "./pages/ThreadList.tsx";
 import Profile from "./pages/Profile.tsx";
 import EditProfile from "./pages/EditProfile.tsx";
+import Statistics from "./pages/Statistics.tsx";
 import Friends from "./pages/Friends.tsx";
 import { io } from "socket.io-client";
 import type { GameSocket } from "./util/types.ts";
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="/tournament/new" element={<NewTournament />} />
             <Route path="/profile/:username" element={<Profile />} />
             <Route path="/profile/:username/edit" element={<EditProfile />} />
+            <Route path="/profile/:username/statistics" element={<Statistics />} />
             <Route path="/friends" element={<Friends />} />
             <Route path="/*" element={<NoSuchRoute />} />
           </Route>
