@@ -15,6 +15,7 @@ import {
   sendFriendRequest,
 } from "../services/friend.service.ts";
 import { type RestAPI } from "../types.ts";
+import { createPrivateChat } from "../services/conversation.service.ts";
 
 /**
  * Retrieves the logged-in user's friends and pending requests.
@@ -178,3 +179,34 @@ export const postRemove: RestAPI<FriendRequestInfo> = async (req, res) => {
     res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
   }
 };
+
+/**
+ * Gets the direct chat between the logged-in user and a friend.
+ * @param req A request containing the user's credentials and the friend's username
+ * @param res The response, either returning the chat id or an error
+ */
+export const postChat: RestAPI<{ chatId: string }> = async (req, res) => {
+  const body = withAuth(zFriendUsernameRequest).safeParse(req.body);
+  if (!body.success) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  const friend = await getUserByUsername(body.data.payload.username);
+  if (!friend) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+
+  try {
+    res.send({ chatId: await createPrivateChat(user.userId, friend.userId) });
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+}

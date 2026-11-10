@@ -3,6 +3,7 @@ import { getMessagesById } from "./message.service.ts";
 import { type UserWithId } from "../types.ts";
 import type { ChatRecord, RecordId } from "../models.ts";
 import { ChatRepo } from "../repository.ts";
+import { areFriends } from "./friend.service.ts";
 
 /**
  * Expand a stored chat
@@ -23,14 +24,41 @@ async function populateChatInfo(chatId: RecordId): Promise<ChatInfo> {
  * Creates and store a new chat
  *
  * @param createdAt - Time of chat creation
+ * @param privateTo - For a private chat, its kind and the only users who may use it
  * @returns the chat's info object
  */
-export async function createChat(createdAt: Date): Promise<ChatInfo> {
+export async function createChat(
+  createdAt: Date,
+  privateTo?: { kind: "direct" | "group"; members: RecordId[] },
+): Promise<ChatInfo> {
   const id = await ChatRepo.add({
     createdAt: createdAt.toISOString(),
     messages: [],
+    ...privateTo,
   });
   return await populateChatInfo(id);
+}
+
+/**
+ * Checks that a user may use a chat. Public chats, such as game chats, are
+ * open to everyone. Private chats are open only to their members, and the two
+ * members of a direct chat must still be friends.
+ *
+ * @param chatId - Ostensible chat id
+ * @param userId - Authenticated user
+ * @throws if the chat id is not valid or the user may not use the chat
+ */
+export async function enforceChatAccess(chatId: string, userId: UserWithId): Promise<void> {
+  const chat = await ChatRepo.find(chatId);
+  if (!chat) throw new Error("Chat not in system.");
+  if (!chat.members) return; //public chat
+
+  if (!chat.members.includes(userId.userId)) throw new Error("You cannot access this chat.");
+  if (chat.kind === "direct") {
+    const other = chat.members.find((id) => userId.userId !== id)!;
+    const areFriend = await areFriends(userId.userId, other);
+    if (!areFriend) throw new Error("You are no longer friends with this user.");
+  }
 }
 
 /**

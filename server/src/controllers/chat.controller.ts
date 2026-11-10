@@ -1,7 +1,7 @@
 import { withAuth, zNewMessageRequest } from "@gamenite/shared";
 import { type SocketAPI } from "../types.ts";
 import { z } from "zod";
-import { addMessageToChat, forceChatById } from "../services/chat.service.ts";
+import { addMessageToChat, enforceChatAccess, forceChatById } from "../services/chat.service.ts";
 import { populateSafeUserInfo } from "../services/user.service.ts";
 import { createMessage } from "../services/message.service.ts";
 import { logSocketError } from "./socket.controller.ts";
@@ -16,6 +16,7 @@ export const socketJoin: SocketAPI = (socket) => async (body) => {
   try {
     const { auth, payload: chatId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
+    await enforceChatAccess(chatId, user);
     const chat = await forceChatById(chatId, user);
     await socket.join(chatId);
 
@@ -63,6 +64,7 @@ export const socketSendMessage: SocketAPI = (socket, io) => async (body) => {
       payload: { chatId, text },
     } = withAuth(zNewMessageRequest).parse(body);
     const user = await enforceAuth(auth);
+    await enforceChatAccess(chatId, user);
     const now = new Date();
     const message = await createMessage(user, text, now);
     await addMessageToChat(chatId, user, message.messageId);

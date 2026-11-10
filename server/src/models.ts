@@ -35,12 +35,14 @@ export interface AuthRecord {
 
 /**
  * Represents a chat document in the database.
+ * - `kind`: "direct" or "group" for a private chat, none for public chats
  * - `messages`: the ordered list of messages in the chat
  * - `createdAt`: when the chat was created
- * - `members`: the users in a group chat; absent for chats that aren't group
- *   chats, such as game chats
+ * - `members`: for a private chat, the only users who may join it or send
+ *   messages, none for public chats
  */
 export interface ChatRecord {
+  kind?: "direct" | "group";
   messages: RecordId[]; // References Message models
   createdAt: DateISO;
   members?: RecordId[]; // References User records
@@ -267,4 +269,23 @@ export interface TournamentInviteRecord {
   createdAt: DateISO;
   audience: { kind: "user"; userId: RecordId } | { kind: "group"; chatId: RecordId };
   redeemedBy: RecordId[]; // References User records
+}
+
+/**
+ * Represents a private conversation: a direct message between two friends,
+ * or a group chat.
+ * - `kind`: "direct" or "group" for a private chat, none for public chats
+ * - `name`: the group's name, or nothing for direct messages
+ * - `owner`: who created the group, or nothing for direct messages
+ * - `members`: the players in the conversation
+ * - `chat`: the chat that holds the messages
+ * - `createdAt`: when the conversation was started
+ */
+export interface ConversationRecord {
+  kind: "direct" | "group";
+  name?: string;
+  owner?: RecordId; // References User records
+  members: RecordId[]; // References User records
+  chat: RecordId; // References Chat records
+  createdAt: DateISO;
 }

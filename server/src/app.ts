@@ -79,7 +79,8 @@ app.use(
         .post("/accept", friend.postAccept)
         .post("/decline", friend.postDecline)
         .post("/revoke", friend.postRevoke)
-        .post("/remove", friend.postRemove),
+        .post("/remove", friend.postRemove)
+        .post("/chat", friend.postChat),
     ),
 );
 
