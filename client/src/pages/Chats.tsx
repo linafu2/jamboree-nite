@@ -23,7 +23,7 @@ function OpenChat({ username }: { username: string }) {
       </div>
       {error && <p className="chatError">{error}</p>}
       {!error && !chatId && <p className="chatPlaceholder">Loading...</p>}
-      {chatId && <ChatPanel key={chatId} chatId={chatId} />}
+      {chatId && <ChatPanel key={chatId} chatId={chatId} showJoins={false} />}
     </section>
   );
 }

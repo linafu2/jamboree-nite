@@ -5,13 +5,14 @@ import useSocketsForChat from "../hooks/useSocketsForChat.ts";
 
 interface ChatProps {
   chatId: string;
+  showJoins?: boolean;
 }
 
 /**
  * A chat panel allows viewing and updating messages in live chat
  */
-export default function ChatPanel({ chatId }: ChatProps) {
-  const { messages, handleMessageCreation } = useSocketsForChat(chatId);
+export default function ChatPanel({ chatId, showJoins = true }: ChatProps) {
+  const { messages, handleMessageCreation } = useSocketsForChat(chatId, showJoins);
   return (
     messages && (
       <div className="chatContainer">

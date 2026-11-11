@@ -12,7 +12,7 @@ import useAuth from "./useAuth.ts";
  * - `handleMessageCreation`: Sends a new message to the chat
  */
 
-export default function useSocketsForChat(chatId: string) {
+export default function useSocketsForChat(chatId: string, showJoins = true) {
   const auth = useAuth();
   const { user, socket } = useLoginContext();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
@@ -32,12 +32,16 @@ export default function useSocketsForChat(chatId: string) {
       if (chat.chatId !== chatId) return;
       socket.off("chatJoined", handleChatJoined);
 
-      setMessages([
-        ...chat.messages,
-        { messageId: `meta${Math.random()}`, meta: "entered", user, dateTime: new Date() },
-      ]);
+      setMessages(
+        showJoins
+          ? [
+              ...chat.messages,
+              { messageId: `meta${Math.random()}`, meta: "entered", user, dateTime: new Date() },
+            ]
+          : chat.messages,
+      );
       socket.on("chatNewMessage", handleNewMessage);
-      socket.on("chatUserJoined", handleUserJoined);
+      if (showJoins) socket.on("chatUserJoined", handleUserJoined);
     };
 
     const handleNewMessage = (payload: ChatNewMessagePayload) => {
@@ -82,7 +86,7 @@ export default function useSocketsForChat(chatId: string) {
       }, 0);
       leaveTimersInEffect.set(chatId, leaveTimer);
     };
-  }, [socket, auth, chatId, user]);
+  }, [socket, auth, chatId, user, showJoins]);
 
   function handleMessageCreation(text: string) {
     socket.emit("chatSendMessage", { auth, payload: { chatId, text } });
