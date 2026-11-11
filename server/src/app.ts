@@ -80,7 +80,8 @@ app.use(
         .post("/decline", friend.postDecline)
         .post("/revoke", friend.postRevoke)
         .post("/remove", friend.postRemove)
-        .post("/chat", friend.postChat),
+        .post("/chat", friend.postChat)
+        .post("/chats", friend.postChats),
     ),
 );
 

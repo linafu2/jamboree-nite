@@ -1,6 +1,7 @@
-import { ConversationRepo } from "../repository.ts";
+import type { ConversationSummary } from "@gamenite/shared";
+import { ChatRepo, ConversationRepo, MessageRepo } from "../repository.ts";
 import { createChat } from "./chat.service.ts";
-import { areFriends, friendKey } from "./friend.service.ts";
+import { areFriends, friendKey, toSafeUserInfoById } from "./friend.service.ts";
 
 export async function createPrivateChat(userId: string, friendId: string): Promise<string> {
   const areFriend = await areFriends(userId, friendId);
@@ -20,4 +21,46 @@ export async function createPrivateChat(userId: string, friendId: string): Promi
     createdAt: new Date().toISOString(),
   });
   return chatId;
+}
+
+/**
+ * Lists a player's direct conversations, most recent message first.
+ * @param userId the id of the player
+ * @returns a summary of each conversation
+ */
+export async function getConversations(userId: string): Promise<ConversationSummary[]> {
+  // get all conversations
+  const keys = (await ConversationRepo.getAllKeys()).filter((key) =>
+    key.split(":").includes(userId),
+  );
+  if (keys.length === 0) return [];
+  const conversations = await ConversationRepo.getMany(keys);
+
+  // sumamry for each conversation
+  const summaries = await Promise.all(
+    conversations.map(async (conversation) => {
+      const friendId = conversation.members.find((id) => id !== userId)!;
+      const friend = await toSafeUserInfoById(friendId);
+      const chat = await ChatRepo.get(conversation.chat);
+      const lastId = chat.messages.at(-1);
+      const lastMessage = lastId ? await MessageRepo.find(lastId) : null;
+
+      return {
+        chatId: conversation.chat,
+        friend: friend,
+        lastMessage: lastMessage
+          ? {
+              text: lastMessage.text,
+              fromMe: lastMessage.createdBy === userId,
+              createdAt: new Date(lastMessage.createdAt),
+            }
+          : null,
+      };
+    }),
+  );
+
+  // sort by most recent text
+  return summaries.sort(
+    (a, b) => (b.lastMessage?.createdAt.getTime() ?? 0) - (a.lastMessage?.createdAt.getTime() ?? 0),
+  );
 }

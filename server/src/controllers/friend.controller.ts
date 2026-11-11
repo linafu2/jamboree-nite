@@ -2,6 +2,7 @@ import {
   withAuth,
   zFriendRequestAction,
   zFriendUsernameRequest,
+  type ConversationSummary,
   type FriendRequestInfo,
 } from "@gamenite/shared";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import {
   sendFriendRequest,
 } from "../services/friend.service.ts";
 import { type RestAPI } from "../types.ts";
-import { createPrivateChat } from "../services/conversation.service.ts";
+import { createPrivateChat, getConversations } from "../services/conversation.service.ts";
 
 /**
  * Retrieves the logged-in user's friends and pending requests.
@@ -25,13 +26,13 @@ import { createPrivateChat } from "../services/conversation.service.ts";
 export const postInfo: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(z.object({})).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
@@ -46,19 +47,19 @@ export const postInfo: RestAPI<FriendRequestInfo> = async (req, res) => {
 export const postRequest: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(zFriendUsernameRequest).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
   const target = await getUserByUsername(body.data.payload.username);
   if (!target) {
-    res.status(404).send({ error: "User not found." });
+    res.status(404).send({ error: "User not found" });
     return;
   }
 
@@ -78,13 +79,13 @@ export const postRequest: RestAPI<FriendRequestInfo> = async (req, res) => {
 export const postAccept: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(zFriendRequestAction).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
@@ -104,13 +105,13 @@ export const postAccept: RestAPI<FriendRequestInfo> = async (req, res) => {
 export const postDecline: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(zFriendRequestAction).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
@@ -130,13 +131,13 @@ export const postDecline: RestAPI<FriendRequestInfo> = async (req, res) => {
 export const postRevoke: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(zFriendRequestAction).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
@@ -156,19 +157,19 @@ export const postRevoke: RestAPI<FriendRequestInfo> = async (req, res) => {
 export const postRemove: RestAPI<FriendRequestInfo> = async (req, res) => {
   const body = withAuth(zFriendUsernameRequest).safeParse(req.body);
   if (!body.success) {
-    res.status(400).send({ error: "Poorly-formed request." });
+    res.status(400).send({ error: "Poorly-formed request" });
     return;
   }
 
   const user = await checkAuth(body.data.auth);
   if (!user) {
-    res.status(403).send({ error: "Invalid credentials." });
+    res.status(403).send({ error: "Invalid credentials" });
     return;
   }
 
   const friend = await getUserByUsername(body.data.payload.username);
   if (!friend) {
-    res.status(404).send({ error: "User not found." });
+    res.status(404).send({ error: "User not found" });
     return;
   }
 
@@ -210,3 +211,24 @@ export const postChat: RestAPI<{ chatId: string }> = async (req, res) => {
     res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 }
+
+/**
+ * Retrieves the logged-in user's conversations, most recent first.
+ * @param req request containing the user's credentials
+ * @param res response, either returning the conversations or an error
+ */
+export const postChats: RestAPI<ConversationSummary[]> = async (req, res) => {
+  const body = withAuth(z.object({})).safeParse(req.body);
+  if (!body.success) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  res.send(await getConversations(user.userId));
+};

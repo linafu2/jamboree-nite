@@ -87,7 +87,7 @@ describe("POST /api/friend/request", () => {
   it("should 404 for nonexistent users", async () => {
     response = await post("request", auth2, { username: "nobody" });
     expect(response.status).toBe(404);
-    expect(response.body).toStrictEqual({ error: "User not found." });
+    expect(response.body).toStrictEqual({ error: "User not found" });
   });
 
   it("should send a request that both players can see", async () => {
@@ -101,17 +101,17 @@ describe("POST /api/friend/request", () => {
 
   it("should reject requests to yourself, to friends, and duplicates", async () => {
     response = await post("request", auth2, { username: "user2" });
-    expect(response.body).toStrictEqual({ error: "Cannot send friend request to yourself." });
+    expect(response.body).toStrictEqual({ error: "Cannot send friend request to yourself" });
 
     response = await post("request", auth1, { username: "user0" });
-    expect(response.body).toStrictEqual({ error: "Already friends." });
+    expect(response.body).toStrictEqual({ error: "Already friends" });
 
     response = await post("request", auth1, { username: "user5" });
-    expect(response.body).toStrictEqual({ error: "Request already sent." });
+    expect(response.body).toStrictEqual({ error: "Request already sent" });
 
     response = await post("request", auth5, { username: "user1" });
     expect(response.status).toBe(400);
-    expect(response.body).toStrictEqual({ error: "This user already sent you a request." });
+    expect(response.body).toStrictEqual({ error: "This user already sent you a request" });
   });
 });
 
@@ -140,14 +140,14 @@ describe("POST /api/friend/accept", () => {
     const requestID = await incomingRequestId(auth1, "user3");
     response = await post("accept", auth3, { requestID });
     expect(response.status).toBe(400);
-    expect(response.body).toStrictEqual({ error: "Only the receiver can accept a request." });
+    expect(response.body).toStrictEqual({ error: "Only the receiver can accept a request" });
     expect((await friendsOf(auth1)).incoming).toStrictEqual(["user3"]);
   });
 
   it("should return 400 for a request that does not exist", async () => {
     response = await post("accept", auth1, { requestID: "not-a-request" });
     expect(response.status).toBe(400);
-    expect(response.body).toStrictEqual({ error: "Request not found." });
+    expect(response.body).toStrictEqual({ error: "Request not found" });
   });
 });
 
@@ -166,7 +166,7 @@ describe("POST /api/friend/decline", () => {
   it("should only let the receiver decline", async () => {
     const requestID = await incomingRequestId(auth1, "user3");
     response = await post("decline", auth3, { requestID });
-    expect(response.body).toStrictEqual({ error: "Only the receiver can decline a request." });
+    expect(response.body).toStrictEqual({ error: "Only the receiver can decline a request" });
   });
 });
 
@@ -182,7 +182,7 @@ describe("POST /api/friend/revoke", () => {
   it("should only let the sender revoke", async () => {
     const requestID = await incomingRequestId(auth5, "user1");
     response = await post("revoke", auth5, { requestID });
-    expect(response.body).toStrictEqual({ error: "Only the sender can revoke a request." });
+    expect(response.body).toStrictEqual({ error: "Only the sender can revoke a request" });
   });
 });
 
@@ -206,7 +206,7 @@ describe("POST /api/friend/remove", () => {
   it("should reject removing someone who is not a friend", async () => {
     response = await post("remove", auth2, { username: "user3" });
     expect(response.body).toStrictEqual({
-      error: "Cannot delete someone that is not your friend.",
+      error: "Cannot delete someone that is not your friend",
     });
 
     // A pending request

@@ -41,6 +41,9 @@ export default function SideBarNav() {
       <NavLink to="/friends" className={navClass}>
         Friends
       </NavLink>
+      <NavLink to="/chats" className={navClass}>
+        Chats
+      </NavLink>
     </div>
   );
 }
