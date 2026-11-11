@@ -1,8 +1,10 @@
 import {
   withAuth,
+  zActivityHistoryQuery,
   zComparisonQuery,
   zProfileUpdateRequest,
   zTrendQuery,
+  type ActivityHistoryPage,
   type ActivityInfo,
   type ActivityMetricsInfo,
   type PeriodComparison,
@@ -17,6 +19,7 @@ import {
   computeTrend,
   describeActivityMetrics,
 } from "../services/chart.service.ts";
+import { queryHistory } from "../services/history.service.ts";
 import { getProfileInfo, updateProfile } from "../services/profile.service.ts";
 import { byCompletionTime } from "../services/statistics.service.ts";
 import { type RestAPI } from "../types.ts";
@@ -143,4 +146,24 @@ export const getActivityMetrics: RestAPI<
     return;
   }
   res.send(metrics);
+};
+
+/**
+ * Retrieves one page of a player's activity history, filtered and sorted.
+ * @param req The request containing the username as a route parameter and
+ *   what to show (see `ActivityHistoryQuery`) in the query string.
+ * @param res The response, either returning the page (200) or an error.
+ */
+export const getHistory: RestAPI<ActivityHistoryPage, { username: string }> = async (req, res) => {
+  const query = zActivityHistoryQuery.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+  const activities = await activitiesOf(req.params.username);
+  if (!activities) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  res.send(queryHistory(activities, query.data));
 };

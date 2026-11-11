@@ -106,10 +106,15 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/profile`
 
-| Endpoint     | Method | Description                                                                 |
-| ------------ | ------ | --------------------------------------------------------------------------- |
-| `/:username` | GET    | Get a user's profile page: details, statistics, achievements, and activity  |
-| `/:username` | POST   | Update the signed-in user's bio, avatar, or theme (any subset of the three) |
+| Endpoint                            | Method | Description                                                                 |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------- |
+| `/:username`                        | GET    | Get a user's profile page: details, statistics, achievements, and activity  |
+| `/:username`                        | POST   | Update the signed-in user's bio, avatar, or theme (any subset of the three) |
+| `/:username/trend`                  | GET    | Get how a statistic changed over time, for the line chart                   |
+| `/:username/compare`                | GET    | Compare how a user did in two time periods                                  |
+| `/:username/activities`             | GET    | List a user's most recent activities (up to 100)                            |
+| `/:username/activities/:activityId` | GET    | Get one activity's metrics next to the user's averages                      |
+| `/:username/history`                | GET    | Get one page of a user's activity history, filtered and sorted              |
 
 `GET` returns 404 for an unknown username. `POST` takes `auth` and a `payload`
 with optional `bio` (at most 300 characters), `avatar` (an `http://` or
@@ -118,6 +123,15 @@ with optional `bio` (at most 300 characters), `avatar` (an `http://` or
 a poorly-formed request and 403 for wrong credentials or another user's
 profile. Display name and password are still changed through
 `/api/user/:username`.
+
+The `GET` routes after `/:username` take their options in the query string and
+return 400 for a malformed one and 404 for an unknown username. `/history`
+accepts `game`, `outcome` (`win`, `loss`, or `draw`), `opponent` (text in a
+username or display name), `from` and `to` (UTC dates like `2026-01-31`; the
+`to` day is included), `sort` (`date`, `game`, or `outcome`), `order` (`asc`
+or `desc`), `page`, and `pageSize` (at most 50). It returns the page's `items`
+along with `total`, `page`, `pageSize`, and `pageCount`; a page past the end
+returns the last page.
 
 #### `/api/friend`
 

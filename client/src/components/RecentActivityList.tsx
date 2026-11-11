@@ -1,21 +1,20 @@
 import "./Profile.css";
-import type { ActivityInfo, ActivityOutcome } from "@gamenite/shared";
+import type { ActivityInfo } from "@gamenite/shared";
 import { NavLink } from "react-router-dom";
-import useTimeSince from "../hooks/useTimeSince.ts";
-import { gameNames } from "../util/consts.ts";
-
-const outcomeLabels: { [key in ActivityOutcome]: string } = {
-  win: "Win",
-  loss: "Loss",
-  draw: "Draw",
-};
+import ActivityItem from "./ActivityItem.tsx";
 
 /**
  * The profile's recent activity section: the most recently completed games,
- * with the outcome, opponents, and how long ago each finished.
+ * with the outcome, opponents, and how long ago each finished, and a link to
+ * the full history, which can be filtered and sorted.
  */
-export default function RecentActivityList({ activities }: { activities: ActivityInfo[] }) {
-  const timeSince = useTimeSince();
+export default function RecentActivityList({
+  username,
+  activities,
+}: {
+  username: string;
+  activities: ActivityInfo[];
+}) {
   return (
     <section aria-labelledby="activity-heading" className="spacedSection">
       <h3 id="activity-heading">Recent activity</h3>
@@ -24,24 +23,11 @@ export default function RecentActivityList({ activities }: { activities: Activit
       ) : (
         <ul className="plainList">
           {activities.map((activity) => (
-            <li className="activityItem" key={activity.activityId}>
-              <span className={`outcome outcome-${activity.outcome}`}>
-                {outcomeLabels[activity.outcome]}
-              </span>
-              <span>
-                {gameNames[activity.type]} vs{" "}
-                {activity.opponents.map((opponent, i) => (
-                  <span key={opponent.username}>
-                    {i > 0 && ", "}
-                    <NavLink to={`/profile/${opponent.username}`}>{opponent.display}</NavLink>
-                  </span>
-                ))}
-              </span>
-              <span className="smallAndGray">{timeSince(activity.completedAt)}</span>
-            </li>
+            <ActivityItem key={activity.activityId} activity={activity} />
           ))}
         </ul>
       )}
+      <NavLink to={`/profile/${username}/history`}>View full activity history</NavLink>
     </section>
   );
 }

@@ -1,4 +1,6 @@
 import type {
+  ActivityHistoryPage,
+  ActivityHistoryQuery,
   ActivityInfo,
   ActivityMetricsInfo,
   ComparisonQuery,
@@ -111,3 +113,25 @@ export const getActivityMetrics = (
   activityId: string,
 ): Promise<ActivityMetricsInfo> =>
   getStatistics(`${username}/activities/${encodeURIComponent(activityId)}`);
+
+/**
+ * Sends a GET request for one page of a player's activity history
+ *
+ * @param username - The player
+ * @param query - Which activities to show, in what order, and which page
+ */
+export const getHistory = (
+  username: string,
+  query: ActivityHistoryQuery,
+): Promise<ActivityHistoryPage> =>
+  getStatistics(`${username}/history`, {
+    game: query.game,
+    outcome: query.outcome,
+    opponent: query.opponent,
+    from: query.from,
+    to: query.to,
+    sort: query.sort,
+    order: query.order,
+    page: `${query.page}`,
+    pageSize: `${query.pageSize}`,
+  });
