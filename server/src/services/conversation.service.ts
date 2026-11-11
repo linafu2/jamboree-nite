@@ -60,7 +60,10 @@ export async function getConversations(userId: string): Promise<ConversationSumm
   );
 
   // sort by most recent text
-  return summaries.sort(
-    (a, b) => (b.lastMessage?.createdAt.getTime() ?? 0) - (a.lastMessage?.createdAt.getTime() ?? 0),
-  );
+  return summaries
+    .filter((summary) => summary.lastMessage !== null)
+    .sort(
+      (a, b) =>
+        (b.lastMessage?.createdAt.getTime() ?? 0) - (a.lastMessage?.createdAt.getTime() ?? 0),
+    );
 }

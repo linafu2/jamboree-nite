@@ -37,6 +37,8 @@ export default function Chats() {
   const { conversations, error } = useConversations();
   const timeSince = useTimeSince();
 
+  const isListed = conversations?.some(({ friend }) => friend.username === username);
+
   return (
     <div className={`chatsPage ${username ? "hasOpenChat" : ""}`}>
       <aside className="conversationList" aria-label="Conversations">
@@ -56,6 +58,20 @@ export default function Chats() {
         )}
 
         <ul className="conversationItems">
+          {username && conversations && !isListed && (
+            <li>
+              <NavLink to={`/chats/${username}`} className="conversationItem selected">
+                <div className="conversationAvatar" aria-hidden="true">
+                  {username.charAt(0).toUpperCase()}
+                </div>
+                <div className="conversationText">
+                  <span className="conversationName">{username}</span>
+                  <div className="conversationPreview">New conversation</div>
+                </div>
+              </NavLink>
+            </li>
+          )}
+
           {conversations?.map(({ chatId, friend, lastMessage }) => (
             <li key={chatId}>
               <NavLink
