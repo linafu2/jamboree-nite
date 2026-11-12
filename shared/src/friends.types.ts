@@ -54,3 +54,17 @@ export type FriendRequestAction = z.infer<typeof zFriendRequestAction>;
 export const zFriendRequestAction = z.object({
   requestID: z.string().min(1),
 });
+
+/**
+ * One conversation in the player's chat list.
+ * - `chatId`: the chat that holds the messages
+ * - `friend`: the other player in the conversation
+ * - `lastMessage`: the most recent message, or null if there are none yet
+ * - `unread`: the number of messages the player hasn't read yet
+ */
+export interface ConversationSummary {
+  chatId: string;
+  friend: SafeUserInfo;
+  lastMessage: { text: string; fromMe: boolean; createdAt: Date } | null;
+  unread: number;
+}

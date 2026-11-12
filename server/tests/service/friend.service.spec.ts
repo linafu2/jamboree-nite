@@ -47,22 +47,22 @@ describe("sendFriendRequest", () => {
 
   it("rejects sending to yourself", async () => {
     await expect(sendFriendRequest(await userId("user2"), await userId("user2"))).rejects.toThrow(
-      "Cannot send friend request to yourself.",
+      "Cannot send friend request to yourself",
     );
   });
 
   it("rejects sending to a friend", async () => {
     await expect(sendFriendRequest(await userId("user1"), await userId("user0"))).rejects.toThrow(
-      "Already friends.",
+      "Already friends",
     );
   });
 
   it("rejects a duplicate request in either direction", async () => {
     await expect(sendFriendRequest(await userId("user1"), await userId("user5"))).rejects.toThrow(
-      "Request already sent.",
+      "Request already sent",
     );
     await expect(sendFriendRequest(await userId("user5"), await userId("user1"))).rejects.toThrow(
-      "This user already sent you a request.",
+      "This user already sent you a request",
     );
   });
 });
@@ -78,14 +78,14 @@ describe("acceptFriendRequest", () => {
   it("only lets the receiver accept", async () => {
     const key = friendKey(await userId("user1"), await userId("user3"));
     await expect(acceptFriendRequest(key, await userId("user3"))).rejects.toThrow(
-      "Only the receiver can accept a request.",
+      "Only the receiver can accept a request",
     );
   });
 
   it("rejects a request that does not exist", async () => {
     const key = friendKey(await userId("user2"), await userId("user3"));
     await expect(acceptFriendRequest(key, await userId("user3"))).rejects.toThrow(
-      "Request not found.",
+      "Request not found",
     );
   });
 });
@@ -104,7 +104,7 @@ describe("declineFriendRequest", () => {
   it("only lets the receiver decline", async () => {
     const key = friendKey(await userId("user1"), await userId("user3"));
     await expect(declineFriendRequest(key, await userId("user3"))).rejects.toThrow(
-      "Only the receiver can decline a request.",
+      "Only the receiver can decline a request",
     );
   });
 });
@@ -122,7 +122,7 @@ describe("revokeFriendRequest", () => {
   it("only lets the sender revoke", async () => {
     const key = friendKey(await userId("user1"), await userId("user5"));
     await expect(revokeFriendRequest(key, await userId("user5"))).rejects.toThrow(
-      "Only the sender can revoke a request.",
+      "Only the sender can revoke a request",
     );
   });
 });
@@ -137,12 +137,12 @@ describe("deleteFriend", () => {
 
   it("rejects removing someone who is not a friend", async () => {
     await expect(deleteFriend(await userId("user2"), await userId("user3"))).rejects.toThrow(
-      "Cannot delete someone that is not your friend.",
+      "Cannot delete someone that is not your friend",
     );
 
     // a pending request
     await expect(deleteFriend(await userId("user1"), await userId("user5"))).rejects.toThrow(
-      "Cannot delete someone that is not your friend.",
+      "Cannot delete someone that is not your friend",
     );
   });
 });

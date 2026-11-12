@@ -24,6 +24,7 @@ import fallback from "./fallback.tsx";
 import NewThread from "./pages/NewThread.tsx";
 import NewTournament from "./pages/NewTournament.tsx";
 import TimeContextKeeper from "./components/UpdatingTimeContext.tsx";
+import Chats from "./pages/Chats.tsx";
 
 /** If `true`, all incoming socket messages will be logged */
 const DEBUG_SOCKETS = false;
@@ -79,6 +80,8 @@ export default function App() {
             <Route path="/profile/:username/statistics" element={<Statistics />} />
             <Route path="/profile/:username/history" element={<ActivityHistory />} />
             <Route path="/friends" element={<Friends />} />
+            <Route path="/chats" element={<Chats />} />
+            <Route path="/chats/:username" element={<Chats />} />
             <Route path="/*" element={<NoSuchRoute />} />
           </Route>
         </Routes>

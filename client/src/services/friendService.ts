@@ -1,4 +1,4 @@
-import type { ErrorMsg, FriendRequestInfo, UserAuth } from "@gamenite/shared";
+import type { ConversationSummary, ErrorMsg, FriendRequestInfo, UserAuth } from "@gamenite/shared";
 import { api } from "./api.ts";
 
 const FRIEND_API_URL = `/api/friend`;
@@ -21,6 +21,29 @@ const postFriend = async (
   const res = await api.post<FriendRequestInfo | ErrorMsg>(
     `${FRIEND_API_URL}/${path}`,
     { auth, payload },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+export const getDirectChat = async (auth: UserAuth, username: string): Promise<string> => {
+  const res = await api.post<{ chatId: string } | ErrorMsg>(
+    `${FRIEND_API_URL}/chat`,
+    { auth, payload: { username } },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data.chatId;
+};
+
+/**
+ * Gets the user's conversations, most recent first.
+ */
+export const getConversations = async (auth: UserAuth): Promise<ConversationSummary[]> => {
+  const res = await api.post<ConversationSummary[] | ErrorMsg>(
+    `${FRIEND_API_URL}/chats`,
+    { auth, payload: {} },
     { validateStatus: (status) => status < 500 },
   );
   if ("error" in res.data) throw new Error(res.data.error);

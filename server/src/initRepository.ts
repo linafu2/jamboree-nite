@@ -7,6 +7,7 @@ import {
   AuthRepo,
   ChatRepo,
   CommentRepo,
+  ConversationRepo,
   FriendRequestRepo,
   GameRepo,
   MessageRepo,
@@ -237,6 +238,7 @@ export async function resetEverythingToDefaults() {
   await AuthRepo.clear();
   await ChatRepo.clear();
   await CommentRepo.clear();
+  await ConversationRepo.clear();
   await FriendRequestRepo.clear();
   await GameRepo.clear();
   await MessageRepo.clear();

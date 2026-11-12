@@ -37,8 +37,8 @@ export async function getFriendInvolving(
  */
 export async function getPendingRequest(key: string): Promise<FriendRequestRecord> {
   const record = await getFriendRecord(key);
-  if (!record) throw new Error("Request not found.");
-  if (record.status !== "pending") throw new Error("Request is no longer pending.");
+  if (!record) throw new Error("Request not found");
+  if (record.status !== "pending") throw new Error("Request is no longer pending");
   return record;
 }
 
@@ -99,17 +99,15 @@ async function updateFriendCount(userId: string): Promise<void> {
  * @throws if the players are the same, already friends, or already have a pending request
  */
 export async function sendFriendRequest(fromId: string, toId: string): Promise<string> {
-  if (fromId === toId) throw new Error("Cannot send friend request to yourself.");
+  if (fromId === toId) throw new Error("Cannot send friend request to yourself");
 
   const key = friendKey(fromId, toId);
   const existing = await getFriendRecord(key);
 
-  if (existing?.status === "accepted") throw new Error("Already friends.");
+  if (existing?.status === "accepted") throw new Error("Already friends");
   if (existing?.status === "pending") {
     throw new Error(
-      existing.sentBy === fromId
-        ? "Request already sent."
-        : "This user already sent you a request.",
+      existing.sentBy === fromId ? "Request already sent" : "This user already sent you a request",
     );
   }
 
@@ -159,7 +157,7 @@ export async function getFriendInfo(userId: string): Promise<FriendRequestInfo> 
  */
 export async function revokeFriendRequest(key: string, userId: string): Promise<void> {
   const pending = await getPendingRequest(key);
-  if (pending.sentBy !== userId) throw new Error("Only the sender can revoke a request.");
+  if (pending.sentBy !== userId) throw new Error("Only the sender can revoke a request");
   await FriendRequestRepo.delete(key);
 }
 
@@ -171,7 +169,7 @@ export async function revokeFriendRequest(key: string, userId: string): Promise<
  */
 export async function declineFriendRequest(key: string, userId: string): Promise<void> {
   const pending = await getPendingRequest(key);
-  if (pending.sentTo !== userId) throw new Error("Only the receiver can decline a request.");
+  if (pending.sentTo !== userId) throw new Error("Only the receiver can decline a request");
   await FriendRequestRepo.set(key, { ...pending, status: "declined" });
 }
 
@@ -184,7 +182,7 @@ export async function declineFriendRequest(key: string, userId: string): Promise
  */
 export async function acceptFriendRequest(key: string, userId: string): Promise<void> {
   const pending = await getPendingRequest(key);
-  if (pending.sentTo !== userId) throw new Error("Only the receiver can accept a request.");
+  if (pending.sentTo !== userId) throw new Error("Only the receiver can accept a request");
   await FriendRequestRepo.set(key, { ...pending, status: "accepted" });
   await Promise.all([updateFriendCount(pending.sentBy), updateFriendCount(pending.sentTo)]);
 }
@@ -200,7 +198,7 @@ export async function deleteFriend(userId: string, friendId: string): Promise<vo
   const key = friendKey(userId, friendId);
   const friend = await getFriendRecord(key);
   if (friend?.status !== "accepted")
-    throw new Error("Cannot delete someone that is not your friend.");
+    throw new Error("Cannot delete someone that is not your friend");
   await FriendRequestRepo.delete(key);
   await Promise.all([updateFriendCount(userId), updateFriendCount(friendId)]);
 }

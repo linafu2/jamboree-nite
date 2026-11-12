@@ -2,6 +2,7 @@ import "./SideBarNav.css";
 import { useState } from "react";
 import { NavLink, type NavLinkRenderProps } from "react-router-dom";
 import useAuth from "../hooks/useAuth.ts";
+import useConversations from "../hooks/useConversations.ts";
 
 /**
  * The SideBarNav component contains the primary naviagation menu. It
@@ -11,6 +12,9 @@ import useAuth from "../hooks/useAuth.ts";
 export default function SideBarNav() {
   const [showOptions, setShowOptions] = useState<boolean>(false);
   const { username } = useAuth();
+  const { conversations } = useConversations();
+  const unreadTotal =
+    conversations?.reduce((sum, conversation) => sum + conversation.unread, 0) ?? 0;
 
   const toggleOptions = () => {
     setShowOptions(!showOptions);
@@ -40,6 +44,14 @@ export default function SideBarNav() {
       </NavLink>
       <NavLink to="/friends" className={navClass}>
         Friends
+      </NavLink>
+      <NavLink to="/chats" className={navClass}>
+        Chats
+        {unreadTotal > 0 && (
+          <span className="unreadBadge" aria-label={`${unreadTotal} unread messages`}>
+            {unreadTotal > 99 ? "99+" : unreadTotal}
+          </span>
+        )}
       </NavLink>
     </div>
   );

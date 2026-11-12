@@ -80,7 +80,9 @@ app.use(
         .post("/accept", friend.postAccept)
         .post("/decline", friend.postDecline)
         .post("/revoke", friend.postRevoke)
-        .post("/remove", friend.postRemove),
+        .post("/remove", friend.postRemove)
+        .post("/chat", friend.postChat)
+        .post("/chats", friend.postChats),
     ),
 );
 
@@ -95,6 +97,8 @@ io.on("connection", (socket) => {
   socket.on("chatJoin", chat.socketJoin(socket, io));
   socket.on("chatLeave", chat.socketLeave(socket, io));
   socket.on("chatSendMessage", chat.socketSendMessage(socket, io));
+  socket.on("userSubscribe", chat.socketUserSubscribe(socket, io));
+  socket.on("chatRead", chat.socketChatRead(socket, io));
 
   socket.on("gameJoinAsPlayer", game.socketJoinAsPlayer(socket, io));
   socket.on("gameMakeMove", game.socketMakeMove(socket, io));

@@ -103,6 +103,9 @@ export default function Friends() {
                 >
                   Remove
                 </button>
+                <Link className="friendButton" to={`/chats/${friend.username}`}>
+                  Message
+                </Link>
               </FriendRow>
             ))}
           </ul>

@@ -6,6 +6,7 @@ import {
   type AuthRecord,
   type ChatRecord,
   type CommentRecord,
+  type ConversationRecord,
   type GameRecord,
   type MessageRecord,
   type ProfileRecord,
@@ -20,6 +21,7 @@ export const ActivityRepo = createRepo<ActivityRecord>("activity");
 export const AuthRepo = createRepo<AuthRecord>("auth");
 export const ChatRepo = createRepo<ChatRecord>("chat");
 export const CommentRepo = createRepo<CommentRecord>("comment");
+export const ConversationRepo = createRepo<ConversationRecord>("conversation");
 export const FriendRequestRepo = createRepo<FriendRequestRecord>("friend");
 export const GameRepo = createRepo<GameRecord>("game");
 export const MessageRepo = createRepo<MessageRecord>("message");
