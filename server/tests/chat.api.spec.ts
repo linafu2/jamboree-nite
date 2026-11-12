@@ -46,7 +46,7 @@ describe("POST /api/friend/chat", () => {
   it("should return a chat id for two friends", async () => {
     response = await post("chat", auth0, { username: "user1" });
     expect(response.status).toBe(200);
-    expect(response.body).toStrictEqual({ chatId: expect.any(String), "friendReadCount": 0 });
+    expect(response.body).toStrictEqual({ chatId: expect.any(String), friendReadCount: 0 });
   });
 
   it("should return the same chat every time, from either friend", async () => {
