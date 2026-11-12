@@ -3,6 +3,7 @@ import {
   type ChatNewMessagePayload,
   type ChatUserJoinedPayload,
   type ChatUserLeftPayload,
+  type ChatReadUpdatePayload,
 } from "./chat.types.ts";
 import { type NewMessagePayload } from "./message.types.ts";
 import { type WithAuth } from "./auth.types.ts";
@@ -36,4 +37,5 @@ export interface ServerToClientEvents {
   gameStateUpdated: (payload: TaggedGameView & { forPlayer: boolean }) => void;
   gameWatched: (payload: GamePlayInfo) => void;
   conversationUpdated: (payload: { chatId: string }) => void;
+  chatReadUpdate: (payload: ChatReadUpdatePayload) => void;
 }

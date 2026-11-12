@@ -175,6 +175,12 @@
   background-color: oklch(0.96 0.02 20);
 }
 
+.chatStatus {
+  color: var(--gray-foreground);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
 /* Narrow screens: show either the list or the open chat */
 @media (max-width: 700px) {
   .conversationList {
