@@ -13,7 +13,7 @@ import useLoginContext from "./useLoginContext.ts";
  */
 export default function useConversations(refreshKey?: string) {
   const auth = useAuth();
-  const { socket } = useLoginContext(); 
+  const { socket } = useLoginContext();
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [error, setErr] = useState<string | null>(null);
 
