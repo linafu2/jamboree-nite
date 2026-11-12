@@ -493,20 +493,20 @@ To create a new game `example`, you need to take the following steps:
 - On a turn, the server rolls a 10-sided dice and moves the player 1-10 spaces
   clockwise. Blue spaces award 3 coins. Red spaces remove 3 coins, down to a
   minimum of 0.
-- The first star is at space 6. Landing on a star space lets a player with at
-  least 20 coins spend 20 coins for one star. After purchase, the star moves
-  through spaces 12, 18, 24, then repeats. Declining leaves it in place.
+- At game start, the star is randomly placed on one of the spaces. A player
+  who lands on it with at least 20 coins may spend 20 coins to gain one star.
+  The board star then moves randomly to a different space. Declining leaves it
+  in place.
 - After each round, including the last, play one randomly selected minigame:
   digging (10-second click contest), fishing (three casts each), or lumber
   tumble (five lane-dodge waves). Winner gets 10 coins.
 - Player with most stars wins. Most coins breaks a star tie. A tie on both is
   a shared win.
 
-Initial board spaces, indexed from 0 (`B` = +3 coins, `R` = -3 coins, `*` =
-star):
+Initial board spaces, indexed from 0 (`B` = +3 coins, `R` = -3 coins):
 
 ```text
-B B R B B * B R B B B * R B B B R * B B R B B *
+B B R B B B B R B B B B R B B B R B B B R B B B
 ```
 
 #### Screens
@@ -522,27 +522,25 @@ B B R B B * B R B B B * R B B B R * B B R B B *
 
 #### Integration Notes
 
-- Follow the existing pipeline: shared tagged views and `GameKey`, server
+- Follows existing pipeline: shared tagged views and `GameKey`, server
   `GameLogic` and `GameService`, socket updates, and client `GameDispatch`.
   Register the game in each location and add service, socket, and end-to-end
   tests.
-- Validate every action against the current phase, player, and round on the
-  server. Keep dice rolls, movement, and scores server-authoritative. The
-  server moves to the minigame phase after four turns. Minigame play,
-  advancing rounds, and the final `finished` transition remain to be
-  implemented.
-- The current controller auto-starts games when full. For this game, require
-  an explicit start from the creator/host once all four seats are filled, and
+- Validates every action against the current phase, player, and round on the
+  server. Dice rolls, movement, and scores server-authoritative. The server
+  moves to the minigame phase after four turns.
+- Current controller auto-starts games when full. For this game, require an
+  explicit start from the creator/host once all four seats are filled, and
   disable auto-start.
-- Persist round count, board layout, and four seat character choices in the
+- Persists round count, board layout, and four seat character choices in the
   existing `GameRecord.boardGameLobby` field and expose it through `GameInfo`.
-  Keep runtime data in `GameRecord.state`; `BoardGameView` omits server-only
+  Keeps runtime data in `GameRecord.state`. `BoardGameView` omits server-only
   player IDs from `BoardGameState`.
-- Reuse `SafeUserInfo[]` for player identity and display names. Fetch profile
-  details separately only if avatars or customization are needed.
-- Jamboree supports 0-3 server-controlled bot seats. Bot IDs are separate from
-  user accounts, and automated rolls use the same validated game update path
-  as human rolls.
+- Reuses `SafeUserInfo[]` for player identity and display names. Fetches
+  profile details separately only if avatars or customization are needed.
+- Supports 0-3 server-controlled bot seats. Bot IDs are separate from user
+  accounts, and automated rolls use the same validated game update path as
+  human rolls.
 
 ### Jamboree Tournament
 
