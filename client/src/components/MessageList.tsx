@@ -17,7 +17,7 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
   let lastMineIndex = -1;
   for (let i = messages.length - 1; i >= 0; i = i - 1) {
     const message = messages[i];
-    if (!("meta" in message) && message.createdBy.username === user.username){
+    if (!("meta" in message) && message.createdBy.username === user.username) {
       lastMineIndex = i;
       break;
     }

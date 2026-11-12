@@ -177,10 +177,10 @@ describe("markChatRead", () => {
 
   it("should do nothing for a public chat, such as a game chat", async () => {
     const { chatId } = await createChat(new Date());
-    await expect(markChatRead(chatId, (await user("user0")).userId)).resolves.toBeUndefined();
+    await expect(markChatRead(chatId, (await user("user0")).userId)).resolves.toBeNull();
   });
 
   it("should do nothing for a chat that does not exist", async () => {
-    await expect(markChatRead("not-a-chat", (await user("user0")).userId)).resolves.toBeUndefined();
+    await expect(markChatRead("not-a-chat", (await user("user0")).userId)).resolves.toBeNull();
   });
 });
