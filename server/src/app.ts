@@ -39,6 +39,7 @@ app.use(
         .get("/:username/trend", profile.getTrend)
         .get("/:username/compare", profile.getComparison)
         .get("/:username/activities", profile.getActivities)
+        .get("/:username/history", profile.getHistory)
         .get("/:username/activities/:activityId", profile.getActivityMetrics),
     )
     .use(

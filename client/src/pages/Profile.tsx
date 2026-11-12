@@ -46,7 +46,7 @@ export default function Profile() {
       <hr />
       <AchievementSummary achievements={profile.achievements} />
       <hr />
-      <RecentActivityList activities={profile.recentActivity} />
+      <RecentActivityList username={profile.user.username} activities={profile.recentActivity} />
     </div>
   );
 }
