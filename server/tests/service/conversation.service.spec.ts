@@ -4,6 +4,7 @@ import { addMessageToChat, createChat } from "../../src/services/chat.service.ts
 import {
   createPrivateChat,
   getConversations,
+  getReadCount,
   markChatRead,
 } from "../../src/services/conversation.service.ts";
 import { createMessage } from "../../src/services/message.service.ts";
@@ -182,5 +183,28 @@ describe("markChatRead", () => {
 
   it("should do nothing for a chat that does not exist", async () => {
     await expect(markChatRead("not-a-chat", (await user("user0")).userId)).resolves.toBeNull();
+  });
+});
+
+describe("getReadCount", () => {
+  it("should be 0 for a new chat", async () => {
+    await openChat("user0", "user1");
+    expect(await getReadCount((await user("user1")).userId, (await user("user0")).userId)).toBe(0);
+  });
+
+  it("should count the messages a player has read", async () => {
+    const chatId = await openChat("user0", "user1");
+    await sendMessage("user0", chatId, "one");
+    await sendMessage("user0", chatId, "two");
+    const user0 = (await user("user0")).userId;
+    const user1 = (await user("user1")).userId;
+
+    expect(await getReadCount(user1, user0)).toBe(0);
+    await markChatRead(chatId, user1);
+    expect(await getReadCount(user1, user0)).toBe(2);
+  });
+
+  it("should be 0 when the players have no chat", async () => {
+    expect(await getReadCount((await user("user0")).userId, (await user("user2")).userId)).toBe(0);
   });
 });
