@@ -4,12 +4,32 @@ import ChatPanel from "../components/ChatPanel";
 import useTimeSince from "../hooks/useTimeSince.ts";
 import useConversations from "../hooks/useConversations.ts";
 import "./Chats.css";
+import useAuth from "../hooks/useAuth.ts";
+import useLoginContext from "../hooks/useLoginContext.ts";
+import type { ChatNewMessagePayload } from "@gamenite/shared";
+import { useEffect } from "react";
 
 /**
  * The open conversation on the right side of the chats page.
  */
 function OpenChat({ username }: { username: string }) {
   const { chatId, error } = useDirectChat(username);
+  const { socket } = useLoginContext();
+  const auth = useAuth();
+
+  useEffect(() => {
+    if (!chatId) return;
+    const markRead = () => socket.emit("chatRead", { auth, payload: chatId });
+    const handleNewMessage = (payload: ChatNewMessagePayload) => {
+      if (payload.chatId === chatId) markRead();
+    };
+
+    markRead();
+    socket.on("chatNewMessage", handleNewMessage);
+    return () => {
+      socket.off("chatNewMessage", handleNewMessage);
+    };
+  }, [auth, chatId, socket]);
 
   return (
     <section className="openChat" aria-label={`Chat with ${username}`}>
@@ -51,7 +71,7 @@ export default function Chats() {
 
         {error && <p className="chatError">{error}</p>}
         {!error && !conversations && <p className="chatPlaceholder">Loading...</p>}
-        {conversations?.length === 0 && (
+        {!error && conversations?.length === 0 && (
           <p className="chatPlaceholder">
             No conversations yet. Message a friend from the <Link to="/friends">Friends</Link> page.
           </p>
@@ -72,11 +92,13 @@ export default function Chats() {
             </li>
           )}
 
-          {conversations?.map(({ chatId, friend, lastMessage }) => (
+          {conversations?.map(({ chatId, friend, lastMessage, unread }) => (
             <li key={chatId}>
               <NavLink
                 to={`/chats/${friend.username}`}
-                className={({ isActive }) => `conversationItem ${isActive ? "selected" : ""}`}
+                className={({ isActive }) =>
+                  `conversationItem ${isActive ? "selected" : ""} ${unread > 0 ? "unread" : ""}`
+                }
               >
                 <div className="conversationAvatar" aria-hidden="true">
                   {friend.display.charAt(0).toUpperCase()}
@@ -87,6 +109,7 @@ export default function Chats() {
                     {lastMessage && (
                       <span className="conversationTime">{timeSince(lastMessage.createdAt)}</span>
                     )}
+                    {unread > 0 && <span className="unreadDot" aria-label={`${unread} unread`} />}
                   </div>
                   <div className="conversationPreview">
                     {lastMessage

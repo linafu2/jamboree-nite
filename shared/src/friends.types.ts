@@ -60,9 +60,11 @@ export const zFriendRequestAction = z.object({
  * - `chatId`: the chat that holds the messages
  * - `friend`: the other player in the conversation
  * - `lastMessage`: the most recent message, or null if there are none yet
+ * - `unread`: the number of messages the player hasn't read yet
  */
 export interface ConversationSummary {
   chatId: string;
   friend: SafeUserInfo;
   lastMessage: { text: string; fromMe: boolean; createdAt: Date } | null;
+  unread: number;
 }

@@ -55,6 +55,7 @@ export async function getConversations(userId: string): Promise<ConversationSumm
               createdAt: new Date(lastMessage.createdAt),
             }
           : null,
+        unread: chat.messages.length - (conversation.readCounts?.[userId] ?? 0),
       };
     }),
   );
@@ -66,4 +67,23 @@ export async function getConversations(userId: string): Promise<ConversationSumm
       (a, b) =>
         (b.lastMessage?.createdAt.getTime() ?? 0) - (a.lastMessage?.createdAt.getTime() ?? 0),
     );
+}
+
+/**
+ * Marks every message in a private chat as read by a player.
+ * @param chatId the chat that was read
+ * @param userId the player who read it
+ */
+export async function markChatRead(chatId: string, userId: string): Promise<void> {
+  const chat = await ChatRepo.find(chatId);
+  if (!chat?.members || chat.kind !== "direct") return;
+
+  const key = friendKey(chat.members[0], chat.members[1]);
+  const conversation = await ConversationRepo.find(key);
+  if (!conversation) return;
+
+  await ConversationRepo.set(key, {
+    ...conversation,
+    readCounts: { ...conversation.readCounts, [userId]: chat.messages.length },
+  });
 }

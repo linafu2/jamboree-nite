@@ -280,6 +280,8 @@ export interface TournamentInviteRecord {
  * - `members`: the players in the conversation
  * - `chat`: the chat that holds the messages
  * - `createdAt`: when the conversation was started
+ * - `readCounts`: how many of the chat's messages each member has read,
+ *   by user id; a missing member has read none
  */
 export interface ConversationRecord {
   kind: "direct" | "group";
@@ -288,4 +290,5 @@ export interface ConversationRecord {
   members: RecordId[]; // References User records
   chat: RecordId; // References Chat records
   createdAt: DateISO;
+  readCounts?: Record<RecordId, number>;
 }

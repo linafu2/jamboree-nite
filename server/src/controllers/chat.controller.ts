@@ -1,11 +1,17 @@
 import { withAuth, zNewMessageRequest } from "@gamenite/shared";
 import { type SocketAPI } from "../types.ts";
 import { z } from "zod";
-import { addMessageToChat, enforceChatAccess, forceChatById } from "../services/chat.service.ts";
+import {
+  addMessageToChat,
+  enforceChatAccess,
+  forceChatById,
+  getChatMemberIds,
+} from "../services/chat.service.ts";
 import { populateSafeUserInfo } from "../services/user.service.ts";
 import { createMessage } from "../services/message.service.ts";
 import { logSocketError } from "./socket.controller.ts";
 import { enforceAuth } from "../services/auth.service.ts";
+import { markChatRead } from "../services/conversation.service.ts";
 
 /**
  * Handle a socket request to join a chat: send the connection the chat's
@@ -71,6 +77,43 @@ export const socketSendMessage: SocketAPI = (socket, io) => async (body) => {
 
     // Send the message to everyone, including the sender
     io.to(chatId).emit("chatNewMessage", { chatId, message });
+
+    const members = await getChatMemberIds(chatId);
+    if (members) {
+      await markChatRead(chatId, user.userId);
+      for (const memberId of members) {
+        io.to(`user:${memberId}`).emit("conversationUpdated", { chatId });
+      }
+    }
+  } catch (err) {
+    logSocketError(socket, err);
+  }
+};
+
+/**
+ * Handle a socket request to receive updates about the user's private chats
+ */
+export const socketUserSubscribe: SocketAPI = (socket) => async (body) => {
+  try {
+    const { auth } = withAuth(z.null()).parse(body);
+    const user = await enforceAuth(auth);
+    await socket.join(`user:${user.userId}`);
+  } catch (err) {
+    logSocketError(socket, err);
+  }
+};
+
+/**
+ * Handle a socket request marking a private chat as read, and tell the
+ * player's other open pages so their unread counts update.
+ */
+export const socketChatRead: SocketAPI = (socket, io) => async (body) => {
+  try {
+    const { auth, payload: chatId } = withAuth(z.string()).parse(body);
+    const user = await enforceAuth(auth);
+    await enforceChatAccess(chatId, user);
+    await markChatRead(chatId, user.userId);
+    io.to(`user:${user.userId}`).emit("conversationUpdated", { chatId });
   } catch (err) {
     logSocketError(socket, err);
   }

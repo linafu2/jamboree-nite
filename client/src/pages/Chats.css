@@ -9,6 +9,20 @@
   overflow: hidden;
 }
 
+.unreadDot {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: #e5383b;
+}
+
+.conversationItem.unread .conversationName,
+.conversationItem.unread .conversationPreview {
+  color: inherit;
+  font-weight: 700;
+}
+
 /* Left: conversation list */
 .conversationList {
   display: flex;

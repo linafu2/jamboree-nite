@@ -67,7 +67,7 @@ export const postRequest: RestAPI<FriendRequestInfo> = async (req, res) => {
     await sendFriendRequest(user.userId, target.userId);
     res.send(await getFriendInfo(user.userId));
   } catch (error) {
-    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 };
 
@@ -93,7 +93,7 @@ export const postAccept: RestAPI<FriendRequestInfo> = async (req, res) => {
     await acceptFriendRequest(body.data.payload.requestID, user.userId);
     res.send(await getFriendInfo(user.userId));
   } catch (error) {
-    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 };
 
@@ -119,7 +119,7 @@ export const postDecline: RestAPI<FriendRequestInfo> = async (req, res) => {
     await declineFriendRequest(body.data.payload.requestID, user.userId);
     res.send(await getFriendInfo(user.userId));
   } catch (error) {
-    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 };
 
@@ -145,7 +145,7 @@ export const postRevoke: RestAPI<FriendRequestInfo> = async (req, res) => {
     await revokeFriendRequest(body.data.payload.requestID, user.userId);
     res.send(await getFriendInfo(user.userId));
   } catch (error) {
-    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 };
 
@@ -177,7 +177,7 @@ export const postRemove: RestAPI<FriendRequestInfo> = async (req, res) => {
     await deleteFriend(user.userId, friend.userId);
     res.send(await getFriendInfo(user.userId));
   } catch (error) {
-    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed." });
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
 };
 
@@ -210,7 +210,7 @@ export const postChat: RestAPI<{ chatId: string }> = async (req, res) => {
   } catch (error) {
     res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
-}
+};
 
 /**
  * Retrieves the logged-in user's conversations, most recent first.
