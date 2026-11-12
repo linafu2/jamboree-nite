@@ -51,3 +51,12 @@ export interface ChatNewMessagePayload {
   chatId: string;
   message: MessageInfo;
 }
+
+/**
+ * Sent to a chat's members when one of them reads it.
+ */
+export interface ChatReadUpdatePayload {
+  chatId: string;
+  username: string;
+  readCount: number;
+}

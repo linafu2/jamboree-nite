@@ -27,14 +27,17 @@ const postFriend = async (
   return res.data;
 };
 
-export const getDirectChat = async (auth: UserAuth, username: string): Promise<string> => {
-  const res = await api.post<{ chatId: string } | ErrorMsg>(
+export const getDirectChat = async (
+  auth: UserAuth,
+  username: string,
+): Promise<{ chatId: string; friendReadCount: number }> => {
+  const res = await api.post<{ chatId: string; friendReadCount: number } | ErrorMsg>(
     `${FRIEND_API_URL}/chat`,
     { auth, payload: { username } },
     { validateStatus: (status) => status < 500 },
   );
   if ("error" in res.data) throw new Error(res.data.error);
-  return res.data.chatId;
+  return res.data;
 };
 
 /**

@@ -13,7 +13,7 @@ import { useEffect } from "react";
  * The open conversation on the right side of the chats page.
  */
 function OpenChat({ username }: { username: string }) {
-  const { chatId, error } = useDirectChat(username);
+  const { chatId, friendReadCount, error } = useDirectChat(username);
   const { socket } = useLoginContext();
   const auth = useAuth();
 
@@ -43,7 +43,14 @@ function OpenChat({ username }: { username: string }) {
       </div>
       {error && <p className="chatError">{error}</p>}
       {!error && !chatId && <p className="chatPlaceholder">Loading...</p>}
-      {chatId && <ChatPanel key={chatId} chatId={chatId} showJoins={false} />}
+      {chatId && (
+        <ChatPanel
+          key={chatId}
+          chatId={chatId}
+          showJoins={false}
+          friendReadCount={friendReadCount}
+        />
+      )}
     </section>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import useAuth from "./useAuth";
 import { getDirectChat } from "../services/friendService";
+import useLoginContext from "./useLoginContext";
+import type { ChatReadUpdatePayload } from "@gamenite/shared";
 
 /**
  * Custom hook to find the direct chat with a friend, creating it if needed.
@@ -11,7 +13,9 @@ import { getDirectChat } from "../services/friendService";
  */
 export default function useDirectChat(username: string) {
   const auth = useAuth();
+  const { socket } = useLoginContext();
   const [chatId, setChatId] = useState<string | null>(null);
+  const [friendReadCount, setFriendReadCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,8 +23,9 @@ export default function useDirectChat(username: string) {
       setError(null);
       setChatId(null);
       try {
-        const id = await getDirectChat(auth, username);
-        setChatId(id);
+        const result = await getDirectChat(auth, username);
+        setChatId(result.chatId);
+        setFriendReadCount(result.friendReadCount);
       } catch (err) {
         setError(`${err}`);
       }
@@ -28,5 +33,17 @@ export default function useDirectChat(username: string) {
     void loadChat();
   }, [auth, username]);
 
-  return { chatId, error };
+  useEffect(() => {
+    if (!chatId) return;
+    const handleReadUpdate = (payload: ChatReadUpdatePayload) => {
+      if (chatId === payload.chatId && username === payload.username) {
+        setFriendReadCount(payload.readCount);
+      }
+    };
+    socket.on("chatReadUpdate", handleReadUpdate);
+    return () => {
+      socket.off("chatReadUpdate", handleReadUpdate);
+    };
+  }, [chatId, username, socket]);
+  return { chatId, friendReadCount, error };
 }

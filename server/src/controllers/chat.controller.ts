@@ -112,8 +112,11 @@ export const socketChatRead: SocketAPI = (socket, io) => async (body) => {
     const { auth, payload: chatId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
     await enforceChatAccess(chatId, user);
-    await markChatRead(chatId, user.userId);
-    io.to(`user:${user.userId}`).emit("conversationUpdated", { chatId });
+    const readCount = await markChatRead(chatId, user.userId);
+    if (readCount === null) return;
+
+    io.to(`user:${user.userId}`).emit("conversationUpdated", { chatId }); // update unread count
+    io.to(chatId).emit("chatReadUpdate", { chatId, username: user.username, readCount });
   } catch (err) {
     logSocketError(socket, err);
   }
