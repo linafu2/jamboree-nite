@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BoardGameState } from "@gamenite/shared";
 import type { GameServer, GameServerSocket } from "../src/types.ts";
 import { logSocketError } from "../src/controllers/socket.controller.ts";
 import { socketMakeMove } from "../src/controllers/game.controller.ts";
@@ -157,5 +158,59 @@ describe("Jamboree socket moves", () => {
         .filter((entry) => entry.type === "roll")
         .map(({ playerIndex }) => playerIndex),
     ).toEqual([0, 1, 2, 3]);
+  });
+
+  it("broadcasts a star purchase, coin deduction, and new star position", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const broadcasts: { room: string; event: string; payload: unknown }[] = [];
+    const io = {
+      to: (room: string) => ({
+        emit: (event: string, payload: unknown) => broadcasts.push({ room, event, payload }),
+      }),
+    } as unknown as GameServer;
+    const players = await Promise.all(
+      PLAYER_CREDENTIALS.map(async ({ username }) => {
+        const user = await getUserByUsername(username);
+        if (!user) throw new Error(`Missing test user ${username}`);
+        return user;
+      }),
+    );
+    const game = await createGame(players[0], "jamboree", new Date(), lobby);
+    for (const player of players.slice(1)) await joinGame(game.gameId, player);
+    await startGame(game.gameId, players[0]);
+
+    const record = await GameRepo.get(game.gameId);
+    const state = record.state as BoardGameState;
+    const oldStarSpace = state.starSpaceIndex;
+    state.phase = "star-choice";
+    state.currentPlayerIndex = 0;
+    state.players[0].position = oldStarSpace;
+    state.players[0].coins = 20;
+    record.state = state;
+    await GameRepo.set(game.gameId, record);
+
+    await socketMakeMove(
+      socket,
+      io,
+    )({
+      auth: PLAYER_CREDENTIALS[0],
+      payload: { gameId: game.gameId, move: { type: "buyStar", purchase: true } },
+    });
+
+    expect(logSocketError).not.toHaveBeenCalled();
+    const watcherUpdate = broadcasts.find(({ room }) => room === game.gameId)?.payload as {
+      view: {
+        starSpaceIndex: number;
+        currentPlayerIndex: number;
+        players: { coins: number; stars: number }[];
+      };
+    };
+    expect(watcherUpdate.view).toMatchObject({
+      currentPlayerIndex: 1,
+      players: expect.arrayContaining([expect.objectContaining({ coins: 0, stars: 1 })]),
+    });
+    expect(watcherUpdate.view.starSpaceIndex).not.toBe(oldStarSpace);
+    expect(["blue", "red"]).toContain(state.spaces[watcherUpdate.view.starSpaceIndex]?.kind);
+    expect(broadcasts).toHaveLength(5);
   });
 });

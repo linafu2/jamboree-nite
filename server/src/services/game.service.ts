@@ -209,12 +209,21 @@ export async function runBotTurns(gameId: string): Promise<GameViewUpdates[]> {
   const updates: GameViewUpdates[] = [];
   while (true) {
     const view = service.view(game.state, -1);
-    if (view.type !== "jamboree" || view.view.phase !== "turn") break;
+    if (view.type !== "jamboree") break;
 
     const botIndex = view.view.currentPlayerIndex;
-    if (!view.view.players[botIndex]?.isBot) break;
+    const botPlayer = view.view.players[botIndex];
+    if (!botPlayer?.isBot) break;
 
-    const result = service.update(game.state, { type: "roll" }, botIndex, game.players);
+    const move =
+      view.view.phase === "turn"
+        ? { type: "roll" }
+        : view.view.phase === "star-choice"
+          ? { type: "buyStar", purchase: botPlayer.coins >= 20 }
+          : null;
+    if (!move) break;
+
+    const result = service.update(game.state, move, botIndex, game.players);
     if (!result) break;
 
     game.state = result.state;

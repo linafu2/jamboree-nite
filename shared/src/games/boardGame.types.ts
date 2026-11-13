@@ -30,7 +30,7 @@ export const zBoardGameSetup = z.object({
 export const zBoardGamePhase = z.enum(["turn", "star-choice", "minigame", "finished"]);
 export type BoardGamePhase = z.infer<typeof zBoardGamePhase>;
 
-export const zBoardGameSpaceKind = z.enum(["blue", "red", "star"]);
+export const zBoardGameSpaceKind = z.enum(["blue", "red"]);
 export type BoardGameSpaceKind = z.infer<typeof zBoardGameSpaceKind>;
 
 export const zBoardGameCharacterId = z.enum(["mario", "luigi", "peach", "toad"]);

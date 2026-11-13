@@ -22,6 +22,9 @@ export default function JamboreeGame({
     return `Player ${playerIndex + 1}`;
   };
   const isMyTurn = userPlayerIndex === view.currentPlayerIndex && view.phase === "turn";
+  const isMyStarChoice =
+    userPlayerIndex === view.currentPlayerIndex && view.phase === "star-choice";
+  const activeCoins = view.players[view.currentPlayerIndex]?.coins ?? 0;
   const lastRollEvent = [...view.activityLog].reverse().find((event) => event.type === "roll");
   const lastTurnEvents = lastRollEvent
     ? view.activityLog.slice(view.activityLog.lastIndexOf(lastRollEvent))
@@ -41,13 +44,21 @@ export default function JamboreeGame({
         </div>
         <p className="jamboreeTurn" aria-live="polite">
           <span className="jamboreeTurnDot" />
-          {activePlayerName} is up
+          {view.phase === "star-choice"
+            ? `${activePlayerName} has a star choice`
+            : `${activePlayerName} is up`}
         </p>
       </header>
 
       <div className="jamboreeBoard" role="grid" aria-label="24-space board">
         <div className="jamboreeBoardCenter">
-          <h3>{view.phase === "turn" ? `${activePlayerName}'s turn` : "Round complete"}</h3>
+          <h3>
+            {view.phase === "turn"
+              ? `${activePlayerName}'s turn`
+              : view.phase === "star-choice"
+                ? `${activePlayerName} landed on the star!`
+                : "Round complete"}
+          </h3>
           {lastRollEvent && lastMoveEvent ? (
             <p className="jamboreeRollResult" aria-live="polite">
               {getPlayerName(lastRollEvent.playerIndex)} rolled {lastRollEvent.value} and moved from
@@ -71,6 +82,33 @@ export default function JamboreeGame({
             >
               {isMyTurn ? "Roll Dice" : `Waiting for ${activePlayerName}`}
             </button>
+          ) : view.phase === "star-choice" ? (
+            isMyStarChoice ? (
+              <div className="jamboreeStarActions">
+                <p>
+                  {activeCoins >= 20
+                    ? "Spend 20 coins to gain a star?"
+                    : `You need 20 coins; you have ${activeCoins}.`}
+                </p>
+                <button
+                  type="button"
+                  className="primary narrow"
+                  disabled={activeCoins < 20}
+                  onClick={() => makeMove({ type: "buyStar", purchase: true })}
+                >
+                  Buy Star (20 coins)
+                </button>
+                <button
+                  type="button"
+                  className="secondary narrow"
+                  onClick={() => makeMove({ type: "buyStar", purchase: false })}
+                >
+                  Continue
+                </button>
+              </div>
+            ) : (
+              <p>{`Waiting for ${activePlayerName} to choose.`}</p>
+            )
           ) : (
             <p className="jamboreePhaseNotice">Minigame phase is next.</p>
           )}
@@ -81,22 +119,16 @@ export default function JamboreeGame({
             player.position === space.index ? [index] : [],
           );
           const hasStar = space.index === view.starSpaceIndex;
-          const spaceName =
-            space.kind === "blue"
-              ? "Blue space"
-              : space.kind === "red"
-                ? "Red space"
-                : "Star space";
-          const marker =
-            space.kind === "blue" ? "+" : space.kind === "red" ? "−" : hasStar ? "★" : "☆";
+          const spaceName = space.kind === "blue" ? "Blue space" : "Red space";
+          const marker = space.kind === "blue" ? "+" : "−";
 
           return (
             <div
               key={space.index}
-              className={`jamboreeSpace jamboreeSpace-${space.kind}${hasStar ? " is-current-star" : ""}`}
+              className={`jamboreeSpace jamboreeSpace-${space.kind}${hasStar ? " has-star" : ""}`}
               style={getSpaceGridPosition(space.index)}
               role="gridcell"
-              aria-label={`Space ${space.index + 1}, ${spaceName}${
+              aria-label={`Space ${space.index + 1}, ${spaceName}${hasStar ? ", current star location" : ""}${
                 occupants.length
                   ? `, player ${occupants.map((index) => index + 1).join(", player ")}`
                   : ""
@@ -109,6 +141,11 @@ export default function JamboreeGame({
               <span className="jamboreeSpaceMark" aria-hidden="true">
                 {marker}
               </span>
+              {hasStar && (
+                <span className="jamboreeSpaceStar" aria-label="Star location">
+                  ★
+                </span>
+              )}
               {occupants.length > 0 && (
                 <span className="jamboreeMarkers" aria-hidden="true">
                   {occupants.map((index) => (

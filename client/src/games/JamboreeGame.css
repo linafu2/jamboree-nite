@@ -114,6 +114,18 @@
   font-weight: 700;
 }
 
+.jamboreeStarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.jamboreeStarActions p {
+  flex-basis: 100%;
+}
+
 .jamboreeStarLocation {
   padding: 0.45rem 0.7rem;
   border-radius: 999px;
@@ -152,18 +164,28 @@
   color: white;
 }
 
-.jamboreeSpace-star {
-  border-color: #c99a2d;
-  background: #ffe294;
-  color: #79550e;
-}
-
-.jamboreeSpace.is-current-star {
-  outline: 3px solid #fff8df;
-  outline-offset: 1px;
+.jamboreeSpace.has-star {
   box-shadow:
     0 0 0 5px #d59322,
     0 3px 0 rgb(38 72 56 / 20%);
+}
+
+.jamboreeSpaceStar {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.45rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  aspect-ratio: 1;
+  border: 2px solid #fff8df;
+  border-radius: 50%;
+  background: #d99a2b;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(75 47 5 / 50%);
 }
 
 .jamboreeSpaceNumber {

@@ -106,3 +106,60 @@ describe("Jamboree roll turns", () => {
     }
   });
 });
+
+describe("Jamboree star purchases", () => {
+  it("randomly places the star on any board space", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.75);
+
+    const state = startGame();
+
+    expect(state.starSpaceIndex).toBe(18);
+    expect(state.spaces).toHaveLength(24);
+    expect(state.spaces.every(({ kind }) => kind === "blue" || kind === "red")).toBe(true);
+    expect(state.spaces[state.starSpaceIndex]?.kind).toBe("blue");
+  });
+
+  it("charges 20 coins, awards a star, relocates it, and advances the turn", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const state = startGame();
+    const starPosition = state.starSpaceIndex;
+    const landedState = {
+      ...state,
+      phase: "star-choice" as const,
+      players: state.players.map((player, index) =>
+        index === 0 ? { ...player, position: starPosition, coins: 25 } : player,
+      ),
+    };
+
+    const updated = jamboreeLogic.update(landedState, { type: "buyStar", purchase: true }, 0);
+
+    expect(updated).not.toBeNull();
+    if (!updated) throw new Error("Expected star purchase to succeed");
+    expect(updated.players[0]).toMatchObject({ coins: 5, stars: 1, position: starPosition });
+    expect(updated.starSpaceIndex).not.toBe(starPosition);
+    expect(["blue", "red"]).toContain(updated.spaces[updated.starSpaceIndex]?.kind);
+    expect(updated.phase).toBe("turn");
+    expect(updated.currentPlayerIndex).toBe(1);
+    expect(updated.activityLog.slice(-2)).toEqual([
+      { round: 1, playerIndex: 0, type: "coins", change: -20, reason: "star-purchase" },
+      { round: 1, playerIndex: 0, type: "star", change: 1, reason: "purchase" },
+    ]);
+  });
+
+  it("rejects a star purchase when the player has fewer than 20 coins", () => {
+    const state = startGame();
+    const starPosition = state.starSpaceIndex;
+    const poorPlayerState = {
+      ...state,
+      phase: "star-choice" as const,
+      players: state.players.map((player, index) =>
+        index === 0 ? { ...player, position: starPosition, coins: 19 } : player,
+      ),
+    };
+
+    expect(
+      jamboreeLogic.update(poorPlayerState, { type: "buyStar", purchase: true }, 0),
+    ).toBeNull();
+    expect(poorPlayerState.players[0]).toMatchObject({ coins: 19, stars: 0 });
+  });
+});
