@@ -305,7 +305,11 @@ Design decisions:
 - **One `Activity` per player per game.** A finished game with N players
   creates N activities keyed `gameId:userId`. Recording a game twice
   overwrites rather than double-counts, and one player's history can be
-  filtered without touching anyone else's.
+  filtered without touching anyone else's. The game service records them as
+  soon as a move finishes a game, using the `results` that each game's logic
+  reports (Nim and Number Guesser do; a game without `results`, like Jamboree
+  for now, is not recorded). Every activity also gets a `durationSeconds`
+  metric, and Number Guesser adds `offBy`.
 - **`Activity` is the source of truth; `Statistics` is a summary.** Stats can
   be rebuilt by replaying a user's activities in `completedAt` order.
   Statistics are computed on demand from the activities each time a profile is

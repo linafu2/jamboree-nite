@@ -77,3 +77,20 @@ describe(`Nim's tagView() logic`, () => {
     });
   });
 });
+
+describe(`Nim's results() logic`, () => {
+  it("Should not report results while objects remain", () => {
+    expect(nimLogic.results?.({ remaining: 1, nextPlayer: 0 })).toBeNull();
+    expect(nimLogic.results?.({ remaining: 21, nextPlayer: 1 })).toBeNull();
+  });
+  it("Should make the player who was not forced to take the last object the winner", () => {
+    expect(nimLogic.results?.({ remaining: 0, nextPlayer: 1 })).toStrictEqual([
+      { outcome: "loss", metrics: {} },
+      { outcome: "win", metrics: {} },
+    ]);
+    expect(nimLogic.results?.({ remaining: 0, nextPlayer: 0 })).toStrictEqual([
+      { outcome: "win", metrics: {} },
+      { outcome: "loss", metrics: {} },
+    ]);
+  });
+});

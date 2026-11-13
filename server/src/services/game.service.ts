@@ -4,6 +4,7 @@ import {
   type GameKey,
   type TaggedGameView,
 } from "@gamenite/shared";
+import { recordGameActivities } from "./activity.service.ts";
 import { createChat } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
@@ -11,6 +12,7 @@ import { nimGameService } from "../games/nim.ts";
 import { guessGameService } from "../games/guess.ts";
 import { jamboreeGameService } from "../games/jamboree.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
+import { type GameRecord } from "../models.ts";
 import { GameRepo } from "../repository.ts";
 /**
  * The service interface for individual games
@@ -151,6 +153,7 @@ export async function startGame(gameId: string, user: UserWithId): Promise<GameV
   const { state, views } = service.create(game.players, game.boardGameLobby);
 
   game.state = state;
+  game.startedAt = new Date().toISOString();
   await GameRepo.set(gameId, game);
 
   return views;
@@ -166,6 +169,18 @@ export async function getGames(): Promise<GameInfo[]> {
   const unsorted = await Promise.all(keys.map(populateGameInfo));
 
   return unsorted.toSorted((game1, game2) => game2.createdAt.getTime() - game1.createdAt.getTime());
+}
+
+/**
+ * Adds a game that just finished to every player's activity history, so it counts toward their
+ * profile statistics, charts, and recent activity. Games that don't report results are skipped.
+ *
+ * @param gameId - Valid id of the finished game
+ * @param game - The stored game, already marked done
+ */
+async function recordFinishedGame(gameId: string, game: GameRecord) {
+  const results = gameServices[game.type].results(game.state);
+  if (results) await recordGameActivities(gameId, game, results, new Date());
 }
 
 /**
@@ -190,9 +205,11 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
   const result = gameServices[game.type].update(game.state, move, playerIndex, game.players);
   if (!result) throw new Error(`user ${user.username} made an invalid move in ${game.type}`);
 
+  const wasDone = game.done;
   game.state = result.state;
   game.done = game.done || result.done;
   await GameRepo.set(gameId, game);
+  if (result.done && !wasDone) await recordFinishedGame(gameId, game);
 
   return result.views;
 }

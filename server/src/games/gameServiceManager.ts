@@ -6,7 +6,7 @@
 
 import { type TaggedGameView } from "@gamenite/shared";
 import { type GameViewUpdates } from "../types.ts";
-import { type GameLogic } from "./gameLogic.ts";
+import { type GameLogic, type PlayerResult } from "./gameLogic.ts";
 
 export interface GameServicer {
   /**
@@ -45,6 +45,14 @@ export interface GameServicer {
    * @returns a game view object for that player
    */
   view: (state: any, playerIndex: number) => TaggedGameView;
+
+  /**
+   * How a finished game went for each player
+   * @param state - The game state (must be the structure the underlying game expects — TypeScript won't check this!)
+   * @returns each player's result in player order, or null if the game isn't finished or the
+   * game doesn't record results
+   */
+  results: (state: any) => PlayerResult[] | null;
 
   /**
    * Submit a move that changes the game's state
@@ -116,6 +124,10 @@ export class GameService<State, View> implements GameServicer {
       views: this._makePlayerViews(players, newState),
       done: this._logic.isDone(newState),
     };
+  }
+
+  results(state: any) {
+    return this._logic.results?.(state) ?? null;
   }
 
   view(state: any, playerIndex: number) {

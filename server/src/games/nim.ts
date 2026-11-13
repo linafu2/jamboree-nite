@@ -19,6 +19,12 @@ export const nimLogic: GameLogic<NimState, NimView> = {
     };
   },
   isDone: ({ remaining }) => remaining === 0,
+  // After the last object is taken, `nextPlayer` is the player who was not
+  // forced to take it, and so is the winner
+  results: ({ remaining, nextPlayer }) =>
+    remaining === 0
+      ? [0, 1].map((index) => ({ outcome: index === nextPlayer ? "win" : "loss", metrics: {} }))
+      : null,
   viewAs: (state) => state,
   tagView: (view) => ({ type: "nim", view }),
 };
