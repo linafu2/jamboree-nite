@@ -27,6 +27,9 @@ const postFriend = async (
   return res.data;
 };
 
+/**
+ * Opens the direct chat with a friend, creating it if needed.
+ */
 export const getDirectChat = async (
   auth: UserAuth,
   username: string,

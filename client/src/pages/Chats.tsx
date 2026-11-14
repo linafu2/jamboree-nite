@@ -64,7 +64,9 @@ export default function Chats() {
   const { conversations, error } = useConversations();
   const timeSince = useTimeSince();
 
-  const isListed = conversations?.some(({ friend }) => friend.username === username);
+  const isListed = conversations?.some(
+    ({ kind, members }) => kind === "direct" && members[0]?.username === username,
+  );
 
   return (
     <div className={`chatsPage ${username ? "hasOpenChat" : ""}`}>
@@ -78,7 +80,7 @@ export default function Chats() {
 
         {error && <p className="chatError">{error}</p>}
         {!error && !conversations && <p className="chatPlaceholder">Loading...</p>}
-        {!error && conversations?.length === 0 && (
+        {!error && conversations?.length === 0 && !username && (
           <p className="chatPlaceholder">
             No conversations yet. Message a friend from the <Link to="/friends">Friends</Link> page.
           </p>
@@ -99,34 +101,47 @@ export default function Chats() {
             </li>
           )}
 
-          {conversations?.map(({ chatId, friend, lastMessage, unread }) => (
-            <li key={chatId}>
-              <NavLink
-                to={`/chats/${friend.username}`}
-                className={({ isActive }) =>
-                  `conversationItem ${isActive ? "selected" : ""} ${unread > 0 ? "unread" : ""}`
-                }
-              >
-                <div className="conversationAvatar" aria-hidden="true">
-                  {friend.display.charAt(0).toUpperCase()}
-                </div>
-                <div className="conversationText">
-                  <div className="conversationTop">
-                    <span className="conversationName">{friend.display}</span>
-                    {lastMessage && (
-                      <span className="conversationTime">{timeSince(lastMessage.createdAt)}</span>
-                    )}
-                    {unread > 0 && <span className="unreadDot" aria-label={`${unread} unread`} />}
+          {conversations?.map(({ chatId, kind, title, members, lastMessage, unread }) => {
+            // Direct chats open by the friend's username; groups by their chat id
+            const to =
+              kind === "group" ? `/chats/group/${chatId}` : `/chats/${members[0]?.username}`;
+
+            // "You: " for your messages; the sender's name for others' messages in groups
+            const prefix = !lastMessage
+              ? ""
+              : lastMessage.fromMe
+                ? "You: "
+                : kind === "group"
+                  ? `${lastMessage.senderName}: `
+                  : "";
+
+            return (
+              <li key={chatId}>
+                <NavLink
+                  to={to}
+                  className={({ isActive }) =>
+                    `conversationItem ${isActive ? "selected" : ""} ${unread > 0 ? "unread" : ""}`
+                  }
+                >
+                  <div className="conversationAvatar" aria-hidden="true">
+                    {title.charAt(0).toUpperCase()}
                   </div>
-                  <div className="conversationPreview">
-                    {lastMessage
-                      ? `${lastMessage.fromMe ? "You: " : ""}${lastMessage.text}`
-                      : "No messages yet"}
+                  <div className="conversationText">
+                    <div className="conversationTop">
+                      <span className="conversationName">{title}</span>
+                      {lastMessage && (
+                        <span className="conversationTime">{timeSince(lastMessage.createdAt)}</span>
+                      )}
+                      {unread > 0 && <span className="unreadDot" aria-label={`${unread} unread`} />}
+                    </div>
+                    <div className="conversationPreview">
+                      {lastMessage ? `${prefix}${lastMessage.text}` : "No messages yet"}
+                    </div>
                   </div>
-                </div>
-              </NavLink>
-            </li>
-          ))}
+                </NavLink>
+              </li>
+            );
+          })}
         </ul>
       </aside>
 

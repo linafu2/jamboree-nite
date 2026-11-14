@@ -71,7 +71,7 @@ describe("getConversations", () => {
     expect(await summary("user0", chatId)).toBeUndefined();
 
     await sendMessage("user0", chatId, "hi");
-    expect(await summary("user0", chatId)).toMatchObject({ friend: { username: "user1" } });
+    expect(await summary("user0", chatId)).toMatchObject({ members: [{ username: "user1" }] });
   });
 
   it("should show the last message and who sent it", async () => {
@@ -80,11 +80,11 @@ describe("getConversations", () => {
     await sendMessage("user1", chatId, "hello back", new Date(Date.now() - 1000));
 
     expect(await summary("user0", chatId)).toMatchObject({
-      friend: { username: "user1" },
+      members: [{ username: "user1" }],
       lastMessage: { text: "hello back", fromMe: false },
     });
     expect(await summary("user1", chatId)).toMatchObject({
-      friend: { username: "user0" },
+      members: [{ username: "user0" }],
       lastMessage: { text: "hello back", fromMe: true },
     });
   });
@@ -96,7 +96,7 @@ describe("getConversations", () => {
     await sendMessage("user0", older, "earlier", new Date(Date.now() - 60 * 1000));
     await sendMessage("user0", newer, "later", new Date(Date.now() - 1000));
 
-    expect((await conversationsOf("user0")).map((c) => c.friend.username)).toStrictEqual([
+    expect((await conversationsOf("user0")).map((c) => c.members[0].username)).toStrictEqual([
       "user2",
       "user1",
     ]);
