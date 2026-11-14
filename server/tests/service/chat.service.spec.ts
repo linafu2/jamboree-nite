@@ -141,3 +141,19 @@ describe("enforceChatAccess", () => {
     );
   });
 });
+
+describe("missing chats", () => {
+  it("should reject loading a chat that does not exist", async () => {
+    await expect(forceChatById("not-a-chat", await user("user1"))).rejects.toThrow(
+      "accessed invalid chat id 'not-a-chat'",
+    );
+  });
+
+  it("should reject adding a message to a chat that does not exist", async () => {
+    const user1 = await user("user1");
+    const message = await createMessage(user1, "hi", new Date());
+    await expect(addMessageToChat("not-a-chat", user1, message.messageId)).rejects.toThrow(
+      "sent to invalid chat id",
+    );
+  });
+});

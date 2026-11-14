@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import { addMessageToChat, createChat } from "../../src/services/chat.service.ts";
 import {
@@ -8,6 +8,7 @@ import {
   markChatRead,
 } from "../../src/services/conversation.service.ts";
 import { createMessage } from "../../src/services/message.service.ts";
+import { resetEverythingToDefaults } from "../../src/initRepository.ts";
 
 /** Looks up a seeded user */
 const user = async (username: string) => (await getUserByUsername(username))!;
@@ -37,6 +38,10 @@ async function conversationsOf(username: string) {
 async function summary(username: string, chatId: string) {
   return (await conversationsOf(username)).find((c) => c.chatId === chatId);
 }
+
+beforeEach(async () => {
+  await resetEverythingToDefaults();
+});
 
 describe("createPrivateChat", () => {
   it("should create a chat for two friends", async () => {

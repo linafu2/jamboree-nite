@@ -88,6 +88,14 @@ describe("acceptFriendRequest", () => {
       "Request not found",
     );
   });
+
+  it("rejects accepting a request twice", async () => {
+    const key = friendKey(await userId("user1"), await userId("user3"));
+    await acceptFriendRequest(key, await userId("user1"));
+    await expect(acceptFriendRequest(key, await userId("user1"))).rejects.toThrow(
+      "Request is no longer pending",
+    );
+  });
 });
 
 describe("declineFriendRequest", () => {
