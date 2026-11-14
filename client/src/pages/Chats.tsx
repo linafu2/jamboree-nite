@@ -1,35 +1,20 @@
-import { Link, NavLink, useParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useParams } from "react-router-dom";
 import useDirectChat from "../hooks/useDirectChat";
 import ChatPanel from "../components/ChatPanel";
 import useTimeSince from "../hooks/useTimeSince.ts";
 import useConversations from "../hooks/useConversations.ts";
 import "./Chats.css";
-import useAuth from "../hooks/useAuth.ts";
-import useLoginContext from "../hooks/useLoginContext.ts";
-import type { ChatNewMessagePayload } from "@gamenite/shared";
-import { useEffect } from "react";
+import useMarkChatRead from "../hooks/useMarkChatRead.ts";
+import NewGroupForm from "../components/NewGroupForm.tsx";
+import GroupChat from "../components/GroupChats.tsx";
 
 /**
  * The open conversation on the right side of the chats page.
  */
 function OpenChat({ username }: { username: string }) {
   const { chatId, friendReadCount, error } = useDirectChat(username);
-  const { socket } = useLoginContext();
-  const auth = useAuth();
 
-  useEffect(() => {
-    if (!chatId) return;
-    const markRead = () => socket.emit("chatRead", { auth, payload: chatId });
-    const handleNewMessage = (payload: ChatNewMessagePayload) => {
-      if (payload.chatId === chatId) markRead();
-    };
-
-    markRead();
-    socket.on("chatNewMessage", handleNewMessage);
-    return () => {
-      socket.off("chatNewMessage", handleNewMessage);
-    };
-  }, [auth, chatId, socket]);
+  useMarkChatRead(chatId);
 
   return (
     <section className="openChat" aria-label={`Chat with ${username}`}>
@@ -60,27 +45,33 @@ function OpenChat({ username }: { username: string }) {
  * selected conversation on the right.
  */
 export default function Chats() {
-  const { username } = useParams() as { username?: string };
-  const { conversations, error } = useConversations();
   const timeSince = useTimeSince();
+  const { username, chatId } = useParams<{ username?: string; chatId?: string }>();
+  const isNewGroup = useLocation().pathname === "/chats/new-group";
+  const { conversations, error, reload } = useConversations(username ?? chatId);
+  const openGroup = conversations?.find((c) => c.kind === "group" && c.chatId === chatId);
+  const hasOpen = Boolean(username || chatId || isNewGroup);
 
   const isListed = conversations?.some(
     ({ kind, members }) => kind === "direct" && members[0]?.username === username,
   );
 
   return (
-    <div className={`chatsPage ${username ? "hasOpenChat" : ""}`}>
+    <div className={`chatsPage ${hasOpen ? "hasOpenChat" : ""}`}>
       <aside className="conversationList" aria-label="Conversations">
         <div className="conversationListHeader">
           <h2>Chats</h2>
           <Link to="/friends" className="newChatLink">
             + New
           </Link>
+          <Link to="/chats/new-group" className="newChatLink">
+            + New group
+          </Link>
         </div>
 
         {error && <p className="chatError">{error}</p>}
         {!error && !conversations && <p className="chatPlaceholder">Loading...</p>}
-        {!error && conversations?.length === 0 && !username && (
+        {!error && conversations?.length === 0 && !hasOpen && (
           <p className="chatPlaceholder">
             No conversations yet. Message a friend from the <Link to="/friends">Friends</Link> page.
           </p>
@@ -145,7 +136,19 @@ export default function Chats() {
         </ul>
       </aside>
 
-      {username ? (
+      {isNewGroup ? (
+        <NewGroupForm onCreated={reload} />
+      ) : chatId ? (
+        openGroup ? (
+          <GroupChat key={chatId} group={openGroup} onChange={reload} />
+        ) : (
+          <section className="openChat emptyChat">
+            <p className="chatPlaceholder">
+              {conversations ? "This group doesn't exist or you're no longer in it." : "Loading..."}
+            </p>
+          </section>
+        )
+      ) : username ? (
         <OpenChat key={username} username={username} />
       ) : (
         <section className="openChat emptyChat">

@@ -2,6 +2,8 @@ import type { ConversationSummary } from "@gamenite/shared";
 import { ChatRepo, ConversationRepo, MessageRepo } from "../repository.ts";
 import { createChat } from "./chat.service.ts";
 import { areFriends, friendKey, toSafeUserInfoById } from "./friend.service.ts";
+import { randomUUID } from "node:crypto";
+import type { ConversationRecord } from "../models.ts";
 
 /**
  * Finds if there is an existing private and create one if not.
@@ -74,13 +76,14 @@ export async function getConversations(userId: string): Promise<ConversationSumm
               }
             : null,
         unread: chat.messages.length - (conversation.readCounts?.[userId] ?? 0),
+        isOwner: conversation.owner === userId,
       };
     }),
   );
 
   // sort by most recent text
   return summaries
-    .filter((summary) => summary.lastMessage !== null)
+    .filter((summary) => summary.kind === "group" || summary.lastMessage !== null)
     .sort(
       (a, b) =>
         (b.lastMessage?.createdAt.getTime() ?? 0) - (a.lastMessage?.createdAt.getTime() ?? 0),
@@ -117,4 +120,154 @@ export async function markChatRead(chatId: string, userId: string): Promise<numb
 export async function getReadCount(userId: string, friendId: string): Promise<number> {
   const conversation = await ConversationRepo.find(friendKey(userId, friendId));
   return conversation?.readCounts?.[userId] ?? 0;
+}
+
+/**
+ * Creates a group chat. The creator becomes its owner and first member.
+ * @param ownerId the id of the player creating the group
+ * @param name the group's name
+ * @param memberIds the ids of the other players to add
+ * @returns the id of the group's chat
+ * @throws if the group would have fewer than two members
+ */
+export async function createGroupChat(
+  ownerId: string,
+  name: string,
+  memberIds: string[],
+): Promise<string> {
+  const members = [...new Set([ownerId, ...memberIds])];
+  if (members.length < 2) throw new Error("A group needs at least two members");
+
+  const key = randomUUID();
+  const { chatId } = await createChat(new Date(), {
+    kind: "group",
+    members,
+    conversationId: key,
+  });
+  await ConversationRepo.set(key, {
+    kind: "group",
+    name,
+    owner: ownerId,
+    members,
+    chat: chatId,
+    createdAt: new Date().toISOString(),
+    readCounts: Object.fromEntries(members.map((id) => [id, 0])),
+  });
+  return chatId;
+}
+
+/**
+ * Loads a group chat's conversation from its chat id.
+ * @param chatId the group's chat
+ * @returns the conversation's key and record
+ * @throws if the chat is not a group chat
+ */
+async function getGroup(chatId: string): Promise<{ key: string; group: ConversationRecord }> {
+  const chat = await ChatRepo.find(chatId);
+  const key = chat?.conversationId;
+  const group = key ? await ConversationRepo.find(key) : undefined;
+  if (!key || !group || group.kind !== "group") throw new Error("Group not found");
+  return { key, group };
+}
+
+/**
+ * Saves a group's new members and other changes, keeping the chat's member
+ * list (which controls who may use the chat) in step with the conversation.
+ * @param key the conversation's key
+ * @param group the updated conversation
+ */
+async function saveGroup(key: string, group: ConversationRecord): Promise<void> {
+  const chat = await ChatRepo.get(group.chat);
+  await ChatRepo.set(group.chat, { ...chat, members: group.members });
+  await ConversationRepo.set(key, group);
+}
+
+/**
+ * Adds a player to a group chat. Only the owner may add members. The new
+ * member starts with the existing messages marked as read.
+ * @param chatId the group's chat
+ * @param ownerId the id of the player adding the member
+ * @param memberId the id of the player to add
+ * @throws if the player is not the owner or the new member is already in the group
+ */
+export async function addGroupMember(
+  chatId: string,
+  ownerId: string,
+  memberId: string,
+): Promise<void> {
+  const { key, group } = await getGroup(chatId);
+  if (group.owner !== ownerId) throw new Error("Only the owner can add members");
+  if (group.members.includes(memberId)) throw new Error("Already in the group");
+
+  const chat = await ChatRepo.get(chatId);
+  await saveGroup(key, {
+    ...group,
+    members: [...group.members, memberId],
+    readCounts: { ...group.readCounts, [memberId]: chat.messages.length },
+  });
+}
+
+/**
+ * Removes a player from a group chat. Only the owner may remove members, and
+ * the owner can't remove themself (they leave instead).
+ * @param chatId the group's chat
+ * @param ownerId the id of the player removing the member
+ * @param memberId the id of the player to remove
+ * @throws if the player is not the owner, or the member is the owner or not in the group
+ */
+export async function removeGroupMember(
+  chatId: string,
+  ownerId: string,
+  memberId: string,
+): Promise<void> {
+  const { key, group } = await getGroup(chatId);
+  if (group.owner !== ownerId) throw new Error("Only the owner can remove members");
+  if (memberId === ownerId) throw new Error("The owner can leave the group instead");
+  if (!group.members.includes(memberId)) throw new Error("Not in the group");
+
+  await saveGroup(key, withoutMember(group, memberId));
+}
+
+/**
+ * Leaves a group chat. If the owner leaves, the next member becomes the owner.
+ * If the last member leaves, the group is deleted.
+ * @param chatId the group's chat
+ * @param userId the id of the player leaving
+ * @throws if the player is not in the group
+ */
+export async function leaveGroup(chatId: string, userId: string): Promise<void> {
+  const { key, group } = await getGroup(chatId);
+  if (!group.members.includes(userId)) throw new Error("Not in the group");
+
+  const updated = withoutMember(group, userId);
+  if (updated.members.length === 0) {
+    await ConversationRepo.delete(key);
+    return;
+  }
+  if (group.owner === userId) updated.owner = updated.members[0];
+  await saveGroup(key, updated);
+}
+
+/**
+ * A copy of a group without one member, including their read count.
+ * @param group the group
+ * @param memberId the member to take out
+ * @returns the updated group
+ */
+function withoutMember(group: ConversationRecord, memberId: string): ConversationRecord {
+  const { [memberId]: _removed, ...readCounts } = group.readCounts ?? {};
+  return {
+    ...group,
+    members: group.members.filter((id) => id !== memberId),
+    readCounts,
+  };
+}
+
+/**
+ * The user ids of a private chat's members.
+ * @param chatId the chat
+ * @returns the members' ids, or an empty list if there is no such chat
+ */
+export async function getGroupMemberIds(chatId: string): Promise<string[]> {
+  return (await ChatRepo.find(chatId))?.members ?? [];
 }
