@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import useAuth from "./useAuth";
 import type { ConversationSummary } from "@gamenite/shared";
 import { getConversations } from "../services/friendService.ts";
@@ -17,24 +17,38 @@ export default function useConversations(refreshKey?: string) {
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [error, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setConversations(await getConversations(auth));
-      } catch (e) {
-        setErr(e instanceof Error ? e.message : "Something went wrong");
-      }
-    };
+  /** Loads the conversation list */
+  const reload = useCallback(
+    () =>
+      getConversations(auth)
+        .then((list) => {
+          setConversations(list);
+          setErr(null);
+        })
+        .catch((e: unknown) => {
+          setErr(e instanceof Error ? e.message : "Something went wrong");
+        }),
+    [auth],
+  );
 
-    const handleUpdate = () => void load();
+  useEffect(() => {
+    const handleUpdate = () => void reload();
     socket.on("conversationUpdated", handleUpdate);
     socket.emit("userSubscribe", { auth, payload: null });
-    void load();
+
+    getConversations(auth)
+      .then((list) => {
+        setConversations(list);
+        setErr(null);
+      })
+      .catch((e: unknown) => {
+        setErr(e instanceof Error ? e.message : "Something went wrong");
+      });
 
     return () => {
       socket.off("conversationUpdated", handleUpdate);
     };
-  }, [auth, socket, refreshKey]);
+  }, [auth, socket, reload, refreshKey]);
 
-  return { conversations, error };
+  return { conversations, error, reload };
 }

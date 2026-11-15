@@ -11,11 +11,14 @@ import * as user from "./controllers/user.controller.ts";
 import * as thread from "./controllers/thread.controller.ts";
 import * as friend from "./controllers/friend.controller.ts";
 import * as tournament from "./controllers/tournament.controller.ts";
+import * as group from "./controllers/group.controller.ts";
 import { type GameServer } from "./types.ts";
+import { setSocketServer } from "./realtime.ts";
 
 export const app = express();
 export const httpServer = http.createServer(app);
 const io: GameServer = new Server(httpServer);
+setSocketServer(io);
 
 app.use(express.json());
 
@@ -83,6 +86,15 @@ app.use(
         .post("/remove", friend.postRemove)
         .post("/chat", friend.postChat)
         .post("/chats", friend.postChats),
+    )
+    .use(
+      "/group",
+      express
+        .Router() //
+        .post("/create", group.postGroup)
+        .post("/add", group.postGroupAdd)
+        .post("/remove", group.postGroupRemove)
+        .post("/leave", group.postGroupLeave),
     ),
 );
 

@@ -22,3 +22,4 @@ export * from "./thread.types.ts";
 export * from "./tournament.types.ts";
 export * from "./user.types.ts";
 export * from "./friends.types.ts";
+export * from "./conversation.types.ts";
