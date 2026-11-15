@@ -1,4 +1,6 @@
+import { z } from "zod";
 import {
+  zAvatarUrl,
   zProfileCustomization,
   type ProfileDetails,
   type ProfileInfo,
@@ -19,8 +21,21 @@ import { populateSafeUserInfo } from "./user.service.ts";
 const RECENT_ACTIVITY_COUNT = 5;
 
 /**
+ * How a stored profile is read back. Anything missing or of the wrong type,
+ * such as a profile saved by an older version of the app, is replaced by its
+ * default instead of reaching the profile page, so one damaged field never
+ * breaks the whole profile.
+ */
+const zStoredProfile = z.object({
+  bio: z.string().catch(""),
+  avatar: zAvatarUrl.optional().catch(undefined),
+  customization: zProfileCustomization.catch(() => zProfileCustomization.parse({})),
+});
+
+/**
  * Retrieves a user's bio, avatar, and customization. A user who has never
  * edited their profile has an empty bio, no avatar, and default customization.
+ * Damaged parts of a stored profile read as their defaults.
  *
  * @param userId - Valid user id
  * @returns the profile details
@@ -28,7 +43,35 @@ const RECENT_ACTIVITY_COUNT = 5;
 export async function getProfileDetails(userId: string): Promise<ProfileDetails> {
   const record = await ProfileRepo.find(userId);
   if (!record) return { bio: "", customization: zProfileCustomization.parse({}) };
-  return { bio: record.bio, avatar: record.avatar, customization: record.customization };
+  const { bio, avatar, customization } = zStoredProfile.parse(record);
+  return { bio, ...(avatar === undefined ? {} : { avatar }), customization };
+}
+
+/** The latest profile change of each user that is being saved or waiting to be */
+const pendingSaves = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs a change to one user's stored profile only after every earlier change
+ * to it has finished. A change reads the profile, then writes it back, so two
+ * at once would both start from the same old profile and the later write
+ * would erase the earlier one. Changes to different users do not wait for
+ * each other. This protects a single server process, which is how the app runs.
+ *
+ * @param userId - Valid user id
+ * @param change - The read-and-write to run
+ * @returns whatever `change` returns, or its error
+ */
+function inTurn<T>(userId: string, change: () => Promise<T>): Promise<T> {
+  const result = (pendingSaves.get(userId) ?? Promise.resolve()).then(change);
+  const finished = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  pendingSaves.set(userId, finished);
+  void finished.then(() => {
+    if (pendingSaves.get(userId) === finished) pendingSaves.delete(userId);
+  });
+  return result;
 }
 
 /**
@@ -71,20 +114,22 @@ export async function updateProfile(
   const user = await getUserByUsername(username);
   if (!user) throw new Error(`No user ${username}`);
 
-  const details = await getProfileDetails(user.userId);
-  const newAvatar = avatar === undefined ? details.avatar : (avatar ?? undefined);
-  const newTheme = theme === undefined ? details.customization.theme : (theme ?? undefined);
-  const customization = { ...details.customization };
-  if (newTheme === undefined) delete customization.theme;
-  else customization.theme = newTheme;
+  return inTurn(user.userId, async () => {
+    const details = await getProfileDetails(user.userId);
+    const newAvatar = avatar === undefined ? details.avatar : (avatar ?? undefined);
+    const newTheme = theme === undefined ? details.customization.theme : (theme ?? undefined);
+    const customization = { ...details.customization };
+    if (newTheme === undefined) delete customization.theme;
+    else customization.theme = newTheme;
 
-  await ProfileRepo.set(user.userId, {
-    bio: bio ?? details.bio,
-    ...(newAvatar === undefined ? {} : { avatar: newAvatar }),
-    customization,
+    await ProfileRepo.set(user.userId, {
+      bio: bio ?? details.bio,
+      ...(newAvatar === undefined ? {} : { avatar: newAvatar }),
+      customization,
+    });
+    if (newTheme !== details.customization.theme) {
+      await incrementAchievementProgress(user.userId, "customizer");
+    }
+    return getProfileDetails(user.userId);
   });
-  if (newTheme !== details.customization.theme) {
-    await incrementAchievementProgress(user.userId, "customizer");
-  }
-  return getProfileDetails(user.userId);
 }

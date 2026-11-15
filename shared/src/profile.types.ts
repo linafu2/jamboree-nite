@@ -65,17 +65,102 @@ export interface ProfileInfo {
 /*** TYPES USED IN THE PROFILE API ***/
 
 /**
+ * Characters that cannot be seen, or that change how the text around them is shown,
+ * so a bio never keeps them: control characters, zero-width spaces, word joiners,
+ * byte order marks, and the characters that force text to run right to left, or hide
+ * the direction of other text. The zero-width joiner that glues emoji together is not here,
+ * because removing it would break those emojis
+ */
+const hiddenCharacters = /[\p{Cc}\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/gu;
+
+/**
+ * Cleans up a bio before it is checked or saved: line endings become `\n`, tabs
+ * become spaces, hidden characters are removed, more than one blank line in a
+ * row becomes one, and whitespace at either end is dropped. A bio of only
+ * whitespace therefore becomes the empty bio.
+ *
+ * @param bio - What the player typed
+ * @returns the bio to keep
+ */
+export function normalizeBio(bio: string): string {
+  return bio
+    .replace(/\r\n?/g, "\n")
+    .replace(hiddenCharacters, (character) =>
+      character === "\n" ? "\n" : character === "\t" ? " " : "",
+    )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Counts a bio the way a person would: an emoji is one character, not the two
+ * that `bio.length` counts.
+ *
+ * @param bio - Any text
+ * @returns how many characters (code points) the text has
+ */
+export function bioLength(bio: string): number {
+  return Array.from(bio).length;
+}
+
+/**
+ * A bio as it will be saved: cleaned up with `normalizeBio`, and at most
+ * `MAX_BIO_LENGTH` characters as counted by `bioLength`. The empty bio is allowed.
+ */
+export const zBio = z
+  .string()
+  .transform(normalizeBio)
+  .refine((bio) => bioLength(bio) <= MAX_BIO_LENGTH, {
+    message: `Bios can be at most ${MAX_BIO_LENGTH} characters`,
+  });
+
+/**
+ * A link to an avatar image: a web link (`http` or `https`) with no spaces
+ * around it, no username or password in it, and at most `MAX_AVATAR_URL_LENGTH`
+ * characters. Any host is allowed, including `localhost`.
+ */
+export const zAvatarUrl = z
+  .string()
+  .trim()
+  .pipe(
+    z
+      .url({
+        protocol: /^https?$/,
+        error: "The avatar must be a link starting with http:// or https://",
+      })
+      .max(MAX_AVATAR_URL_LENGTH, { error: "The avatar link is too long" }),
+  )
+  .refine((link) => !/^https?:\/\/[^/?#]*@/i.test(link), {
+    message: "The avatar link can't contain a username or password",
+  });
+
+/**
  * Represents allowed updates to a profile. Absent fields are left unchanged,
  * a `null` avatar removes the avatar, and a `null` theme goes back to the
- * default theme. The display name is changed with `UserUpdateRequest`.
+ * default theme. Fields that are not listed are rejected, so a misspelled
+ * field is an error instead of being ignored. The display name is changed
+ * with `UserUpdateRequest`.
  */
 export type ProfileUpdateRequest = z.infer<typeof zProfileUpdateRequest>;
-export const zProfileUpdateRequest = z.object({
-  bio: z.string().max(MAX_BIO_LENGTH).optional(),
-  avatar: z
-    .url({ protocol: /^https?$/ })
-    .max(MAX_AVATAR_URL_LENGTH)
-    .nullable()
-    .optional(),
-  theme: z.enum(PROFILE_THEMES).nullable().optional(),
+export const zProfileUpdateRequest = z.strictObject({
+  bio: zBio.optional(),
+  avatar: zAvatarUrl.nullable().optional(),
+  theme: z.enum(PROFILE_THEMES, { error: "Unknown theme" }).nullable().optional(),
 });
+
+/**
+ * Picks the message to show for a rejected profile update: the message of the
+ * first rule it broke, such as "Bios can be at most 300 characters". Problems
+ * with the shape of the request itself (missing credentials, a number where
+ * text belongs) get a general message.
+ *
+ * @param error - The failure from parsing `zProfileUpdateRequest`, alone or
+ *   inside `withAuth`
+ * @returns a message that can be shown to the player
+ */
+export function describeProfileUpdateError(error: z.ZodError): string {
+  const issue = error.issues.find(
+    ({ code, path }) => code !== "invalid_type" && path[0] !== "auth",
+  );
+  return issue?.message ?? "Poorly-formed request";
+}
