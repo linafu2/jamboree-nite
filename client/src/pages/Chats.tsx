@@ -1,12 +1,12 @@
 import { Link, NavLink, useLocation, useParams } from "react-router-dom";
-import useDirectChat from "../hooks/useDirectChat";
-import ChatPanel from "../components/ChatPanel";
-import useTimeSince from "../hooks/useTimeSince.ts";
+import useDirectChat from "../hooks/useDirectChat.ts";
+import ChatPanel from "../components/ChatPanel.tsx";
 import useConversations from "../hooks/useConversations.ts";
 import "./Chats.css";
 import useMarkChatRead from "../hooks/useMarkChatRead.ts";
 import NewGroupForm from "../components/NewGroupForm.tsx";
 import GroupChat from "../components/GroupChats.tsx";
+import useMessageTime from "../hooks/useMessageTime.ts";
 
 /**
  * The open conversation on the right side of the chats page.
@@ -45,7 +45,7 @@ function OpenChat({ username }: { username: string }) {
  * selected conversation on the right.
  */
 export default function Chats() {
-  const timeSince = useTimeSince();
+  const messageTime = useMessageTime();
   const { username, chatId } = useParams<{ username?: string; chatId?: string }>();
   const isNewGroup = useLocation().pathname === "/chats/new-group";
   const { conversations, error, reload } = useConversations(username ?? chatId);
@@ -62,10 +62,10 @@ export default function Chats() {
         <div className="conversationListHeader">
           <h2>Chats</h2>
           <Link to="/friends" className="newChatLink">
-            + New
+            + New Chat
           </Link>
           <Link to="/chats/new-group" className="newChatLink">
-            + New group
+            + New Group
           </Link>
         </div>
 
@@ -121,7 +121,9 @@ export default function Chats() {
                     <div className="conversationTop">
                       <span className="conversationName">{title}</span>
                       {lastMessage && (
-                        <span className="conversationTime">{timeSince(lastMessage.createdAt)}</span>
+                        <span className="conversationTime">
+                          {messageTime(lastMessage.createdAt)}
+                        </span>
                       )}
                       {unread > 0 && <span className="unreadDot" aria-label={`${unread} unread`} />}
                     </div>
