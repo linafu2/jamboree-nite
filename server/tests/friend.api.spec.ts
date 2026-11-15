@@ -11,7 +11,7 @@ const auth3 = { username: "user3", password: "pwd3333" };
 const auth5 = { username: "user5", password: "pwd5555" };
 
 /** Sends a request to a friend route */
-function post(path: string, auth: object, payload: object) {
+function post(path: string, auth: object, payload: unknown) {
   return supertest(app).post(`/api/friend/${path}`).send({ auth, payload });
 }
 
@@ -42,6 +42,51 @@ async function socialButterfly(username: string) {
   return profile.achievements.find(({ definition }) => definition.id === "social-butterfly")!
     .progress;
 }
+
+const validPayloads: Record<string, unknown> = {
+  info: {},
+  request: { username: "user3" },
+  accept: { requestID: "any-id" },
+  decline: { requestID: "any-id" },
+  revoke: { requestID: "any-id" },
+  remove: { username: "user4" },
+};
+
+const invalidPayloads: Record<string, unknown[]> = {
+  request: [4, {}, { username: "" }, { username: 3 }],
+  accept: [4, {}, { requestID: "" }, { requestID: 5 }],
+  decline: [4, {}, { requestID: "" }, { requestID: 5 }],
+  revoke: [4, {}, { requestID: "" }, { requestID: 5 }],
+  remove: [4, {}, { username: "" }, { username: 3 }],
+};
+
+describe("every friend route", () => {
+  it("should return 400 without credentials", async () => {
+    for (const [path, payload] of Object.entries(validPayloads)) {
+      response = await supertest(app).post(`/api/friend/${path}`).send({ payload });
+      expect(response.status, path).toBe(400);
+      expect(response.body, path).toStrictEqual({ error: "Poorly-formed request" });
+    }
+  });
+
+  it("should return 400 on ill-formed payloads", async () => {
+    for (const [path, payloads] of Object.entries(invalidPayloads)) {
+      for (const payload of payloads) {
+        response = await post(path, auth1, payload);
+        expect(response.status, `${path} ${JSON.stringify(payload)}`).toBe(400);
+        expect(response.body).toStrictEqual({ error: "Poorly-formed request" });
+      }
+    }
+  });
+
+  it("should reject invalid authorization", async () => {
+    for (const [path, payload] of Object.entries(validPayloads)) {
+      response = await post(path, { ...auth1, password: "wrong" }, payload);
+      expect(response.status, path).toBe(403);
+      expect(response.body, path).toStrictEqual({ error: "Invalid credentials" });
+    }
+  });
+});
 
 describe("POST /api/friend/info", () => {
   it("should return 400 without credentials", async () => {

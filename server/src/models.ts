@@ -40,12 +40,15 @@ export interface AuthRecord {
  * - `createdAt`: when the chat was created
  * - `members`: for a private chat, the only users who may join it or send
  *   messages, none for public chats
+ * - `conversationId`: for a private chat, the conversation it belongs to
+ *   none for public chats
  */
 export interface ChatRecord {
   kind?: "direct" | "group";
   messages: RecordId[]; // References Message models
   createdAt: DateISO;
   members?: RecordId[]; // References User records
+  conversationId?: RecordId; // References Conversation records
 }
 
 /**

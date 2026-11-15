@@ -29,7 +29,7 @@ async function populateChatInfo(chatId: RecordId): Promise<ChatInfo> {
  */
 export async function createChat(
   createdAt: Date,
-  privateTo?: { kind: "direct" | "group"; members: RecordId[] },
+  privateTo?: { kind: "direct" | "group"; members: RecordId[]; conversationId: RecordId },
 ): Promise<ChatInfo> {
   const id = await ChatRepo.add({
     createdAt: createdAt.toISOString(),

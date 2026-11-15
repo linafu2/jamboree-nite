@@ -181,6 +181,141 @@
   text-align: right;
 }
 
+.groupHeaderText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.groupMembersToggle {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  color: var(--gray-foreground);
+  background: none;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.groupMembersToggle:hover {
+  text-decoration: underline;
+}
+
+.chatHeaderButton {
+  flex-shrink: 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.375rem;
+  background: none;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chatHeaderButton:hover {
+  background-color: var(--gray-background);
+}
+
+.chatHeaderButton.primary {
+  border-color: var(--chat-accent);
+  color: #fff;
+  background-color: var(--chat-accent);
+}
+
+.chatHeaderButton.primary:disabled {
+  border-color: oklch(0.75 0 0);
+  background-color: oklch(0.75 0 0);
+  cursor: not-allowed;
+}
+
+.chatHeaderButton.danger {
+  border-color: #b00020;
+  color: #b00020;
+}
+
+/* Member panel */
+.groupMembers {
+  padding: 0.5rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--gray-background);
+  background-color: var(--chat-tint);
+}
+
+.groupMemberList {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.groupMemberList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+}
+
+.ownerTag {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  color: #fff;
+  background-color: var(--chat-accent);
+  font-size: 0.7rem;
+}
+
+.groupAdd {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.groupAdd select {
+  flex: 1;
+}
+
+/* New group form */
+.newGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.newGroupLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.newGroupLabel input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.375rem;
+  font-size: 1rem;
+  font-weight: normal;
+}
+
+.newGroupFriends {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  border: 1px solid var(--gray-background);
+  border-radius: 0.5rem;
+}
+
+.newGroupFriend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.newGroup .chatHeaderButton.primary {
+  align-self: flex-start;
+  padding: 0.5rem 1rem;
+}
+
 /* Narrow screens: show either the list or the open chat */
 @media (max-width: 700px) {
   .conversationList {

@@ -82,6 +82,10 @@ export default function App() {
             <Route path="/friends" element={<Friends />} />
             <Route path="/chats" element={<Chats />} />
             <Route path="/chats/:username" element={<Chats />} />
+            <Route path="/chats" element={<Chats />} />
+            <Route path="/chats/new-group" element={<Chats />} />
+            <Route path="/chats/group/:chatId" element={<Chats />} />
+            <Route path="/chats/:username" element={<Chats />} />
             <Route path="/*" element={<NoSuchRoute />} />
           </Route>
         </Routes>
