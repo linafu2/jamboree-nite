@@ -11,8 +11,7 @@ import dayjs from "dayjs";
 export function formatTime(date: Date | string, now: Date): string {
   const sentDate = dayjs(date);
   const time = sentDate.format("h:mm A");
-  console.log(sentDate);
   if (sentDate.isSame(dayjs(now), "day")) return time;
-  if (sentDate.isBefore(dayjs(now).subtract(1, "day"))) return `Yesterday, ${time}`;
+  if (sentDate.isSame(dayjs(now).subtract(1, "day"), "day")) return `Yesterday, ${time}`;
   return sentDate.format("MM/DD/YYYY h:mm A");
 }
