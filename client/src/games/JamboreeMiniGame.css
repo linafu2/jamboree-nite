@@ -433,6 +433,9 @@
 
   .jamboreeMiniGameLiveScores {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 0.25rem;
+    font-size: 0.6rem;
+    line-height: 1;
   }
 
   @container (max-width: 300px) {
