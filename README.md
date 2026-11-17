@@ -117,12 +117,31 @@ endpoints in `server/src/app.ts`.
 | `/:username/history`                | GET    | Get one page of a user's activity history, filtered and sorted              |
 
 `GET` returns 404 for an unknown username. `POST` takes `auth` and a `payload`
-with optional `bio` (at most 300 characters), `avatar` (an `http://` or
-`https://` link, or `null` to remove it), and `theme` (one of `ocean`,
-`forest`, `sunset`, `midnight`, or `null` for the default). It returns 400 for
-a poorly-formed request and 403 for wrong credentials or another user's
-profile. Display name and password are still changed through
+with optional `bio`, `avatar` (an `http://` or `https://` link, or `null` to
+remove it), and `theme` (one of `ocean`, `forest`, `sunset`, `midnight`, or
+`null` for the default). Display name and password are still changed through
 `/api/user/:username`.
+
+Profile updates are checked before anything is saved, and a rejected update
+saves nothing:
+
+- A bio is cleaned up first: whitespace at either end, control characters, and
+  characters that hide or reverse text are removed, and a bio of only
+  whitespace becomes the empty bio. The limit of 300 counts characters as a
+  person sees them, so an emoji counts once.
+- An avatar link cannot be longer than 2048 characters or contain a username
+  or password. Whitespace around it is dropped.
+- Fields other than `bio`, `avatar`, and `theme` are rejected.
+- The response is 400 with an `error` that names the rule that was broken (for
+  example, "Bios can be at most 300 characters"), or "Poorly-formed request"
+  for a request of the wrong shape, and 403 for wrong credentials or another
+  user's profile.
+
+Profiles are stored in the `profile` collection, one record per user keyed by
+user id. A stored profile that is missing a field or has one of the wrong type
+is read back with defaults for the damaged parts instead of failing, and
+changes to one user's profile are applied one at a time so that two saves at
+once keep both changes.
 
 The `GET` routes after `/:username` take their options in the query string and
 return 400 for a malformed one and 404 for an unknown username. `/history`

@@ -5,7 +5,8 @@ import useAuth from "./useAuth.ts";
 import { updateUser } from "../services/userService.ts";
 import { updateProfile } from "../services/profileService.ts";
 import {
-  MAX_BIO_LENGTH,
+  describeProfileUpdateError,
+  normalizeBio,
   zProfileUpdateRequest,
   type ProfileDetails,
   type ProfileTheme,
@@ -41,7 +42,7 @@ export default function useEditProfileForm(saved: ProfileDetails) {
   const [err, setErr] = useState<null | string>(null);
 
   const displayChanged = display !== user.display;
-  const bioChanged = bio !== saved.bio;
+  const bioChanged = normalizeBio(bio) !== saved.bio;
   const avatarChanged = avatar.trim() !== savedAvatar;
   const themeChanged = theme !== savedTheme;
   const passwordChanged = password !== "" || confirm !== "";
@@ -87,17 +88,14 @@ export default function useEditProfileForm(saved: ProfileDetails) {
       return;
     }
 
-    if (bio.length > MAX_BIO_LENGTH) {
-      setErr(`Bios can be at most ${MAX_BIO_LENGTH} characters`);
-      return;
-    }
-
     const profileUpdates: ProfileUpdateRequest = {};
     if (bioChanged) profileUpdates.bio = bio;
     if (avatarChanged) profileUpdates.avatar = avatar.trim() === "" ? null : avatar.trim();
     if (themeChanged) profileUpdates.theme = theme === "" ? null : (theme as ProfileTheme);
-    if (!zProfileUpdateRequest.safeParse(profileUpdates).success) {
-      setErr("The avatar must be a link starting with http:// or https://");
+
+    const checked = zProfileUpdateRequest.safeParse(profileUpdates);
+    if (!checked.success) {
+      setErr(describeProfileUpdateError(checked.error));
       return;
     }
 

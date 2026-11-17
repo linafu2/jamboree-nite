@@ -1,7 +1,13 @@
 import "./Profile.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MAX_BIO_LENGTH, PROFILE_THEMES, type ProfileDetails } from "@gamenite/shared";
+import {
+  MAX_BIO_LENGTH,
+  PROFILE_THEMES,
+  bioLength,
+  normalizeBio,
+  type ProfileDetails,
+} from "@gamenite/shared";
 import useEditProfileForm from "../hooks/useEditProfileForm.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import ProfileHeader from "./ProfileHeader.tsx";
@@ -35,12 +41,13 @@ export default function EditProfileForm({ details }: { details: ProfileDetails }
             id="edit-bio"
             className="notTooWide"
             rows={4}
-            maxLength={MAX_BIO_LENGTH}
             value={form.bio}
-            onChange={(e) => form.setBio(e.target.value)}
+            onChange={(e) =>
+              form.setBio(Array.from(e.target.value).slice(0, MAX_BIO_LENGTH).join(""))
+            }
           />
           <div className="smallAndGray">
-            {form.bio.length}/{MAX_BIO_LENGTH} characters
+            {bioLength(normalizeBio(form.bio))}/{MAX_BIO_LENGTH} characters
           </div>
           <label htmlFor="edit-avatar">Avatar link</label>
           <input
