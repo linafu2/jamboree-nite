@@ -498,8 +498,8 @@ To create a new game `example`, you need to take the following steps:
   The board star then moves randomly to a different space. Declining leaves it
   in place.
 - After each round, a randomly selected minigame begins with a 5 second
-  instructions period followed by 15 seconds of play. Bot players actions and scores are
-  interactive and visible. Winners each get 10 coins.
+  instructions period followed by 15 seconds of play. Bot players actions and
+  scores are interactive and visible. Winners each get 10 coins.
   - Digging Dash: Players click or tap anywhere on the minigame to dig for
     points. The highest scorers win. Bot scores range from 60-90.
   - Fishing frenzy: Players tap a fish shadow, then tap the water when it
