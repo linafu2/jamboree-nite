@@ -4,6 +4,7 @@ import {
   BOARD_GAME_MINIGAME_DURATION_SECONDS,
   BOARD_GAME_MINIGAME_REWARD,
   BOARD_GAME_FISH_BITE_WINDOWS_MS,
+  type BoardGameState,
 } from "@gamenite/shared";
 import { jamboreeGameService, jamboreeLogic } from "../../src/games/jamboree.ts";
 
@@ -682,6 +683,143 @@ describe("Jamboree roll turns", () => {
     now.mockReturnValue(108_000);
     const hit = jamboreeLogic.update(moved, { type: "minigameTick", round: 1 }, 0)!;
     expect(hit.miniGame?.lumber?.alive.slice(1, 3)).toEqual([true, true]);
+  });
+
+  it("plans a push to eliminate a player at the edge", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = jamboreeLogic.start(3, { ...lobby, botCount: 1 }, PLAYER_IDS.slice(0, 3));
+    const state = {
+      ...started,
+      phase: "minigame" as const,
+      miniGame: {
+        kind: "lumber-tumble" as const,
+        round: 1,
+        startedAt: 100_000,
+        scores: [0, 0, 0, 0],
+        completed: [false, false, false, true],
+        ready: [false, false, false, true],
+        hazardLane: 50,
+        lumber: {
+          positions: [95, 10, 30, 80],
+          horizontalPositions: [60, 60, 60, 60],
+          alive: [true, true, true, true],
+          wave: 0,
+          botsMoved: false,
+        },
+      },
+    };
+    now.mockReturnValue(105_250);
+    const first = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
+    expect(first.miniGame?.lumber?.positions).toEqual([100, 10, 30, 85]);
+    now.mockReturnValue(105_500);
+    const second = jamboreeLogic.update(first, { type: "minigameTick", round: 1 }, 0)!;
+    expect(second.miniGame?.lumber?.alive).toEqual([false, true, true, true]);
+    expect(second.miniGame?.lumber?.positions[0]).toBeGreaterThan(100);
+  });
+
+  it("uses horizontal movement to approach and push an opponent", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = jamboreeLogic.start(3, { ...lobby, botCount: 1 }, PLAYER_IDS.slice(0, 3));
+    let state: BoardGameState = {
+      ...started,
+      phase: "minigame" as const,
+      miniGame: {
+        kind: "lumber-tumble" as const,
+        round: 1,
+        startedAt: 100_000,
+        scores: [0, 0, 0, 0],
+        completed: [false, false, false, true],
+        ready: [false, false, false, true],
+        hazardLane: 50,
+        lumber: {
+          positions: [95, 10, 30, 80],
+          horizontalPositions: [75, 35, 35, 45],
+          alive: [true, true, true, true],
+          wave: 0,
+          botsMoved: false,
+        },
+      },
+    };
+    for (let step = 1; step <= 8; step += 1) {
+      now.mockReturnValue(105_000 + step * 250);
+      state = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
+      if (!state.miniGame?.lumber?.alive[0]) break;
+    }
+    expect(state.miniGame?.lumber?.horizontalPositions?.[3]).toBeGreaterThan(45);
+    expect(state.miniGame?.lumber, JSON.stringify(state.miniGame?.lumber)).toMatchObject({
+      alive: [false, true, true, true],
+    });
+  });
+
+  it("plans a push into an approaching log rather than entering its path", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = jamboreeLogic.start(3, { ...lobby, botCount: 1 }, PLAYER_IDS.slice(0, 3));
+    const state = {
+      ...started,
+      phase: "minigame" as const,
+      miniGame: {
+        kind: "lumber-tumble" as const,
+        round: 1,
+        startedAt: 100_000,
+        scores: [0, 0, 0, 0],
+        completed: [false, false, false, true],
+        ready: [false, false, false, true],
+        hazardLane: 50,
+        lumber: {
+          positions: [35, 5, 95, 20],
+          horizontalPositions: [60, 35, 85, 60],
+          alive: [true, true, true, true],
+          wave: 0,
+          botsMoved: false,
+        },
+      },
+    };
+    now.mockReturnValue(105_250);
+    const pushed = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
+    expect(pushed.miniGame?.lumber?.positions[0]).toBe(40);
+    expect(pushed.miniGame?.lumber?.positions[3]).toBe(25);
+    now.mockReturnValue(107_700);
+    const hit = jamboreeLogic.update(pushed, { type: "minigameTick", round: 1 }, 0)!;
+    expect(hit.miniGame?.lumber?.alive[0]).toBe(false);
+    expect(hit.miniGame?.lumber?.alive[3]).toBe(true);
+  });
+
+  it("replays bot decisions chronologically after a delayed tick without duplicating them", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = jamboreeLogic.start(3, { ...lobby, botCount: 1 }, PLAYER_IDS.slice(0, 3));
+    const state: BoardGameState = {
+      ...started,
+      phase: "minigame",
+      miniGame: {
+        kind: "lumber-tumble",
+        round: 1,
+        startedAt: 100_000,
+        scores: [0, 0, 0, 0],
+        completed: [false, false, false, true],
+        ready: [false, false, false, true],
+        hazardLane: 50,
+        lumber: {
+          positions: [95, 10, 30, 80],
+          horizontalPositions: [75, 35, 35, 45],
+          alive: [true, true, true, true],
+          wave: 0,
+          botsMoved: false,
+        },
+      },
+    };
+    let frequent = state;
+    for (let step = 1; step <= 7; step += 1) {
+      now.mockReturnValue(105_000 + step * 250);
+      frequent = jamboreeLogic.update(frequent, { type: "minigameTick", round: 1 }, 0)!;
+    }
+    const delayed = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
+    expect(delayed).toEqual(frequent);
+    const repeated = jamboreeLogic.update(delayed, { type: "minigameTick", round: 1 }, 0)!;
+    expect(repeated).toEqual(delayed);
   });
 
   it("awards tied minigame winners 10 coins and advances after everyone continues", () => {

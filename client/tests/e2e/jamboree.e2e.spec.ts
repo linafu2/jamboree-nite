@@ -657,7 +657,7 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     await page.waitForURL("/game/new");
     await page.getByLabel("Game selection").selectOption("jamboree");
     await page.getByLabel("Number of rounds").selectOption("5");
-    await page.getByLabel("Number of AI bots").selectOption("3");
+    await page.getByLabel("Number of bots").selectOption("3");
     await page.getByRole("button", { name: "Create New Game" }).click();
     await page.waitForURL(/\/game\/(?!new$)[^/]+$/);
 

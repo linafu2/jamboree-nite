@@ -501,7 +501,7 @@ To create a new game `example`, you need to take the following steps:
   instructions period followed by 15 seconds of play. Bot players actions and scores are
   interactive and visible. Winners each get 10 coins.
   - Digging Dash: Players click or tap anywhere on the minigame to dig for
-    points. The highest scorers win.
+    points. The highest scorers win. Bot scores range from 60-90.
   - Fishing frenzy: Players tap a fish shadow, then tap the water when it
     bites. Moving fish are reserved by one player at a time until they reel or
     the bite expires. Small, medium, and large fish award 1, 2, and 4 points,
@@ -509,7 +509,8 @@ To create a new game `example`, you need to take the following steps:
   - Lumber Tumble: Players use arrow keys or swipes in any direction to dodge
     logs and push other players. Horizontal movement stays within the left
     area. a log hit or falling off the top or bottom eliminates the player.
-    The last players standing win.
+    The last players standing win. Bots plan moves to dodge logs and push
+    opponents toward the edges or into a log's path.
 - Player with most stars wins. Most coins breaks a star tie. A tie on both is
   a shared win.
 

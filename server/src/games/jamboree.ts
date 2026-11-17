@@ -202,6 +202,69 @@ function moveLumberPlayer(
   return { ...lumber, positions, horizontalPositions, alive };
 }
 
+type LumberState = NonNullable<NonNullable<BoardGameState["miniGame"]>["lumber"]>;
+type LumberBotMove = { axis: "horizontal" | "vertical"; direction: -1 | 1 };
+const LUMBER_BOT_INTERVAL_MS = 250;
+const LUMBER_BOT_MOVES: LumberBotMove[] = [
+  { axis: "vertical", direction: -1 },
+  { axis: "vertical", direction: 1 },
+  { axis: "horizontal", direction: -1 },
+  { axis: "horizontal", direction: 1 },
+];
+
+function chooseLumberBotMove(lumber: LumberState, index: number, hazard: number, logX: number) {
+  const score = (candidate: LumberState) => {
+    if (!candidate.alive[index]) return -100_000;
+    const xs = candidate.horizontalPositions ?? candidate.positions.map(() => 60);
+    const threatened = (playerIndex: number) =>
+      Math.abs(candidate.positions[playerIndex] - hazard) <= BOARD_GAME_LUMBER_LOG_RADIUS &&
+      logX + BOARD_GAME_LUMBER_HIT_WIDTH >= xs[playerIndex];
+    let value = threatened(index) ? -300 : 0;
+    let nearest = Infinity;
+    for (let other = 0; other < candidate.alive.length; other += 1) {
+      if (other === index) continue;
+      if (!candidate.alive[other]) {
+        if (lumber.alive[other]) value += 1000;
+        continue;
+      }
+      if (threatened(other)) value += 90;
+      value += Math.abs(candidate.positions[other] - 50) * 0.2;
+      const attackY =
+        candidate.positions[other] +
+        (candidate.positions[other] < 50
+          ? BOARD_GAME_LUMBER_PLAYER_GAP
+          : -BOARD_GAME_LUMBER_PLAYER_GAP);
+      nearest = Math.min(
+        nearest,
+        Math.abs(attackY - candidate.positions[index]) * 1.36 + Math.abs(xs[other] - xs[index]),
+      );
+    }
+    return value - (Number.isFinite(nearest) ? nearest * 0.35 : 0);
+  };
+  const search = (candidate: LumberState, depth: number): number => {
+    let best = score(candidate);
+    if (depth === 0 || !candidate.alive[index]) return best;
+    for (const move of LUMBER_BOT_MOVES) {
+      const next = moveLumberPlayer(candidate, index, move.direction, move.axis);
+      if (next === candidate) continue;
+      best = Math.max(best, search(next, depth - 1) - 0.2);
+    }
+    return best;
+  };
+  let bestScore = score(lumber);
+  let bestMove: LumberBotMove | null = null;
+  for (const move of LUMBER_BOT_MOVES) {
+    const next = moveLumberPlayer(lumber, index, move.direction, move.axis);
+    if (next === lumber) continue;
+    const value = search(next, 2) - 0.2;
+    if (value > bestScore) {
+      bestScore = value;
+      bestMove = move;
+    }
+  }
+  return bestMove;
+}
+
 function finishLumberIfLast(state: BoardGameState): BoardGameState {
   const game = state.miniGame!;
   const alive = game.lumber!.alive;
@@ -268,30 +331,34 @@ function advanceLumber(state: BoardGameState, now: number): BoardGameState {
       );
       lumber = { ...lumber, alive, horizontalPositions: horizontal, lastUpdateAt: until };
     };
-    const botTime = waveStart + BOARD_GAME_LUMBER_WAVE_MS / 2;
-    if (!lumber.botsMoved && effectiveNow >= waveStart + BOARD_GAME_LUMBER_WAVE_MS / 2) {
+    let botStep = lumber.botStep ?? (lumber.botsMoved ? 7 : 1);
+    if (lumber.botStep === undefined && lumber.lastUpdateAt !== undefined) {
+      botStep = Math.max(
+        botStep,
+        Math.floor((lumber.lastUpdateAt - waveStart) / LUMBER_BOT_INTERVAL_MS) + 1,
+      );
+    }
+    while (
+      botStep * LUMBER_BOT_INTERVAL_MS < BOARD_GAME_LUMBER_WAVE_MS &&
+      waveStart + botStep * LUMBER_BOT_INTERVAL_MS <= effectiveNow
+    ) {
+      const botTime = waveStart + botStep * LUMBER_BOT_INTERVAL_MS;
       detectHits(botTime);
+      const afterImpact = { ...state, miniGame: { ...game, scores, hazardLane, lumber } };
+      if (lumber.alive.filter(Boolean).length <= 1) return finishLumberIfLast(afterImpact);
       for (let index = 0; index < state.players.length; index += 1) {
         if (!state.players[index]?.isBot || !lumber.alive[index]) continue;
-        const position = lumber.positions[index];
-        if (
-          Math.abs(position - hazardLane) <= BOARD_GAME_LUMBER_LOG_RADIUS &&
-          Math.random() < 0.75
-        ) {
-          const direction = position < hazardLane ? -1 : 1;
-          for (let step = 0; step < 3 && lumber.alive[index]; step += 1) {
-            lumber = moveLumberPlayer(lumber, index, direction);
-          }
-        } else if (Math.random() < 0.25) {
-          lumber = moveLumberPlayer(lumber, index, Math.random() < 0.5 ? -1 : 1);
-        }
+        const move = chooseLumberBotMove(lumber, index, hazardLane, logX(botTime));
+        if (move) lumber = moveLumberPlayer(lumber, index, move.direction, move.axis);
+        detectHits(botTime);
         const afterMove = finishLumberIfLast({
           ...state,
           miniGame: { ...game, scores, hazardLane, lumber },
         });
         if (afterMove.phase !== "minigame") return afterMove;
       }
-      lumber = { ...lumber, botsMoved: true };
+      botStep += 1;
+      lumber = { ...lumber, botsMoved: true, botStep };
     }
     detectHits(Math.min(effectiveNow, waveStart + BOARD_GAME_LUMBER_WAVE_MS));
     const afterHits = { ...state, miniGame: { ...game, scores, hazardLane, lumber } };
@@ -304,6 +371,7 @@ function advanceLumber(state: BoardGameState, now: number): BoardGameState {
       alive,
       wave: lumber.wave + 1,
       botsMoved: false,
+      botStep: 1,
       lastUpdateAt: waveStart + BOARD_GAME_LUMBER_WAVE_MS,
     };
     const nextState = { ...state, miniGame: { ...game, scores, hazardLane, lumber } };

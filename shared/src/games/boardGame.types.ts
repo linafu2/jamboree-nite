@@ -108,6 +108,7 @@ export interface BoardGameMiniGameState {
     alive: boolean[];
     wave: number;
     botsMoved: boolean;
+    botStep?: number;
   };
 }
 

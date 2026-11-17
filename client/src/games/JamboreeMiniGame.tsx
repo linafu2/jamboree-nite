@@ -131,7 +131,7 @@ export default function JamboreeMiniGame({
     miniGame.kind === "digging"
       ? "Click or tap anywhere on the minigame. Each dig earns one point."
       : miniGame.kind === "fishing"
-        ? "Tap a fish shadow, then tap again when it wiggles. Bigger fish are harder to catch and worth 1, 2, or 4 points."
+        ? "Tap a fish shadow, then tap again when it wiggles. Each fish is worth 1, 2, or 4 points. Bigger fish are harder to catch."
         : "Use arrow keys or swipe in any direction to dodge logs and push players. Falling off the top or bottom, or being hit, knocks you out.";
 
   return (
