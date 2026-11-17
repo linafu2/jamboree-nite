@@ -6,6 +6,7 @@ import {
 } from "@gamenite/shared";
 import type { GameProps } from "../util/types.ts";
 import JamboreeMiniGame from "./JamboreeMiniGame.tsx";
+import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
 
 function getSpaceGridPosition(index: number) {
   if (index < 8) return { gridColumn: index + 1, gridRow: 1 };
@@ -172,7 +173,10 @@ export default function JamboreeGame({
                   {occupants.map((index) => (
                     <span
                       key={index}
-                      className={`jamboreePlayerMarker jamboreePlayerMarker-${index}`}
+                      className="jamboreePlayerMarker"
+                      style={{
+                        backgroundColor: jamboreeCharacterColors[view.players[index].characterId],
+                      }}
                     >
                       {index + 1}
                     </span>
@@ -196,7 +200,8 @@ export default function JamboreeGame({
               aria-current={isActive ? "step" : undefined}
             >
               <span
-                className={`jamboreePlayerMarker jamboreePlayerMarker-${index}`}
+                className="jamboreePlayerMarker"
+                style={{ backgroundColor: jamboreeCharacterColors[boardPlayer.characterId] }}
                 aria-hidden="true"
               >
                 {index + 1}

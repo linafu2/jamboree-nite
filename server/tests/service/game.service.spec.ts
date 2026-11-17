@@ -119,4 +119,52 @@ describe("Jamboree lobby", () => {
       miniGame: { scores: [61, 60, 60, 60] },
     });
   });
+  it("allows only one concurrent player to reserve a fishing shadow", async () => {
+    const users = await Promise.all(
+      ["user0", "user1", "user2", "user3"].map(async (username) => {
+        const user = await getUserByUsername(username);
+        if (!user) throw new Error(`Missing test user ${username}`);
+        return user;
+      }),
+    );
+    const config = {
+      rounds: 5 as const,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 0,
+    };
+    const game = await createGame(users[0], "jamboree", new Date(), config);
+    for (const user of users.slice(1)) await joinGame(game.gameId, user);
+    await startGame(game.gameId, users[0]);
+    const record = await GameRepo.get(game.gameId);
+    const state = jamboreeLogic.start(
+      4,
+      config,
+      users.map((user) => user.userId),
+    );
+    record.state = {
+      ...state,
+      phase: "minigame",
+      miniGame: {
+        kind: "fishing",
+        round: 1,
+        startedAt: Date.now() - 6000,
+        scores: [0, 0, 0, 0],
+        completed: [false, false, false, false],
+        ready: [false, false, false, false],
+        hazardLane: null,
+        fishing: { casts: [null, null, null, null], feedback: [null, null, null, null] },
+      },
+    };
+    await GameRepo.set(game.gameId, record);
+    await Promise.all(
+      users
+        .slice(0, 2)
+        .map((user) => updateGame(game.gameId, user, { type: "fishingCast", fish: 3, round: 1 })),
+    );
+    const stored = await GameRepo.get(game.gameId);
+    const fishing = (stored.state as typeof state).miniGame?.fishing;
+    expect(fishing?.casts.filter((cast) => cast?.fish === 3)).toHaveLength(1);
+    expect(fishing?.feedback.filter((feedback) => feedback?.reason === "occupied")).toHaveLength(1);
+  });
 });

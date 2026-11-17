@@ -497,11 +497,19 @@ To create a new game `example`, you need to take the following steps:
   who lands on it with at least 20 coins may spend 20 coins to gain one star.
   The board star then moves randomly to a different space. Declining leaves it
   in place.
-- After each round, including the last, a randomly selected minigame begins
-  with a 5-second tutorial followed by 15 seconds of play. In digging, click
-  for points; in fishing, choose casts with different risks and rewards; in
-  lumber tumble, dodge logs by choosing clear lanes. The highest scorer gets
-  10 coins; tied winners each get 10 coins.
+- After each round, a randomly selected minigame begins with a 5 second
+  instructions period followed by 15 seconds of play. Bot players actions and scores are
+  interactive and visible. Winners each get 10 coins.
+  - Digging Dash: Players click or tap anywhere on the minigame to dig for
+    points. The highest scorers win.
+  - Fishing frenzy: Players tap a fish shadow, then tap the water when it
+    bites. Moving fish are reserved by one player at a time until they reel or
+    the bite expires. Small, medium, and large fish award 1, 2, and 4 points,
+    with progressively shorter bite windows. The highest scorers win.
+  - Lumber Tumble: Players use arrow keys or swipes in any direction to dodge
+    logs and push other players. Horizontal movement stays within the left
+    area. a log hit or falling off the top or bottom eliminates the player.
+    The last players standing win.
 - Player with most stars wins. Most coins breaks a star tie. A tie on both is
   a shared win.
 

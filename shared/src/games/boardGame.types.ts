@@ -8,6 +8,18 @@ export const BOARD_GAME_SPACE_COUNT = 24 as const;
 export const BOARD_GAME_DIE_SIDES = 10 as const;
 export const BOARD_GAME_MINIGAME_TUTORIAL_SECONDS = 5 as const;
 export const BOARD_GAME_MINIGAME_DURATION_SECONDS = 15 as const;
+export const BOARD_GAME_LUMBER_WAVE_MS = 3000 as const;
+export const BOARD_GAME_LUMBER_MOVE_STEP = 5 as const;
+export const BOARD_GAME_LUMBER_PLAYER_GAP = 15 as const;
+export const BOARD_GAME_LUMBER_LOG_RADIUS = 12 as const;
+export const BOARD_GAME_LUMBER_X_MIN = 35 as const;
+export const BOARD_GAME_LUMBER_X_MAX = 85 as const;
+export const BOARD_GAME_LUMBER_LOG_START_X = 400 as const;
+export const BOARD_GAME_LUMBER_LOG_END_X = 18 as const;
+export const BOARD_GAME_LUMBER_HIT_WIDTH = 17 as const;
+export const BOARD_GAME_FISH_VALUES = [1, 2, 4] as const;
+export const BOARD_GAME_FISH_BITE_WINDOWS_MS = [1500, 1000, 600] as const;
+export const BOARD_GAME_FISH_TYPES = [0, 1, 2, 0, 1, 2] as const;
 
 export const zBoardGameRoundCount = z.union([z.literal(5), z.literal(10), z.literal(15)]);
 export type BoardGameRoundCount = z.infer<typeof zBoardGameRoundCount>;
@@ -82,6 +94,21 @@ export interface BoardGameMiniGameState {
   completed: boolean[];
   ready: boolean[];
   hazardLane: number | null;
+  botTargetScores?: number[];
+  fishingBots?: ({ nextActionAt: number } | null)[];
+  fishing?: {
+    casts: ({ fish: number; biteAt: number; expiresAt: number } | null)[];
+    feedback: ({ fish: number; caught: boolean; at: number; reason?: "occupied" } | null)[];
+  };
+  lumber?: {
+    positions: number[];
+    horizontalPositions?: number[];
+    lastUpdateAt?: number;
+    lanes?: number[];
+    alive: boolean[];
+    wave: number;
+    botsMoved: boolean;
+  };
 }
 
 export type BoardGameLogEntry =
@@ -130,7 +157,9 @@ export interface BoardGameState {
   activityLog: BoardGameLogEntry[];
 }
 
-export type BoardGameView = Omit<BoardGameState, "playerIds">;
+export type BoardGameView = Omit<BoardGameState, "playerIds" | "miniGame"> & {
+  miniGame: Omit<BoardGameMiniGameState, "botTargetScores" | "fishingBots"> | null;
+};
 
 export const zBoardGameAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("selectCharacter"), characterId: zBoardGameCharacterId }),
@@ -138,8 +167,19 @@ export const zBoardGameAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("roll") }),
   z.object({ type: z.literal("buyStar"), purchase: z.boolean() }),
   z.object({ type: z.literal("digClick") }),
-  z.object({ type: z.literal("fishingCast"), cast: z.int().gte(1).lte(3) }),
-  z.object({ type: z.literal("lumberDodge"), lane: z.int().gte(0).lte(2) }),
+  z.object({
+    type: z.literal("fishingCast"),
+    fish: z.int().gte(0).lt(BOARD_GAME_FISH_TYPES.length),
+    round: z.int().positive(),
+  }),
+  z.object({ type: z.literal("fishingReel"), round: z.int().positive() }),
+  z.object({
+    type: z.literal("lumberMove"),
+    direction: z.union([z.literal(-1), z.literal(1)]),
+    axis: z.enum(["horizontal", "vertical"]).optional(),
+    round: z.int().positive(),
+  }),
+  z.object({ type: z.literal("minigameTick"), round: z.int().positive() }),
   z.object({ type: z.literal("minigameFinish") }),
   z.object({ type: z.literal("minigameContinue") }),
 ]);

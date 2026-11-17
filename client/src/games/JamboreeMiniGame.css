@@ -41,7 +41,9 @@
 .jamboreeMiniGameTimer {
   display: grid;
   place-items: center;
-  min-width: 4.5rem;
+  box-sizing: border-box;
+  min-width: min(4.5rem, 45%);
+  max-width: 45%;
   padding: 0.35rem 0.75rem;
   border: 2px solid #d99a2b;
   border-radius: 0.75rem;
@@ -62,6 +64,8 @@
   margin-top: 0.25rem;
   font-size: 0.63rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-transform: uppercase;
 }
 
@@ -102,67 +106,140 @@
   font-weight: 700;
 }
 
-.jamboreeDigButton {
-  width: min(45vw, 11rem);
-  aspect-ratio: 1;
-  border: 4px solid #fff4d8;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #f7d772, #d88732 75%);
-  color: white;
-  font-size: 1.5rem;
-  font-weight: 900;
-  text-shadow: 0 2px 3px rgb(72 43 12 / 55%);
-  box-shadow: 0 5px 0 #9c5425;
+.jamboreeMiniGame.is-digging {
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.jamboreeDigButton:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 1px 0 #9c5425;
-}
-
-.jamboreeDigButton:disabled,
-.jamboreeLumberLane:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.jamboreeFishingActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.jamboreeLumberLanes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.jamboreeLumberLane {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 6rem;
-  border: 2px solid #9a7b42;
+.jamboreeScene {
+  display: block;
+  flex: 1 1 0;
+  width: min(100%, 35rem);
+  min-height: 0;
+  max-height: 14rem;
+  border: 2px solid rgb(25 91 89 / 30%);
   border-radius: 0.6rem;
-  background: linear-gradient(#e9cb83, #bd9652);
-  color: #44351f;
-  font-weight: 800;
+}
+
+.jamboreeSceneSpark {
+  animation: jamboreeSpark 0.35s ease-out both;
+}
+
+.jamboreeFishingWater,
+.jamboreeFishShadow {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.jamboreeLumberLane span {
-  font-size: 1.8rem;
+.jamboreeFishShadow {
+  outline: none;
 }
 
-.jamboreeLumberLane.has-log {
-  border-color: #9c5425;
-  background: linear-gradient(#efb97d, #c8793f);
+.jamboreeFishWiggle {
+  animation: jamboreeWiggle 0.14s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.jamboreeFishShadow.is-biting .jamboreeFishWiggle ellipse,
+.jamboreeFishShadow.is-biting .jamboreeFishWiggle path {
+  fill: #ffda75;
+}
+
+.jamboreeFishCaught {
+  animation: jamboreeCatch 1.2s ease-out forwards;
+}
+
+.jamboreeFishFeedback {
+  font-size: 13px;
+  font-weight: 900;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.jamboreeFishFeedback.is-success {
+  fill: #176f32;
+}
+
+.jamboreeFishFeedback.is-failure {
+  fill: #ad2924;
+}
+
+.jamboreeSceneDigTool {
+  animation: jamboreeDig 0.13s ease-out;
+  transform-box: fill-box;
+  transform-origin: bottom right;
+}
+
+.jamboreeMiniGamePlay-lumber-tumble {
+  touch-action: none;
+}
+
+.jamboreeLumberPrompt {
+  display: grid;
+}
+
+.jamboreeLumberPrompt > span {
+  grid-area: 1 / 1;
+}
+
+.jamboreeLumberPrompt .is-hidden {
+  visibility: hidden;
+}
+
+.jamboreeLumberPlayer.is-out {
+  opacity: 0.45;
+}
+
+.jamboreeLogBark {
+  animation: jamboreeLogRoll 0.56s linear infinite;
+}
+
+@keyframes jamboreeLogRoll {
+  to {
+    transform: translateX(-20px);
+  }
+}
+
+@keyframes jamboreeSpark {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes jamboreeWiggle {
+  to {
+    rotate: 18deg;
+    scale: 1.1 0.9;
+  }
+}
+
+@keyframes jamboreeCatch {
+  to {
+    translate: 0 -45px;
+    opacity: 0;
+  }
+}
+
+@keyframes jamboreeDig {
+  50% {
+    rotate: -12deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jamboreeSceneSpark,
+  .jamboreeFishWiggle,
+  .jamboreeFishCaught,
+  .jamboreeSceneDigTool,
+  .jamboreeLogBark {
+    animation: none;
+  }
 }
 
 .jamboreeMiniGameRankings {
@@ -178,7 +255,7 @@
 .jamboreeMiniGameRankings li {
   display: flex;
   justify-content: space-between;
-  min-width: 0;
+  min-width: min(3rem, 45%);
   gap: 0.75rem;
   padding: 0.55rem 0.7rem;
   border-radius: 0.5rem;
@@ -270,7 +347,7 @@
   }
 
   .jamboreeMiniGameTimer {
-    min-width: 3rem;
+    min-width: 0;
     padding: 0.2rem 0.4rem;
     font-size: 1.1rem;
   }
@@ -294,8 +371,7 @@
     gap: 0.3rem;
   }
 
-  .jamboreeMiniGameContinue button,
-  .jamboreeFishingActions button {
+  .jamboreeMiniGameContinue button {
     padding: 0.25rem 0.5rem;
   }
 
@@ -337,21 +413,6 @@
       font-size: 0.85rem;
     }
 
-    .jamboreeFishingActions {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.2rem;
-      width: 100%;
-    }
-
-    .jamboreeFishingActions button {
-      min-width: 0;
-      min-height: 2rem;
-      padding: 0.1rem;
-      font-size: 0.6rem;
-      line-height: 1.1;
-    }
-
     .jamboreeMiniGameContinue {
       flex-wrap: nowrap;
       width: 100%;
@@ -378,19 +439,5 @@
     .jamboreeMiniGameLiveScores {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-  }
-
-  .jamboreeDigButton {
-    width: min(12cqh, 7rem);
-    font-size: 1rem;
-  }
-
-  .jamboreeLumberLane {
-    min-height: 2.4rem;
-    gap: 0;
-  }
-
-  .jamboreeLumberLane span {
-    font-size: 1.2rem;
   }
 }

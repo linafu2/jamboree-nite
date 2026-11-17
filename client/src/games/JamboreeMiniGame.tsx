@@ -8,6 +8,7 @@ import {
   type SafeUserInfo,
 } from "@gamenite/shared";
 import "./JamboreeMiniGame.css";
+import JamboreeMiniGameScene from "./JamboreeMiniGameScene";
 
 interface JamboreeMiniGameProps {
   view: BoardGameView;
@@ -15,9 +16,6 @@ interface JamboreeMiniGameProps {
   userPlayerIndex: number;
   makeMove: (move: BoardGameAction) => void;
 }
-
-const FISHING_CASTS = [1, 2, 3] as const;
-const LUMBER_LANES = [0, 1, 2] as const;
 
 export default function JamboreeMiniGame({
   view,
@@ -28,6 +26,8 @@ export default function JamboreeMiniGame({
   const miniGame = view.miniGame;
   const [now, setNow] = useState(miniGame?.startedAt ?? 0);
   const lastFinishAttempt = useRef<{ startedAt: number; sentAt: number } | null>(null);
+  const lastProgressTick = useRef<{ startedAt: number; sentAt: number } | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (view.phase !== "minigame" || !miniGame) return;
@@ -39,6 +39,19 @@ export default function JamboreeMiniGame({
       const currentTime = Date.now();
       setNow(currentTime);
       const lastAttempt = lastFinishAttempt.current;
+      const lastTick = lastProgressTick.current;
+      if (
+        userPlayerIndex >= 0 &&
+        (miniGame.kind === "lumber-tumble" || view.players.some((player) => player.isBot)) &&
+        currentTime >= miniGame.startedAt + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000 &&
+        currentTime < playEndsAt &&
+        (!lastTick ||
+          lastTick.startedAt !== miniGame.startedAt ||
+          currentTime - lastTick.sentAt >= (miniGame.kind === "digging" ? 200 : 250))
+      ) {
+        lastProgressTick.current = { startedAt: miniGame.startedAt, sentAt: currentTime };
+        makeMove({ type: "minigameTick", round: miniGame.round });
+      }
       if (
         currentTime >= playEndsAt &&
         userPlayerIndex >= 0 &&
@@ -54,6 +67,37 @@ export default function JamboreeMiniGame({
     tick();
     const timerId = window.setInterval(tick, 100);
     return () => window.clearInterval(timerId);
+  }, [makeMove, miniGame, userPlayerIndex, view.phase, view.players]);
+
+  useEffect(() => {
+    if (view.phase !== "minigame" || miniGame?.kind !== "lumber-tumble" || userPlayerIndex < 0)
+      return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))
+      )
+        return;
+      if (
+        Date.now() < miniGame.startedAt + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000 ||
+        Date.now() >=
+          miniGame.startedAt +
+            (BOARD_GAME_MINIGAME_TUTORIAL_SECONDS + BOARD_GAME_MINIGAME_DURATION_SECONDS) * 1000 ||
+        miniGame.lumber?.alive[userPlayerIndex] === false
+      )
+        return;
+      event.preventDefault();
+      makeMove({
+        type: "lumberMove",
+        direction: event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1,
+        axis: event.key === "ArrowLeft" || event.key === "ArrowRight" ? "horizontal" : "vertical",
+        round: miniGame.round,
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [makeMove, miniGame, userPlayerIndex, view.phase]);
 
   if (!miniGame) return null;
@@ -67,7 +111,8 @@ export default function JamboreeMiniGame({
     now >= tutorialEndsAt &&
     now < playEndsAt &&
     userPlayerIndex >= 0 &&
-    !miniGame.completed[userPlayerIndex];
+    !miniGame.completed[userPlayerIndex] &&
+    (miniGame.kind !== "lumber-tumble" || miniGame.lumber?.alive[userPlayerIndex] !== false);
   const getPlayerName = (index: number) => {
     const human = players[index];
     if (human) return human.display;
@@ -84,13 +129,20 @@ export default function JamboreeMiniGame({
 
   const instructions =
     miniGame.kind === "digging"
-      ? "Click or tap Dig as many times as you can. Every click earns one point."
+      ? "Click or tap anywhere on the minigame. Each dig earns one point."
       : miniGame.kind === "fishing"
-        ? "Choose a cast to catch fish. Longer casts are harder but earn more points."
-        : "Choose a clear lane to dodge each log. Each successful dodge earns one point.";
+        ? "Tap a fish shadow, then tap again when it wiggles. Bigger fish are harder to catch and worth 1, 2, or 4 points."
+        : "Use arrow keys or swipe in any direction to dodge logs and push players. Falling off the top or bottom, or being hit, knocks you out.";
 
   return (
-    <section className="jamboreeMiniGame" aria-label={`${title} minigame`}>
+    <section
+      className={`jamboreeMiniGame${miniGame.kind === "digging" && canPlay ? " is-digging" : ""}`}
+      aria-label={`${title} minigame`}
+      onClick={() => {
+        if (miniGame.kind !== "digging" || !canPlay) return;
+        makeMove({ type: "digClick" });
+      }}
+    >
       <header className="jamboreeMiniGameHeader">
         <div>
           <p className="jamboreeMiniGameEyebrow">Round {miniGame.round} minigame</p>
@@ -104,78 +156,124 @@ export default function JamboreeMiniGame({
             view.phase !== "minigame"
               ? "Minigame results"
               : tutorialTimeLeft > 0
-                ? "Tutorial time remaining"
+                ? "Instructions time remaining"
                 : "Minigame time remaining"
           }
         >
           {view.phase === "minigame" ? (tutorialTimeLeft > 0 ? tutorialTimeLeft : timeLeft) : "★"}
           {view.phase === "minigame" && (
-            <span>{tutorialTimeLeft > 0 ? "Tutorial" : "seconds left"}</span>
+            <span>{tutorialTimeLeft > 0 ? "Instructions" : "seconds left"}</span>
           )}
         </div>
       </header>
 
       {view.phase === "minigame" ? (
-        <div className={`jamboreeMiniGamePlay jamboreeMiniGamePlay-${miniGame.kind}`}>
+        <div
+          className={`jamboreeMiniGamePlay jamboreeMiniGamePlay-${miniGame.kind}`}
+          onTouchStart={(event) => {
+            if (miniGame.kind !== "lumber-tumble" || !canPlay) return;
+            const touch = event.changedTouches[0];
+            if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(event) => {
+            const start = touchStart.current;
+            touchStart.current = null;
+            const touch = event.changedTouches[0];
+            if (!start || !touch || miniGame.kind !== "lumber-tumble" || !canPlay) return;
+            const dy = touch.clientY - start.y;
+            const dx = touch.clientX - start.x;
+            const horizontal = Math.abs(dx) > Math.abs(dy);
+            const distance = horizontal ? dx : dy;
+            if (Math.abs(distance) >= 30) {
+              const steps = Math.min(8, Math.floor(Math.abs(distance) / 30));
+              for (let step = 0; step < steps; step += 1) {
+                makeMove({
+                  type: "lumberMove",
+                  direction: distance < 0 ? -1 : 1,
+                  axis: horizontal ? "horizontal" : "vertical",
+                  round: miniGame.round,
+                });
+              }
+            }
+          }}
+          onTouchCancel={() => {
+            touchStart.current = null;
+          }}
+        >
           {tutorialTimeLeft > 0 ? (
             <div className="jamboreeMiniGameTutorial">
               <h4>How to play</h4>
               <p>{instructions}</p>
-              <p>Highest score wins 10 coins. You have 15 seconds to play.</p>
+              <p>
+                {miniGame.kind === "lumber-tumble"
+                  ? "Last player standing wins 10 coins. Survivors at 15 seconds tie."
+                  : "Highest score wins 10 coins. You have 15 seconds to play."}
+              </p>
             </div>
           ) : miniGame.kind === "digging" ? (
             <>
-              <p className="jamboreeMiniGamePrompt">
-                Tap the shovel as fast as you can to dig for treasure!
-              </p>
-              <button
-                type="button"
-                className="jamboreeDigButton"
-                disabled={!canPlay}
-                onClick={() => makeMove({ type: "digClick" })}
-              >
-                ⛏ Dig!
-              </button>
+              <p className="jamboreeMiniGamePrompt">Click or tap anywhere to dig your tunnel!</p>
+              <JamboreeMiniGameScene view={view} userPlayerIndex={userPlayerIndex} now={now} />
             </>
           ) : miniGame.kind === "fishing" ? (
             <>
-              <p className="jamboreeMiniGamePrompt">
-                Cast your line! Riskier casts earn more when you catch a fish.
+              <p className="jamboreeMiniGamePrompt" aria-live="polite">
+                {(() => {
+                  if (userPlayerIndex < 0) return "Watch the players fish!";
+                  const cast = miniGame.fishing?.casts[userPlayerIndex];
+                  const feedback = miniGame.fishing?.feedback[userPlayerIndex];
+                  if (cast && now < cast.biteAt) return "Wait for the bite...";
+                  if (cast && now < cast.expiresAt)
+                    return "Your fish is biting! Tap the water now!";
+                  if (cast) return "It got away! Tap a shadow to try again.";
+                  if (feedback?.reason === "occupied" && now - feedback.at < 1500)
+                    return "That fish is already hooked. Try another shadow.";
+                  if (feedback && now - feedback.at < 1500)
+                    return feedback.caught
+                      ? "Caught! Tap another shadow."
+                      : "Missed! Tap a shadow to try again.";
+                  return "Tap a fish shadow, then tap when it wiggles!";
+                })()}
               </p>
-              <div className="jamboreeFishingActions">
-                {FISHING_CASTS.map((cast) => (
-                  <button
-                    key={cast}
-                    type="button"
-                    className="secondary narrow"
-                    disabled={!canPlay}
-                    onClick={() => makeMove({ type: "fishingCast", cast })}
-                  >
-                    {["Short", "Medium", "Long"][cast - 1]} cast
-                  </button>
-                ))}
-              </div>
+              <JamboreeMiniGameScene
+                view={view}
+                userPlayerIndex={userPlayerIndex}
+                now={now}
+                onFishingTap={
+                  canPlay
+                    ? (fish) => {
+                        const cast = miniGame.fishing?.casts[userPlayerIndex];
+                        if (cast && now < cast.expiresAt) {
+                          makeMove({ type: "fishingReel", round: miniGame.round });
+                        } else if (fish !== null) {
+                          makeMove({ type: "fishingCast", fish, round: miniGame.round });
+                        }
+                      }
+                    : undefined
+                }
+              />
             </>
           ) : (
             <>
-              <p className="jamboreeMiniGamePrompt">
-                A log is tumbling down lane {(miniGame.hazardLane ?? 0) + 1}. Dodge into a clear
-                lane!
+              <p className="jamboreeMiniGamePrompt jamboreeLumberPrompt">
+                <span
+                  aria-hidden={miniGame.lumber?.alive[userPlayerIndex] === false}
+                  className={
+                    miniGame.lumber?.alive[userPlayerIndex] === false ? "is-hidden" : undefined
+                  }
+                >
+                  Dodge logs and push rivals! Use arrow keys or swipe in any direction.
+                </span>
+                <span
+                  aria-hidden={miniGame.lumber?.alive[userPlayerIndex] !== false}
+                  className={
+                    miniGame.lumber?.alive[userPlayerIndex] !== false ? "is-hidden" : undefined
+                  }
+                >
+                  You're out! Watch the remaining players.
+                </span>
               </p>
-              <div className="jamboreeLumberLanes" role="group" aria-label="Choose a lane">
-                {LUMBER_LANES.map((lane) => (
-                  <button
-                    key={lane}
-                    type="button"
-                    className={`jamboreeLumberLane${lane === miniGame.hazardLane ? " has-log" : ""}`}
-                    disabled={!canPlay}
-                    onClick={() => makeMove({ type: "lumberDodge", lane })}
-                  >
-                    <span>{lane === miniGame.hazardLane ? "🪵" : "🌲"}</span>
-                    Lane {lane + 1}
-                  </button>
-                ))}
-              </div>
+              <JamboreeMiniGameScene view={view} userPlayerIndex={userPlayerIndex} now={now} />
             </>
           )}
           {tutorialTimeLeft === 0 && (
@@ -187,7 +285,13 @@ export default function JamboreeMiniGame({
                   title={getPlayerName(index)}
                 >
                   <span>{getPlayerName(index)}</span>
-                  <strong>{score}</strong>
+                  <strong>
+                    {miniGame.kind === "lumber-tumble"
+                      ? miniGame.lumber?.alive[index] === false
+                        ? "Out"
+                        : "Alive"
+                      : score}
+                  </strong>
                 </div>
               ))}
             </div>
@@ -211,7 +315,8 @@ export default function JamboreeMiniGame({
                       {isWinner ? " — winner" : ""}
                     </span>
                     <strong>
-                      {score} pts{isWinner ? ` · +${BOARD_GAME_MINIGAME_REWARD} coins` : ""}
+                      {score} pts
+                      {isWinner ? ` · +${BOARD_GAME_MINIGAME_REWARD} coins` : ""}
                     </strong>
                   </li>
                 );
