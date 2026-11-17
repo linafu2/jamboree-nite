@@ -30,6 +30,17 @@ export const guessLogic: GameLogic<GuessState, GuessView> = {
     };
   },
   isDone: ({ guesses }) => guesses.every((guess) => guess !== null),
+  // The closest guess wins. Players tied for the closest draw; everyone else loses
+  results: ({ secret, guesses }) => {
+    if (!allGuessed(guesses)) return null;
+    const offBy = guesses.map((guess) => Math.abs(guess - secret));
+    const best = Math.min(...offBy);
+    const winners = offBy.filter((distance) => distance === best).length;
+    return offBy.map((distance) => ({
+      outcome: distance !== best ? "loss" : winners === 1 ? "win" : "draw",
+      metrics: { offBy: distance },
+    }));
+  },
   viewAs: ({ secret, guesses }, playerIndex) => {
     if (allGuessed(guesses)) {
       return { finished: true, secret, guesses };

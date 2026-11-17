@@ -8,6 +8,7 @@ import * as path from "node:path";
 import "dotenv/config";
 import { app, httpServer } from "./app.ts";
 import { resetEverythingToDefaults } from "./initRepository.ts";
+import { recordUnrecordedGames } from "./services/game.service.ts";
 import { createRepo, setDbInitializer } from "./keyv.ts";
 
 // If a MONGO_STR environment variable is given (or set in `server/.env`),
@@ -31,6 +32,12 @@ if (!initialized) {
   await resetEverythingToDefaults();
   await InitRepo.set(INIT_KEY, { exists: true, time: new Date().toISOString() });
 }
+
+// A game that finished just as the server stopped may not have reached anyone's activity
+// history yet, so add it now. Games that are already recorded are not touched.
+const CAUGHT_UP = await recordUnrecordedGames();
+if (CAUGHT_UP > 0)
+  console.log(`Recorded ${CAUGHT_UP} finished game(s) that were missing activities`);
 
 // This if-then-else check for MODE=production helps avoid a common source of
 // pain:

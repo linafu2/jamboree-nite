@@ -89,3 +89,34 @@ describe(`Guessing game's tagView() logic`, () => {
     });
   });
 });
+
+describe(`Guessing game's results() logic`, () => {
+  it("Should not report results until everyone has guessed", () => {
+    expect(guessLogic.results?.({ secret: 44, guesses: [10, null] })).toBeNull();
+    expect(guessLogic.results?.({ secret: 44, guesses: [null, null, null] })).toBeNull();
+  });
+  it("Should make the closest guess the winner and record how far off each guess was", () => {
+    expect(guessLogic.results?.({ secret: 44, guesses: [40, 50, 30] })).toStrictEqual([
+      { outcome: "win", metrics: { offBy: 4 } },
+      { outcome: "loss", metrics: { offBy: 6 } },
+      { outcome: "loss", metrics: { offBy: 14 } },
+    ]);
+  });
+  it("Should count an exact guess as the winner", () => {
+    expect(guessLogic.results?.({ secret: 44, guesses: [44, 45] })).toStrictEqual([
+      { outcome: "win", metrics: { offBy: 0 } },
+      { outcome: "loss", metrics: { offBy: 1 } },
+    ]);
+  });
+  it("Should draw between players tied for the closest guess, and make the rest lose", () => {
+    expect(guessLogic.results?.({ secret: 50, guesses: [45, 55, 10] })).toStrictEqual([
+      { outcome: "draw", metrics: { offBy: 5 } },
+      { outcome: "draw", metrics: { offBy: 5 } },
+      { outcome: "loss", metrics: { offBy: 40 } },
+    ]);
+    expect(guessLogic.results?.({ secret: 50, guesses: [20, 20] })).toStrictEqual([
+      { outcome: "draw", metrics: { offBy: 30 } },
+      { outcome: "draw", metrics: { offBy: 30 } },
+    ]);
+  });
+});
