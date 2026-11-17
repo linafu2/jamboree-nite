@@ -2,7 +2,7 @@ import "./MessageList.css";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import type { ChatMessage } from "../util/types.ts";
 import { useEffect, useRef } from "react";
-import useTimeSince from "../hooks/useTimeSince.ts";
+import useMessageTime from "../hooks/useMessageTime.ts";
 
 interface MessageListProps {
   messages: ChatMessage[];
@@ -12,7 +12,7 @@ interface MessageListProps {
 export default function MessageList({ messages, friendReadCount }: MessageListProps) {
   const { user } = useLoginContext();
   const chatWindowRef = useRef<HTMLDivElement | null>(null);
-  const timeSince = useTimeSince();
+  const messageTime = useMessageTime();
 
   let lastMineIndex = -1;
   for (let i = messages.length - 1; i >= 0; i = i - 1) {
@@ -38,14 +38,14 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
                 {user.username === message.user.username ? "you" : message.user.display}{" "}
                 {message.meta}
                 {" chat "}
-                {timeSince(message.dateTime)}
+                {messageTime(message.dateTime)}
               </div>
             );
           }
           if (user.username === message.createdBy.username) {
             return (
               <div key={message.messageId} className="chatMe">
-                <div className="chatSender">{timeSince(message.createdAt)}</div>
+                <div className="chatSender">{messageTime(message.createdAt)}</div>
                 <div className="chatContent">{message.text}</div>
                 {friendReadCount !== undefined && index === lastMineIndex && (
                   <div className="chatStatus">{friendReadCount > index ? "Read" : "Sent"}</div>
@@ -56,7 +56,7 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
           return (
             <div key={message.messageId} className="chatOther">
               <div className="chatSender">
-                {message.createdBy.display} {timeSince(message.createdAt)}
+                {message.createdBy.display} {messageTime(message.createdAt)}
               </div>
               <div className="chatContent">{message.text}</div>
             </div>
