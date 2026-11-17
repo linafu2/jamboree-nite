@@ -60,7 +60,15 @@ describe("Jamboree socket moves", () => {
         payload: { gameId: game.gameId, move: { type: "roll" } },
       });
 
-    await submitRoll(0);
+    const acknowledge = vi.fn();
+    await handleMove(
+      {
+        auth: PLAYER_CREDENTIALS[0],
+        payload: { gameId: game.gameId, move: { type: "roll" } },
+      },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(true);
 
     expect(broadcasts).toHaveLength(5);
     const firstRollViews = broadcasts.map(
@@ -97,7 +105,14 @@ describe("Jamboree socket moves", () => {
       });
     }
 
-    await submitRoll(0);
+    await handleMove(
+      {
+        auth: PLAYER_CREDENTIALS[0],
+        payload: { gameId: game.gameId, move: { type: "roll" } },
+      },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(false);
     expect(broadcasts).toHaveLength(5);
     expect(logSocketError).toHaveBeenCalledOnce();
 

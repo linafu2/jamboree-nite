@@ -21,5 +21,5 @@ export interface GameProps<View, Move> {
   userPlayerIndex: number;
   players: SafeUserInfo[];
   view: View;
-  makeMove: (move: Move) => void;
+  makeMove: (move: Move, acknowledge?: (accepted: boolean) => void) => void;
 }

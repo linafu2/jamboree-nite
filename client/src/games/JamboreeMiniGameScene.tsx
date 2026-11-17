@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BOARD_GAME_LUMBER_WAVE_MS,
   BOARD_GAME_LUMBER_LOG_START_X,
@@ -37,25 +37,30 @@ function DigTunnel({
   character: ReactNode;
   isBot: boolean;
 }) {
-  const [shownScore, setShownScore] = useState(score);
+  const [animatedScore, setAnimatedScore] = useState(score);
+  const targetScore = useRef(score);
   useEffect(() => {
-    if (isBot && shownScore !== score) {
-      const timer = window.setTimeout(
-        () => setShownScore((current) => (current < score ? current + 1 : score)),
-        shownScore < score ? 140 : 0,
+    targetScore.current = score;
+  }, [score]);
+  useEffect(() => {
+    if (!isBot) return;
+    const timer = window.setInterval(() => {
+      setAnimatedScore((current) =>
+        current < targetScore.current ? current + 1 : targetScore.current,
       );
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [score, shownScore, isBot]);
-  const displayScore = isBot ? shownScore : score;
+    }, 140);
+    return () => window.clearInterval(timer);
+  }, [isBot]);
+  const animationScore = isBot ? animatedScore : score;
   const y = index * 45 + 5;
-  const depth = Math.min(350, 65 + displayScore * 3.5);
-  const endX = 28 + depth;
+  const tunnelStart = 16;
+  const extraScore = Math.max(0, score - 60);
+  const depth = 65 + Math.min(score, 60) * 3.5 + (87 * extraScore) / (extraScore + 30);
+  const endX = tunnelStart + depth;
   return (
-    <g className="jamboreeDigTunnel" data-player={index + 1} data-shown-score={displayScore}>
+    <g className="jamboreeDigTunnel" data-player={index + 1} data-shown-score={animationScore}>
       <rect
-        x="28"
+        x={tunnelStart}
         y={y}
         width={depth}
         height="35"
@@ -65,7 +70,7 @@ function DigTunnel({
         strokeWidth="2"
         className="jamboreeDigTunnelDepth"
       />
-      <path d={`M29 ${y + 28} H${endX - 7}`} stroke="#a57a4d" strokeWidth="3" />
+      <path d={`M${tunnelStart + 1} ${y + 28} H${endX - 7}`} stroke="#a57a4d" strokeWidth="3" />
       {endX < 375 && (
         <path
           d={`M${endX + 8} ${y + 8} l6 3 -5 5 m12 6 l-4 4 5 3`}
@@ -80,14 +85,14 @@ function DigTunnel({
         {character}
       </g>
       <g transform={`translate(${endX - 9} ${y + 21})`}>
-        <g key={`tool-${displayScore}`} className="jamboreeSceneDigTool">
+        <g key={`tool-${animationScore}`} className="jamboreeSceneDigTool">
           <path d="M-5 5 L7 -8" stroke="#70452b" strokeWidth="3" strokeLinecap="round" />
           <path d="M2 -10 Q8 -15 13 -9 L8 -8 L5 -4 Z" fill="#d5ddda" stroke="#667b75" />
         </g>
       </g>
-      {displayScore > 0 && (
+      {score > 0 && (
         <g
-          key={`spark-${displayScore}`}
+          key={`spark-${animationScore}`}
           className="jamboreeSceneSpark"
           transform={`translate(${endX} ${y + 14})`}
         >

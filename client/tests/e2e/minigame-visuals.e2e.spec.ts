@@ -18,15 +18,20 @@ test("digging advances beyond the old limit and still swings at the edge", async
     }, count);
   };
   await advance(70);
-  await expect(tunnel.locator(".jamboreeDigTunnelDepth")).toHaveAttribute("width", "310");
+  await expect(tunnel.locator(".jamboreeDigTunnelDepth")).toHaveAttribute("width", "296.75");
   await advance(12);
-  await expect(tunnel.locator(".jamboreeDigTunnelDepth")).toHaveAttribute("width", "350");
+  const widthAt82 = Number(await tunnel.locator(".jamboreeDigTunnelDepth").getAttribute("width"));
+  expect(widthAt82).toBeCloseTo(275 + (87 * 22) / 52);
   await tool.evaluate((element) => element.setAttribute("data-before-click", "yes"));
   await advance(1);
   await expect(tool).not.toHaveAttribute("data-before-click");
   await expect(page.getByLabel("Player minigame scores").locator("strong").first()).toHaveText(
     "83",
   );
+  await advance(3);
+  const widthAt86 = Number(await tunnel.locator(".jamboreeDigTunnelDepth").getAttribute("width"));
+  expect(widthAt86).toBeGreaterThan(widthAt82);
+  expect(widthAt86).toBeLessThan(362);
   await tool.evaluate((element) => {
     const animation = element.getAnimations()[0];
     animation.pause();

@@ -14,7 +14,7 @@ interface JamboreeMiniGameProps {
   view: BoardGameView;
   players: SafeUserInfo[];
   userPlayerIndex: number;
-  makeMove: (move: BoardGameAction) => void;
+  makeMove: (move: BoardGameAction, acknowledge?: (accepted: boolean) => void) => void;
 }
 
 export default function JamboreeMiniGame({
@@ -28,6 +28,14 @@ export default function JamboreeMiniGame({
   const lastFinishAttempt = useRef<{ startedAt: number; sentAt: number } | null>(null);
   const lastProgressTick = useRef<{ startedAt: number; sentAt: number } | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const makeMoveRef = useRef(makeMove);
+  const lumberMovePending = useRef(false);
+  const lumberAlive = miniGame?.lumber?.alive[userPlayerIndex];
+  const playerCompleted = miniGame?.completed[userPlayerIndex];
+
+  useEffect(() => {
+    makeMoveRef.current = makeMove;
+  }, [makeMove]);
 
   useEffect(() => {
     if (view.phase !== "minigame" || !miniGame) return;
@@ -72,6 +80,32 @@ export default function JamboreeMiniGame({
   useEffect(() => {
     if (view.phase !== "minigame" || miniGame?.kind !== "lumber-tumble" || userPlayerIndex < 0)
       return;
+    const heldKeys = new Set<string>();
+    const move = () => {
+      const key = Array.from(heldKeys).at(-1);
+      if (
+        !key ||
+        lumberMovePending.current ||
+        Date.now() < miniGame.startedAt + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000 ||
+        Date.now() >=
+          miniGame.startedAt +
+            (BOARD_GAME_MINIGAME_TUTORIAL_SECONDS + BOARD_GAME_MINIGAME_DURATION_SECONDS) * 1000
+      )
+        return;
+      lumberMovePending.current = true;
+      makeMoveRef.current(
+        {
+          type: "lumberMove",
+          direction: key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1,
+          axis: key === "ArrowLeft" || key === "ArrowRight" ? "horizontal" : "vertical",
+          round: miniGame.round,
+        },
+        (accepted) => {
+          lumberMovePending.current = false;
+          if (!accepted) heldKeys.clear();
+        },
+      );
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
       const target = event.target;
@@ -85,20 +119,42 @@ export default function JamboreeMiniGame({
         Date.now() >=
           miniGame.startedAt +
             (BOARD_GAME_MINIGAME_TUTORIAL_SECONDS + BOARD_GAME_MINIGAME_DURATION_SECONDS) * 1000 ||
-        miniGame.lumber?.alive[userPlayerIndex] === false
+        lumberAlive === false ||
+        playerCompleted
       )
         return;
       event.preventDefault();
-      makeMove({
-        type: "lumberMove",
-        direction: event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1,
-        axis: event.key === "ArrowLeft" || event.key === "ArrowRight" ? "horizontal" : "vertical",
-        round: miniGame.round,
-      });
+      if (heldKeys.has(event.key)) return;
+      heldKeys.add(event.key);
+      move();
+    };
+    const onKeyUp = (event: KeyboardEvent) => heldKeys.delete(event.key);
+    const onBlur = () => heldKeys.clear();
+    const onVisibilityChange = () => {
+      if (document.hidden) heldKeys.clear();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [makeMove, miniGame, userPlayerIndex, view.phase]);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    const timerId = window.setInterval(move, 100);
+    return () => {
+      heldKeys.clear();
+      window.clearInterval(timerId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [
+    miniGame?.kind,
+    miniGame?.startedAt,
+    miniGame?.round,
+    lumberAlive,
+    playerCompleted,
+    userPlayerIndex,
+    view.phase,
+  ]);
 
   if (!miniGame) return null;
 

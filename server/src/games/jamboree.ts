@@ -25,6 +25,9 @@ import {
   type BoardGameSpace,
   type BoardGameState,
   type BoardGameView,
+  type BoardGameBonusCategory,
+  type BoardGameFinale,
+  type BoardGameMatchStats,
   zBoardGameAction,
   zBoardGameLobbyConfig,
 } from "@gamenite/shared";
@@ -151,6 +154,71 @@ function finishMiniGame(state: BoardGameState): BoardGameState {
     players,
     miniGame: { ...miniGame, completed: state.players.map(() => true) },
     activityLog,
+  };
+}
+
+function startFinale(state: BoardGameState): BoardGameState {
+  const stats: BoardGameMatchStats[] = state.players.map(() => ({
+    minigamesWon: 0,
+    spacesTraveled: 0,
+    blueLandings: 0,
+    redLandings: 0,
+    peakCoins: BOARD_GAME_STARTING_COINS,
+  }));
+  const coins: number[] = state.players.map(() => BOARD_GAME_STARTING_COINS);
+  for (const entry of state.activityLog) {
+    const stat = stats[entry.playerIndex];
+    if (!stat) continue;
+    if (entry.type === "roll") stat.spacesTraveled += entry.value;
+    if (entry.type === "move") {
+      const space = state.spaces[entry.to];
+      if (space?.kind === "blue") stat.blueLandings += 1;
+      if (space?.kind === "red") stat.redLandings += 1;
+    }
+    if (entry.type === "minigame" && entry.result !== "loss") stat.minigamesWon += 1;
+    if (entry.type === "coins") {
+      coins[entry.playerIndex] += entry.change;
+      stat.peakCoins = Math.max(stat.peakCoins, coins[entry.playerIndex]);
+    }
+  }
+  const categories: BoardGameBonusCategory[] = [
+    "minigame",
+    "rich",
+    "eventful",
+    "sightseer",
+    "slowpoke",
+  ];
+  const bonuses: BoardGameFinale["bonuses"] = [];
+  for (let count = 0; count < 2; count += 1) {
+    const [category] = categories.splice(randomInt(categories.length), 1);
+    const values = stats.map((stat) => {
+      switch (category) {
+        case "minigame":
+          return stat.minigamesWon;
+        case "rich":
+          return stat.peakCoins;
+        case "eventful":
+          return stat.redLandings;
+        case "sightseer":
+        case "slowpoke":
+          return stat.spacesTraveled;
+      }
+    });
+    const best = category === "slowpoke" ? Math.min(...values) : Math.max(...values);
+    bonuses.push({
+      category,
+      winners: values.flatMap((value, index) => (value === best ? [index] : [])),
+    });
+  }
+  return {
+    ...state,
+    phase: "finished",
+    finale: {
+      stage: "pre-bonus",
+      basePlayers: state.players.map(({ stars, coins }) => ({ stars, coins })),
+      stats,
+      bonuses,
+    },
   };
 }
 
@@ -530,6 +598,32 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
     const player = state.players[playerIndex];
     if (!player) return null;
 
+    if (action.data.type === "finaleAdvance") {
+      const finale = state.finale;
+      if (state.phase !== "finished" || !finale || finale.stage !== action.data.stage) return null;
+      const next = {
+        "pre-bonus": "bonus-1",
+        "bonus-1": "bonus-2",
+        "bonus-2": "standings",
+        standings: "podium",
+      } as const;
+      const stage = next[action.data.stage];
+      const bonus =
+        stage === "bonus-1"
+          ? finale.bonuses[0]
+          : stage === "bonus-2"
+            ? finale.bonuses[1]
+            : undefined;
+      return {
+        ...state,
+        players: bonus
+          ? state.players.map((existing, index) =>
+              bonus.winners.includes(index) ? { ...existing, stars: existing.stars + 1 } : existing,
+            )
+          : state.players,
+        finale: { ...finale, stage },
+      };
+    }
     if (action.data.type === "minigameTick") {
       if (action.data.round > state.round) return null;
       if (!state.miniGame || state.miniGame.round !== action.data.round) return state;
@@ -675,7 +769,8 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       if (!ready.every(Boolean)) {
         return { ...state, miniGame: { ...miniGame, ready } };
       }
-      if (state.round >= state.totalRounds) return { ...state, phase: "finished" };
+      if (state.round >= state.totalRounds)
+        return startFinale({ ...state, miniGame: { ...miniGame, ready } });
 
       return {
         ...state,
@@ -781,7 +876,7 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
     };
     return turn.phase === "minigame" ? startMiniGame(updatedState) : updatedState;
   },
-  isDone: ({ phase }) => phase === "finished",
+  isDone: ({ phase, finale }) => phase === "finished" && (!finale || finale.stage === "podium"),
   viewAs: ({ playerIds: _playerIds, miniGame, ...view }) => {
     if (!miniGame) return { ...view, miniGame: null };
     const {

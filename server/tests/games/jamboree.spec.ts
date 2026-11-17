@@ -866,6 +866,98 @@ describe("Jamboree roll turns", () => {
     expect(nextState.miniGame).toBeNull();
   });
 
+  it("runs two distinct bonus awards and completes only after the podium", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const started = startMiniGame();
+    const state: BoardGameState = {
+      ...started,
+      phase: "minigame-results",
+      round: 5,
+      totalRounds: 5,
+      players: started.players.map((player, index) => ({
+        ...player,
+        stars: index === 0 ? 2 : 1,
+        coins: [30, 20, 5, 10][index],
+      })),
+      activityLog: [
+        { type: "roll", round: 1, playerIndex: 0, value: 10 },
+        { type: "move", round: 1, playerIndex: 0, from: 20, to: 6 },
+        { type: "coins", round: 1, playerIndex: 0, change: 20, reason: "minigame" },
+        { type: "coins", round: 1, playerIndex: 0, change: -20, reason: "star-purchase" },
+        { type: "minigame", round: 5, playerIndex: 0, kind: "digging", result: "win" },
+        { type: "minigame", round: 5, playerIndex: 1, kind: "digging", result: "tie" },
+        { type: "minigame", round: 5, playerIndex: 2, kind: "digging", result: "loss" },
+      ],
+      miniGame: { ...started.miniGame!, ready: [false, true, true, true] },
+    };
+    const pre = jamboreeLogic.update(state, { type: "minigameContinue" }, 0)!;
+    expect(pre.phase).toBe("finished");
+    expect(pre.finale?.stage).toBe("pre-bonus");
+    expect(pre.finale?.basePlayers[0]).toEqual({ stars: 2, coins: 30 });
+    expect(pre.finale?.stats[0]).toEqual({
+      minigamesWon: 1,
+      spacesTraveled: 10,
+      blueLandings: 1,
+      redLandings: 0,
+      peakCoins: 30,
+    });
+    expect(pre.finale?.bonuses).toEqual([
+      { category: "minigame", winners: [0, 1] },
+      { category: "rich", winners: [0] },
+    ]);
+    expect(jamboreeLogic.isDone(pre)).toBe(false);
+    expect(jamboreeLogic.update(pre, { type: "finaleAdvance", stage: "bonus-1" }, 0)).toBeNull();
+    const first = jamboreeLogic.update(pre, { type: "finaleAdvance", stage: "pre-bonus" }, 0)!;
+    expect(first.players.map((player) => player.stars)).toEqual([3, 2, 1, 1]);
+    expect(
+      jamboreeLogic.update(first, { type: "finaleAdvance", stage: "pre-bonus" }, 0),
+    ).toBeNull();
+    const second = jamboreeLogic.update(first, { type: "finaleAdvance", stage: "bonus-1" }, 0)!;
+    expect(second.players.map((player) => player.stars)).toEqual([4, 2, 1, 1]);
+    const standings = jamboreeLogic.update(second, { type: "finaleAdvance", stage: "bonus-2" }, 0)!;
+    expect(standings.finale?.stage).toBe("standings");
+    expect(jamboreeLogic.isDone(standings)).toBe(false);
+    const podium = jamboreeLogic.update(
+      standings,
+      { type: "finaleAdvance", stage: "standings" },
+      0,
+    )!;
+    expect(podium.finale?.stage).toBe("podium");
+    expect(jamboreeLogic.isDone(podium)).toBe(true);
+    expect(jamboreeLogic.viewAs(podium, -1)).toEqual(jamboreeLogic.viewAs(podium, 0));
+  });
+
+  it("uses red landings for eventful and rolled distance for slowpoke", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const started = startMiniGame();
+    const state: BoardGameState = {
+      ...started,
+      phase: "minigame-results",
+      round: 5,
+      totalRounds: 5,
+      miniGame: { ...started.miniGame!, ready: [false, true, true, true] },
+      activityLog: [
+        { type: "roll", round: 1, playerIndex: 0, value: 4 },
+        { type: "move", round: 1, playerIndex: 0, from: 0, to: 2 },
+        { type: "roll", round: 1, playerIndex: 1, value: 7 },
+        { type: "move", round: 1, playerIndex: 1, from: 0, to: 1 },
+        { type: "roll", round: 1, playerIndex: 2, value: 4 },
+        { type: "roll", round: 1, playerIndex: 3, value: 9 },
+      ],
+    };
+    random.mockReturnValueOnce(0.45).mockReturnValueOnce(0.99);
+    const pre = jamboreeLogic.update(state, { type: "minigameContinue" }, 0)!;
+    expect(pre.finale?.bonuses).toEqual([
+      { category: "eventful", winners: [0] },
+      { category: "slowpoke", winners: [0, 2] },
+    ]);
+    expect(pre.finale?.stats[0].redLandings).toBe(1);
+    expect(pre.finale?.stats[1].blueLandings).toBe(1);
+    random.mockReturnValueOnce(0.6).mockReturnValueOnce(0);
+    const sightseer = jamboreeLogic.update(state, { type: "minigameContinue" }, 0)!;
+    expect(sightseer.finale?.bonuses[0]).toEqual({ category: "sightseer", winners: [3] });
+  });
+
   it.each([
     [0, 60],
     [0.5, 75],

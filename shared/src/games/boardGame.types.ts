@@ -86,6 +86,22 @@ export interface BoardGamePlayerState {
   isBot: boolean;
 }
 
+export type BoardGameBonusCategory = "minigame" | "rich" | "eventful" | "sightseer" | "slowpoke";
+export type BoardGameFinaleStage = "pre-bonus" | "bonus-1" | "bonus-2" | "standings" | "podium";
+export interface BoardGameMatchStats {
+  minigamesWon: number;
+  spacesTraveled: number;
+  blueLandings: number;
+  redLandings: number;
+  peakCoins: number;
+}
+export interface BoardGameFinale {
+  stage: BoardGameFinaleStage;
+  basePlayers: { stars: number; coins: number }[];
+  stats: BoardGameMatchStats[];
+  bonuses: { category: BoardGameBonusCategory; winners: number[] }[];
+}
+
 export interface BoardGameMiniGameState {
   kind: BoardGameMiniGameKind;
   round: number;
@@ -156,6 +172,7 @@ export interface BoardGameState {
   lastRoll: BoardGameDieRoll | null;
   miniGame: BoardGameMiniGameState | null;
   activityLog: BoardGameLogEntry[];
+  finale?: BoardGameFinale;
 }
 
 export type BoardGameView = Omit<BoardGameState, "playerIds" | "miniGame"> & {
@@ -183,5 +200,9 @@ export const zBoardGameAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("minigameTick"), round: z.int().positive() }),
   z.object({ type: z.literal("minigameFinish") }),
   z.object({ type: z.literal("minigameContinue") }),
+  z.object({
+    type: z.literal("finaleAdvance"),
+    stage: z.enum(["pre-bonus", "bonus-1", "bonus-2", "standings"]),
+  }),
 ]);
 export type BoardGameAction = z.infer<typeof zBoardGameAction>;

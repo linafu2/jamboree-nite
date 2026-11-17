@@ -3,6 +3,7 @@ import {
   type GameInfo,
   type GameKey,
   type TaggedGameView,
+  zBoardGameAction,
 } from "@gamenite/shared";
 import { createChat } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
@@ -208,6 +209,12 @@ async function applyGameMove(gameId: string, user: UserWithId, move: unknown) {
   const playerIndex = game.players.findIndex((userId) => userId === user.userId);
   if (playerIndex < 0) {
     throw new Error(`user ${user.username} made a move in a game they weren't playing`);
+  }
+  if (game.type === "jamboree") {
+    const action = zBoardGameAction.safeParse(move);
+    if (action.success && action.data.type === "finaleAdvance" && game.createdBy !== user.userId) {
+      throw new Error(`user ${user.username} cannot advance a finale they do not host`);
+    }
   }
   const result = gameServices[game.type].update(game.state, move, playerIndex, game.players);
   if (!result) throw new Error(`user ${user.username} made an invalid move in ${game.type}`);

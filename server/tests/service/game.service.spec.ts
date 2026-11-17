@@ -167,4 +167,56 @@ describe("Jamboree lobby", () => {
     expect(fishing?.casts.filter((cast) => cast?.fish === 3)).toHaveLength(1);
     expect(fishing?.feedback.filter((feedback) => feedback?.reason === "occupied")).toHaveLength(1);
   });
+
+  it("only lets the host advance the finale even when seated second, and persists each award once", async () => {
+    const host = await getUserByUsername("user0");
+    const guest = await getUserByUsername("user1");
+    if (!host || !guest) throw new Error("Missing test users");
+    const config = {
+      rounds: 5 as const,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 2,
+    };
+    const game = await createGame(host, "jamboree", new Date(), config);
+    await joinGame(game.gameId, guest);
+    await startGame(game.gameId, host);
+    const record = await GameRepo.get(game.gameId);
+    record.createdBy = guest.userId;
+    const state = jamboreeLogic.start(2, config, [host.userId, guest.userId]);
+    record.state = {
+      ...state,
+      phase: "finished",
+      finale: {
+        stage: "pre-bonus",
+        basePlayers: state.players.map(({ stars, coins }) => ({ stars, coins })),
+        stats: state.players.map(() => ({
+          minigamesWon: 0,
+          spacesTraveled: 0,
+          blueLandings: 0,
+          redLandings: 0,
+          peakCoins: 10,
+        })),
+        bonuses: [
+          { category: "minigame", winners: [0] },
+          { category: "rich", winners: [1] },
+        ],
+      },
+    };
+    await GameRepo.set(game.gameId, record);
+    await expect(
+      updateGame(game.gameId, host, { type: "finaleAdvance", stage: "pre-bonus" }),
+    ).rejects.toThrow("do not host");
+    const attempts = await Promise.allSettled([
+      updateGame(game.gameId, guest, { type: "finaleAdvance", stage: "pre-bonus" }),
+      updateGame(game.gameId, guest, { type: "finaleAdvance", stage: "pre-bonus" }),
+    ]);
+    expect(attempts.map((attempt) => attempt.status)).toEqual(["fulfilled", "rejected"]);
+    const stored = await GameRepo.get(game.gameId);
+    expect(stored.state).toMatchObject({
+      finale: { stage: "bonus-1" },
+      players: [{ stars: 1 }, { stars: 0 }, { stars: 0 }, { stars: 0 }],
+    });
+    expect(stored.done).not.toBe(true);
+  });
 });

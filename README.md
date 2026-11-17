@@ -511,8 +511,14 @@ To create a new game `example`, you need to take the following steps:
     area. a log hit or falling off the top or bottom eliminates the player.
     The last players standing win. Bots plan moves to dodge logs and push
     opponents toward the edges or into a log's path.
-- Player with most stars wins. Most coins breaks a star tie. A tie on both is
-  a shared win.
+- After the final minigame, the host advances a shared final ceremony showing
+  pre-bonus standings, two randomly selected distinct bonus categories, final
+  standings, and the superstar podium. Each category gives a star to every
+  player tied for its best result: Minigame (wins, including ties), Rich (most
+  coins held at once), Eventful (red spaces landed on), Sightseer (most spaces
+  traveled), and Slowpoke (fewest spaces traveled). Zero results can tie.
+  Final standings rank stars first, then coins. A tie on both is a shared win.
+  The podium includes expandable match statistics.
 
 Initial board spaces, indexed from 0 (`B` = +3 coins, `R` = -3 coins):
 

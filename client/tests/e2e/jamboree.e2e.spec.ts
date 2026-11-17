@@ -228,6 +228,12 @@ test("digging clicks advance tunnels without keyboard controls", async ({ page }
     .locator(".jamboreeDigTunnelDepth")
     .evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute("width"))));
   expect(widths).toEqual([65, 82.5, 135, 275]);
+  const characterPositions = await tunnels
+    .locator(":scope > g:first-of-type")
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("transform")));
+  expect(
+    characterPositions.map((transform) => Number(transform?.match(/^translate\(([\d.]+)/)?.[1])),
+  ).toEqual([63, 80.5, 133, 273]);
   const firstCharacter = tunnels.first().locator("g").first();
   const position = await firstCharacter.getAttribute("transform");
   await page.locator(".jamboreeMiniGameHeader h3").click();
@@ -248,6 +254,48 @@ test("digging clicks advance tunnels without keyboard controls", async ({ page }
   );
   await expect(tunnels.first().locator(".jamboreeDigTunnelDepth")).toHaveAttribute("width", "275");
 });
+test("digging distances immediately match scores for humans and bots, including high scores", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
+    fixture.mount("digging");
+  });
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-dig-ready", "true");
+  const scores = page.getByLabel("Player minigame scores").locator("strong");
+  const human = page.locator('.jamboreeDigTunnel[data-player="1"] .jamboreeDigTunnelDepth');
+  const bot = page.locator('.jamboreeDigTunnel[data-player="2"] .jamboreeDigTunnelDepth');
+  const advance = async (player: number, count: number) => {
+    await page.evaluate(
+      ({ player, count }) => {
+        for (let index = 0; index < count; index += 1) {
+          window.dispatchEvent(new CustomEvent("fixture-dig-score", { detail: player }));
+        }
+      },
+      { player, count },
+    );
+  };
+  await advance(0, 20);
+  await advance(1, 15);
+  await expect(scores.nth(0)).toHaveText("20");
+  await expect(scores.nth(1)).toHaveText("20");
+  await expect(human).toHaveAttribute("width", "135");
+  await expect(bot).toHaveAttribute("width", "135");
+  await advance(0, 70);
+  await advance(1, 70);
+  await expect(scores.nth(0)).toHaveText("90");
+  await expect(scores.nth(1)).toHaveText("90");
+  await expect(human).toHaveAttribute("width", "318.5");
+  await expect(bot).toHaveAttribute("width", "318.5");
+  await advance(0, 30);
+  await expect(scores.nth(0)).toHaveText("120");
+  const higherScoreWidth = Number(await human.getAttribute("width"));
+  expect(higherScoreWidth).toBeGreaterThan(318.5);
+  expect(higherScoreWidth).toBeLessThan(362);
+});
+
 test("digging tools remain in the scene throughout their smaller swing", async ({ page }) => {
   await page.goto("/login");
   await page.addStyleTag({ content: ".jamboreeSceneDigTool { animation-play-state: paused; }" });
@@ -398,6 +446,38 @@ test("digging clicks do not score during instructions, after time, in results, o
   });
   await page.locator(".jamboreeMiniGamePrompt").click();
   await expect(page.getByLabel("Minigame scores").locator("li").first()).toContainText("2 pts");
+});
+
+test("lumber held keys stop on release or blur without accumulating delayed moves", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
+    fixture.mount("lumber-tumble", false, false, 5000, 0, 400);
+  });
+  const player = page.locator('.jamboreeLumberPlayer[data-player="1"]');
+  await expect(player).toBeVisible();
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(300);
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-lumber-moves", "1");
+  await page.keyboard.up("ArrowRight");
+  await expect(player).toHaveAttribute("data-x", "65");
+  await page.waitForTimeout(350);
+  await expect(player).toHaveAttribute("data-x", "65");
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-lumber-moves", "1");
+
+  await page.keyboard.down("ArrowLeft");
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-lumber-moves", "2");
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-lumber-moves", "3", {
+    timeout: 1500,
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.keyboard.up("ArrowLeft");
+  await expect(player).toHaveAttribute("data-x", "55");
+  await page.waitForTimeout(350);
+  await expect(page.locator("body")).toHaveAttribute("data-fixture-lumber-moves", "3");
 });
 
 test("an eliminated lumber player cannot move", async ({ page }) => {

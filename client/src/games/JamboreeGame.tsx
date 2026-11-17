@@ -6,6 +6,7 @@ import {
 } from "@gamenite/shared";
 import type { GameProps } from "../util/types.ts";
 import JamboreeMiniGame from "./JamboreeMiniGame.tsx";
+import JamboreeFinale from "./JamboreeFinale.tsx";
 import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
 
 function getSpaceGridPosition(index: number) {
@@ -20,7 +21,8 @@ export default function JamboreeGame({
   players,
   userPlayerIndex,
   makeMove,
-}: GameProps<BoardGameView, BoardGameAction>) {
+  isHost = false,
+}: GameProps<BoardGameView, BoardGameAction> & { isHost?: boolean }) {
   const getPlayerName = (playerIndex: number) => {
     const human = players[playerIndex];
     if (human) return human.display;
@@ -59,18 +61,29 @@ export default function JamboreeGame({
               : view.phase === "minigame-results"
                 ? "Minigame results"
                 : view.phase === "finished"
-                  ? "Game complete"
+                  ? view.finale && view.finale.stage !== "podium"
+                    ? "Final ceremony"
+                    : "Game complete"
                   : `${activePlayerName} is up`}
         </p>
       </header>
 
-      {isMiniGame && (
-        <JamboreeMiniGame
+      {view.phase === "finished" && view.finale ? (
+        <JamboreeFinale
           view={view}
-          players={players}
-          userPlayerIndex={userPlayerIndex}
+          getPlayerName={getPlayerName}
+          isHost={isHost}
           makeMove={makeMove}
         />
+      ) : (
+        isMiniGame && (
+          <JamboreeMiniGame
+            view={view}
+            players={players}
+            userPlayerIndex={userPlayerIndex}
+            makeMove={makeMove}
+          />
+        )
       )}
       <div className="jamboreeBoard" role="grid" aria-label="24-space board" hidden={isMiniGame}>
         <div className="jamboreeBoardCenter">

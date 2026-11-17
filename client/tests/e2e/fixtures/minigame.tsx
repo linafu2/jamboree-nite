@@ -16,12 +16,14 @@ function Fixture({
   eliminated,
   results,
   userPlayerIndex,
+  movementDelay,
 }: {
   kind: BoardGameMiniGameKind;
   startedAt: number;
   eliminated: boolean;
   results: boolean;
   userPlayerIndex: number;
+  movementDelay: number;
 }) {
   const [miniGame, setMiniGame] = useState<NonNullable<BoardGameView["miniGame"]>>({
     kind,
@@ -106,7 +108,7 @@ function Fixture({
     activityLog: [],
     miniGame,
   };
-  const makeMove = (action: BoardGameAction) => {
+  const makeMove = (action: BoardGameAction, acknowledge?: (accepted: boolean) => void) => {
     if (action.type === "digClick") {
       setMiniGame((current) => ({
         ...current,
@@ -169,20 +171,28 @@ function Fixture({
       });
     }
     if (action.type === "lumberMove") {
-      setMiniGame((current) => {
-        if (!current.lumber?.alive[0]) return current;
-        const positions = [...current.lumber.positions];
-        const horizontalPositions = [...(current.lumber.horizontalPositions ?? [60, 60, 60, 60])];
-        if (action.axis === "horizontal") {
-          horizontalPositions[0] = Math.max(
-            35,
-            Math.min(85, horizontalPositions[0] + 5 * action.direction),
-          );
-        } else {
-          positions[0] += 5 * action.direction;
-        }
-        return { ...current, lumber: { ...current.lumber, positions, horizontalPositions } };
-      });
+      document.body.dataset.fixtureLumberMoves = String(
+        Number(document.body.dataset.fixtureLumberMoves ?? 0) + 1,
+      );
+      const applyMove = () => {
+        setMiniGame((current) => {
+          if (!current.lumber?.alive[0]) return current;
+          const positions = [...current.lumber.positions];
+          const horizontalPositions = [...(current.lumber.horizontalPositions ?? [60, 60, 60, 60])];
+          if (action.axis === "horizontal") {
+            horizontalPositions[0] = Math.max(
+              35,
+              Math.min(85, horizontalPositions[0] + 5 * action.direction),
+            );
+          } else {
+            positions[0] += 5 * action.direction;
+          }
+          return { ...current, lumber: { ...current.lumber, positions, horizontalPositions } };
+        });
+        acknowledge?.(true);
+      };
+      if (movementDelay > 0) window.setTimeout(applyMove, movementDelay);
+      else applyMove();
     }
   };
   return (
@@ -201,6 +211,7 @@ export function mount(
   results = false,
   elapsed = 5000,
   userPlayerIndex = 0,
+  movementDelay = 0,
 ) {
   const container = document.createElement("div");
   container.style.cssText = "container-type:size;width:100%;height:100%;";
@@ -214,6 +225,7 @@ export function mount(
       eliminated={eliminated}
       results={results}
       userPlayerIndex={userPlayerIndex}
+      movementDelay={movementDelay}
     />,
   );
 }
