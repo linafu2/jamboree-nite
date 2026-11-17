@@ -104,3 +104,15 @@ export interface AchievementStatus {
   definition: AchievementDefinition;
   progress: AchievementProgressInfo;
 }
+
+/**
+ * The profile items a player is allowed to show, which come from the achievements they have unlocked
+ * - `titles`: titles that can be shown next to their name
+ * - `badges`: ids of badges that can be shown
+ * - `showcase`: ids of achievements that can be featured at the top of the profile
+ */
+export interface EligibleCustomization {
+  titles: string[];
+  badges: string[];
+  showcase: string[];
+}

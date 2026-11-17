@@ -14,6 +14,7 @@ import {
   incrementAchievementProgress,
 } from "./achievement.service.ts";
 import { getUserByUsername } from "./auth.service.ts";
+import { eligibleCustomization, limitToEligible } from "./customization.service.ts";
 import { byCompletionTime, computeStatistics } from "./statistics.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 
@@ -75,9 +76,11 @@ function inTurn<T>(userId: string, change: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Collects everything shown on a user's profile page.
+ * Collects everything shown on a user's profile page. The statistics, achievements, and eligible
+ * customization all come from the same activities, so a finished game changes all three together.
+ * The customization only contains items the player's unlocked achievements allow.
  *
- * @param username - A username, which may or may not exist
+ * @param username -  A username, which may or may not exist
  * @returns the profile, or null if there is no such user
  */
 export async function getProfileInfo(username: string): Promise<ProfileInfo | null> {
@@ -85,11 +88,16 @@ export async function getProfileInfo(username: string): Promise<ProfileInfo | nu
   if (!user) return null;
 
   const activities = await getActivities(user.userId);
+  const achievements = evaluateAchievements(activities, await getRecordedProgress(user.userId));
+  const eligible = eligibleCustomization(achievements);
+  const details = await getProfileDetails(user.userId);
+
   return {
     user: await populateSafeUserInfo(user.userId),
-    details: await getProfileDetails(user.userId),
+    details: { ...details, customization: limitToEligible(details.customization, eligible) },
     statistics: computeStatistics(activities),
-    achievements: evaluateAchievements(activities, await getRecordedProgress(user.userId)),
+    achievements,
+    eligible,
     recentActivity: [...activities]
       .sort(byCompletionTime)
       .reverse()
