@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { GameRepo } from "../../src/repository.ts";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import { createUser } from "../../src/services/user.service.ts";
-import { createGame, joinGame, startGame } from "../../src/services/game.service.ts";
+import { createGame, joinGame, startGame, updateGame } from "../../src/services/game.service.ts";
+import { jamboreeLogic } from "../../src/games/jamboree.ts";
 
 describe("Jamboree lobby", () => {
   it("keeps four joined players in the lobby until the host starts", async () => {
@@ -72,6 +73,50 @@ describe("Jamboree lobby", () => {
         expect.stringMatching(/^bot:/),
         expect.stringMatching(/^bot:/),
       ],
+    });
+  });
+
+  it("preserves 60 concurrent digging clicks through the game service", async () => {
+    const host = await getUserByUsername("user0");
+    if (!host) throw new Error("Missing test host user0");
+    const config = {
+      rounds: 5 as const,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 3,
+    };
+    const game = await createGame(host, "jamboree", new Date(), config);
+    await startGame(game.gameId, host);
+    const record = await GameRepo.get(game.gameId);
+    const state = jamboreeLogic.start(1, config, [host.userId]);
+    record.state = {
+      ...state,
+      phase: "minigame",
+      miniGame: {
+        kind: "digging",
+        round: 1,
+        startedAt: Date.now() - 6000,
+        scores: [0, 60, 60, 60],
+        completed: [false, true, true, true],
+        ready: [false, true, true, true],
+        hazardLane: null,
+      },
+    };
+    await GameRepo.set(game.gameId, record);
+    await Promise.all(
+      Array.from({ length: 60 }, () => updateGame(game.gameId, host, { type: "digClick" })),
+    );
+    const stored = await GameRepo.get(game.gameId);
+    expect(stored.state).toMatchObject({ miniGame: { scores: [60, 60, 60, 60] } });
+
+    const [invalid, nextClick] = await Promise.allSettled([
+      updateGame(game.gameId, host, { type: "roll" }),
+      updateGame(game.gameId, host, { type: "digClick" }),
+    ]);
+    expect(invalid.status).toBe("rejected");
+    expect(nextClick.status).toBe("fulfilled");
+    expect((await GameRepo.get(game.gameId)).state).toMatchObject({
+      miniGame: { scores: [61, 60, 60, 60] },
     });
   });
 });

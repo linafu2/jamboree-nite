@@ -21,6 +21,24 @@ export const gameServices: { [key in GameKey]: GameServicer } = {
   jamboree: jamboreeGameService,
 };
 
+const gameUpdateQueue = new Map<string, Promise<void>>();
+
+async function serializeGameUpdate<T>(gameId: string, update: () => Promise<T>): Promise<T> {
+  const previous = gameUpdateQueue.get(gameId);
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  gameUpdateQueue.set(gameId, current);
+  try {
+    if (previous) await previous;
+    return await update();
+  } finally {
+    release();
+    if (gameUpdateQueue.get(gameId) === current) gameUpdateQueue.delete(gameId);
+  }
+}
+
 /**
  * Expand a stored game
  *
@@ -178,6 +196,10 @@ export async function getGames(): Promise<GameInfo[]> {
  * @throws if the game id or move is not valid
  */
 export async function updateGame(gameId: string, user: UserWithId, move: unknown) {
+  return serializeGameUpdate(gameId, () => applyGameMove(gameId, user, move));
+}
+
+async function applyGameMove(gameId: string, user: UserWithId, move: unknown) {
   const game = await GameRepo.find(gameId);
   if (!game) throw new Error(`user ${user.username} acted on an invalid game`);
   if (!game.state) {
@@ -202,6 +224,10 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
  * human moves. Bot identities never enter the authenticated-player list.
  */
 export async function runBotTurns(gameId: string): Promise<GameViewUpdates[]> {
+  return serializeGameUpdate(gameId, () => applyBotTurns(gameId));
+}
+
+async function applyBotTurns(gameId: string): Promise<GameViewUpdates[]> {
   const game = await GameRepo.find(gameId);
   if (!game?.state || game.type !== "jamboree") return [];
 

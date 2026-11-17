@@ -497,9 +497,11 @@ To create a new game `example`, you need to take the following steps:
   who lands on it with at least 20 coins may spend 20 coins to gain one star.
   The board star then moves randomly to a different space. Declining leaves it
   in place.
-- After each round, including the last, play one randomly selected minigame:
-  digging (10-second click contest), fishing (three casts each), or lumber
-  tumble (five lane-dodge waves). Winner gets 10 coins.
+- After each round, including the last, a randomly selected minigame begins
+  with a 5-second tutorial followed by 15 seconds of play. In digging, click
+  for points; in fishing, choose casts with different risks and rewards; in
+  lumber tumble, dodge logs by choosing clear lanes. The highest scorer gets
+  10 coins; tied winners each get 10 coins.
 - Player with most stars wins. Most coins breaks a star tie. A tie on both is
   a shared win.
 

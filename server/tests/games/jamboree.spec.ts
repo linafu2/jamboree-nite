@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  BOARD_GAME_MINIGAME_TUTORIAL_SECONDS,
+  BOARD_GAME_MINIGAME_DURATION_SECONDS,
+  BOARD_GAME_MINIGAME_REWARD,
+} from "@gamenite/shared";
 import { jamboreeGameService, jamboreeLogic } from "../../src/games/jamboree.ts";
 
 const PLAYER_IDS = ["player-0", "player-1", "player-2", "player-3"];
@@ -10,6 +15,16 @@ const lobby = {
 
 function startGame() {
   return jamboreeLogic.start(4, lobby, PLAYER_IDS);
+}
+
+function startMiniGame() {
+  let state = startGame();
+  for (let playerIndex = 0; playerIndex < 4; playerIndex += 1) {
+    const updated = jamboreeLogic.update(state, { type: "roll" }, playerIndex);
+    if (!updated) throw new Error("Expected each player to finish their turn");
+    state = updated;
+  }
+  return state;
 }
 
 afterEach(() => {
@@ -67,16 +82,140 @@ describe("Jamboree roll turns", () => {
 
   it("enters the minigame phase after all four players have taken one turn", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    let state = startGame();
-
-    for (let playerIndex = 0; playerIndex < 4; playerIndex += 1) {
-      const updated = jamboreeLogic.update(state, { type: "roll" }, playerIndex);
-      expect(updated).not.toBeNull();
-      state = updated!;
-    }
+    const state = startMiniGame();
 
     expect(state.phase).toBe("minigame");
+    expect(state.miniGame).toMatchObject({
+      kind: "digging",
+      round: 1,
+      scores: [0, 0, 0, 0],
+      completed: [false, false, false, false],
+    });
     expect(jamboreeLogic.update(state, { type: "roll" }, 0)).toBeNull();
+  });
+
+  it("counts digging clicks only during the timed play window", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const state = startMiniGame();
+
+    expect(BOARD_GAME_MINIGAME_TUTORIAL_SECONDS).toBe(5);
+    now.mockReturnValue(104_999);
+    expect(jamboreeLogic.update(state, { type: "digClick" }, 1)).toBeNull();
+    expect(jamboreeLogic.update(state, { type: "minigameFinish" }, 1)).toBeNull();
+
+    now.mockReturnValue(105_000);
+    let scored = state;
+    for (let click = 0; click < 60; click += 1) {
+      now.mockReturnValue(105_000 + click * 250);
+      const updated = jamboreeLogic.update(scored, { type: "digClick" }, 1);
+      expect(updated).not.toBeNull();
+      scored = updated!;
+    }
+    expect(scored.miniGame?.scores[1]).toBe(60);
+
+    now.mockReturnValue(
+      100_000 +
+        (BOARD_GAME_MINIGAME_TUTORIAL_SECONDS + BOARD_GAME_MINIGAME_DURATION_SECONDS) * 1000,
+    );
+    expect(jamboreeLogic.update(scored, { type: "digClick" }, 1)).toBeNull();
+  });
+
+  it("awards fishing points for a successful cast", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = startMiniGame();
+    const state = {
+      ...started,
+      miniGame: { ...started.miniGame!, kind: "fishing" as const },
+    };
+    now.mockReturnValue(100_000 + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000);
+
+    const scored = jamboreeLogic.update(state, { type: "fishingCast", cast: 3 }, 0);
+
+    expect(scored?.miniGame?.scores[0]).toBe(3);
+  });
+
+  it("rewards lumber dodges and leaves the score unchanged after a collision", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = startMiniGame();
+    const state = {
+      ...started,
+      miniGame: {
+        ...started.miniGame!,
+        kind: "lumber-tumble" as const,
+        hazardLane: 1,
+      },
+    };
+    now.mockReturnValue(100_000 + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000);
+
+    const dodged = jamboreeLogic.update(state, { type: "lumberDodge", lane: 0 }, 0);
+    expect(dodged?.miniGame).toMatchObject({ scores: [1, 0, 0, 0], hazardLane: 0 });
+
+    const collided = jamboreeLogic.update(dodged!, { type: "lumberDodge", lane: 0 }, 0);
+    expect(collided?.miniGame?.scores[0]).toBe(1);
+  });
+
+  it("awards tied minigame winners 10 coins and advances after everyone continues", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = startMiniGame();
+    const state = {
+      ...started,
+      miniGame: {
+        ...started.miniGame!,
+        scores: [8, 8, 5, 2],
+      },
+    };
+
+    now.mockReturnValue(
+      100_000 +
+        (BOARD_GAME_MINIGAME_TUTORIAL_SECONDS + BOARD_GAME_MINIGAME_DURATION_SECONDS) * 1000,
+    );
+    const results = jamboreeLogic.update(state, { type: "minigameFinish" }, 2);
+
+    expect(results?.phase).toBe("minigame-results");
+    expect(results?.players.map(({ coins }) => coins)).toEqual([
+      started.players[0].coins + BOARD_GAME_MINIGAME_REWARD,
+      started.players[1].coins + BOARD_GAME_MINIGAME_REWARD,
+      started.players[2].coins,
+      started.players[3].coins,
+    ]);
+    expect(results?.activityLog.slice(-6)).toEqual([
+      { round: 1, playerIndex: 0, type: "minigame", kind: "digging", result: "tie" },
+      { round: 1, playerIndex: 0, type: "coins", change: 10, reason: "minigame" },
+      { round: 1, playerIndex: 1, type: "minigame", kind: "digging", result: "tie" },
+      { round: 1, playerIndex: 1, type: "coins", change: 10, reason: "minigame" },
+      { round: 1, playerIndex: 2, type: "minigame", kind: "digging", result: "loss" },
+      { round: 1, playerIndex: 3, type: "minigame", kind: "digging", result: "loss" },
+    ]);
+
+    let nextState = results!;
+    for (const playerIndex of [0, 1, 2, 3]) {
+      const updated = jamboreeLogic.update(nextState, { type: "minigameContinue" }, playerIndex);
+      expect(updated).not.toBeNull();
+      nextState = updated!;
+    }
+    expect(nextState).toMatchObject({ phase: "turn", round: 2, currentPlayerIndex: 0 });
+    expect(nextState.miniGame).toBeNull();
+  });
+
+  it.each([
+    [0, 50],
+    [0.5, 60],
+    [0.999, 70],
+  ])("sets digging bot scores between 50 and 70 (random %s)", (random, score) => {
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    const started = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
+    let state = started;
+    for (let playerIndex = 0; playerIndex < 3; playerIndex += 1) {
+      state = jamboreeLogic.update(state, { type: "roll" }, playerIndex)!;
+    }
+    randomSpy.mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(random);
+    const result = jamboreeLogic.update(state, { type: "roll" }, 3);
+    expect(result?.miniGame?.kind).toBe("digging");
+    expect(result?.miniGame?.scores).toEqual([0, score, score, score]);
   });
 
   it("provides the same updated public roll state to each player and watchers", () => {

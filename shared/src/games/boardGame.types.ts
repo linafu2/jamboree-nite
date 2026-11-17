@@ -6,6 +6,8 @@ export const BOARD_GAME_STAR_COST = 20 as const;
 export const BOARD_GAME_MINIGAME_REWARD = 10 as const;
 export const BOARD_GAME_SPACE_COUNT = 24 as const;
 export const BOARD_GAME_DIE_SIDES = 10 as const;
+export const BOARD_GAME_MINIGAME_TUTORIAL_SECONDS = 5 as const;
+export const BOARD_GAME_MINIGAME_DURATION_SECONDS = 15 as const;
 
 export const zBoardGameRoundCount = z.union([z.literal(5), z.literal(10), z.literal(15)]);
 export type BoardGameRoundCount = z.infer<typeof zBoardGameRoundCount>;
@@ -27,7 +29,13 @@ export const zBoardGameSetup = z.object({
   boardLayoutId: z.string().min(1),
 });
 
-export const zBoardGamePhase = z.enum(["turn", "star-choice", "minigame", "finished"]);
+export const zBoardGamePhase = z.enum([
+  "turn",
+  "star-choice",
+  "minigame",
+  "minigame-results",
+  "finished",
+]);
 export type BoardGamePhase = z.infer<typeof zBoardGamePhase>;
 
 export const zBoardGameSpaceKind = z.enum(["blue", "red"]);
@@ -69,8 +77,11 @@ export interface BoardGamePlayerState {
 export interface BoardGameMiniGameState {
   kind: BoardGameMiniGameKind;
   round: number;
+  startedAt: number;
   scores: number[];
   completed: boolean[];
+  ready: boolean[];
+  hazardLane: number | null;
 }
 
 export type BoardGameLogEntry =
@@ -129,5 +140,7 @@ export const zBoardGameAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("digClick") }),
   z.object({ type: z.literal("fishingCast"), cast: z.int().gte(1).lte(3) }),
   z.object({ type: z.literal("lumberDodge"), lane: z.int().gte(0).lte(2) }),
+  z.object({ type: z.literal("minigameFinish") }),
+  z.object({ type: z.literal("minigameContinue") }),
 ]);
 export type BoardGameAction = z.infer<typeof zBoardGameAction>;

@@ -1,0 +1,396 @@
+.jamboreeMiniGame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem;
+  overflow: hidden;
+  color: #193b3c;
+  background:
+    radial-gradient(ellipse at 85% 20%, rgb(255 255 255 / 55%), transparent 30%),
+    linear-gradient(145deg, #dff3d7, #a5d6b7 55%, #81c3bd);
+}
+
+.jamboreeMiniGameHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.jamboreeMiniGameHeader h3,
+.jamboreeMiniGameHeader p {
+  margin: 0;
+}
+
+.jamboreeMiniGameHeader > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jamboreeMiniGameEyebrow {
+  color: #427f68;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.jamboreeMiniGameTimer {
+  display: grid;
+  place-items: center;
+  min-width: 4.5rem;
+  padding: 0.35rem 0.75rem;
+  border: 2px solid #d99a2b;
+  border-radius: 0.75rem;
+  background: #fff2cc;
+  color: #805607;
+  font-size: 1.65rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.jamboreeMiniGameTimer.is-active {
+  border-color: #3a906d;
+  background: #e6f7e9;
+  color: #236449;
+}
+
+.jamboreeMiniGameTimer span {
+  margin-top: 0.25rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.jamboreeMiniGamePlay,
+.jamboreeMiniGameResults {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-height: 0;
+  padding: 1rem;
+  border: 1px solid rgb(25 91 89 / 30%);
+  border-radius: 0.9rem;
+  background: rgb(255 253 245 / 84%);
+  text-align: center;
+}
+
+.jamboreeMiniGameTutorial {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 30rem;
+}
+
+.jamboreeMiniGameTutorial h4,
+.jamboreeMiniGameTutorial p {
+  margin: 0;
+}
+
+.jamboreeMiniGameTutorial h4 {
+  font-size: 1.15rem;
+}
+
+.jamboreeMiniGamePrompt,
+.jamboreeMiniGameContinue p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.jamboreeDigButton {
+  width: min(45vw, 11rem);
+  aspect-ratio: 1;
+  border: 4px solid #fff4d8;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #f7d772, #d88732 75%);
+  color: white;
+  font-size: 1.5rem;
+  font-weight: 900;
+  text-shadow: 0 2px 3px rgb(72 43 12 / 55%);
+  box-shadow: 0 5px 0 #9c5425;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jamboreeDigButton:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #9c5425;
+}
+
+.jamboreeDigButton:disabled,
+.jamboreeLumberLane:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.jamboreeFishingActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.jamboreeLumberLanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.jamboreeLumberLane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 6rem;
+  border: 2px solid #9a7b42;
+  border-radius: 0.6rem;
+  background: linear-gradient(#e9cb83, #bd9652);
+  color: #44351f;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.jamboreeLumberLane span {
+  font-size: 1.8rem;
+}
+
+.jamboreeLumberLane.has-log {
+  border-color: #9c5425;
+  background: linear-gradient(#efb97d, #c8793f);
+}
+
+.jamboreeMiniGameRankings {
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 30rem);
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+  text-align: left;
+}
+
+.jamboreeMiniGameRankings li {
+  display: flex;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  background: #eef4e9;
+}
+
+.jamboreeMiniGameRankings li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jamboreeMiniGameRankings li > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.jamboreeMiniGameRankings li.is-winner {
+  background: #fff0bc;
+  color: #744f09;
+  font-weight: 800;
+}
+
+.jamboreeMiniGameContinue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.jamboreeMiniGameLiveScores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem 0.5rem;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.jamboreeMiniGameLiveScores span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jamboreeMiniGameLiveScores > div {
+  display: flex;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.jamboreeMiniGameLiveScores .is-you {
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .jamboreeMiniGame {
+    padding: 0.6rem;
+  }
+}
+
+@container (max-width: 550px) or (max-height: 550px) {
+  .jamboreeGameHeader {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .jamboreeGameHeader h2 {
+    font-size: 1.15rem;
+  }
+
+  .jamboreeTurn {
+    padding: 0.3rem 0.55rem;
+    font-size: 0.8rem;
+  }
+
+  .jamboreeMiniGame {
+    gap: 0.35rem;
+    padding: 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .jamboreeMiniGameHeader h3 {
+    font-size: 1rem;
+  }
+
+  .jamboreeMiniGameTimer {
+    min-width: 3rem;
+    padding: 0.2rem 0.4rem;
+    font-size: 1.1rem;
+  }
+
+  .jamboreeMiniGamePlay,
+  .jamboreeMiniGameResults {
+    gap: 0.25rem;
+    padding: 0.35rem;
+  }
+
+  .jamboreeMiniGameRankings {
+    gap: 0.15rem;
+  }
+
+  .jamboreeMiniGameRankings li {
+    gap: 0.3rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  .jamboreeMiniGameContinue {
+    gap: 0.3rem;
+  }
+
+  .jamboreeMiniGameContinue button,
+  .jamboreeFishingActions button {
+    padding: 0.25rem 0.5rem;
+  }
+
+  @container (max-width: 300px) {
+    .jamboreeMiniGame {
+      gap: 0.2rem;
+      padding: 0.2rem;
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+
+    .jamboreeMiniGamePlay,
+    .jamboreeMiniGameResults {
+      gap: 0.15rem;
+      padding: 0.2rem;
+    }
+
+    .jamboreeMiniGameLiveScores {
+      font-size: 0.6rem;
+    }
+
+    .jamboreeMiniGameEyebrow {
+      display: none;
+    }
+
+    .jamboreeMiniGameHeader {
+      gap: 0.2rem;
+    }
+
+    .jamboreeMiniGameRankings li {
+      padding-block: 0.1rem;
+    }
+
+    .jamboreeMiniGameTutorial {
+      gap: 0.2rem;
+    }
+
+    .jamboreeMiniGameTutorial h4 {
+      font-size: 0.85rem;
+    }
+
+    .jamboreeFishingActions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.2rem;
+      width: 100%;
+    }
+
+    .jamboreeFishingActions button {
+      min-width: 0;
+      min-height: 2rem;
+      padding: 0.1rem;
+      font-size: 0.6rem;
+      line-height: 1.1;
+    }
+
+    .jamboreeMiniGameContinue {
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .jamboreeMiniGameContinue p {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .jamboreeMiniGameContinue button {
+      flex-shrink: 0;
+      min-height: 1.6rem;
+    }
+  }
+
+  .jamboreeMiniGameLiveScores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @container (max-width: 300px) {
+    .jamboreeMiniGameLiveScores {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .jamboreeDigButton {
+    width: min(12cqh, 7rem);
+    font-size: 1rem;
+  }
+
+  .jamboreeLumberLane {
+    min-height: 2.4rem;
+    gap: 0;
+  }
+
+  .jamboreeLumberLane span {
+    font-size: 1.2rem;
+  }
+}
