@@ -73,6 +73,7 @@ export interface CommentRecord {
  * - `players`: active players for the game
  * - `createdAt`: when the game was created
  * - `startedAt`: when the game started, if it has
+ * - `completedAt`: when the game finished, if it has
  * - `createdBy`: user id of the person who created the game
  */
 export interface GameRecord {
@@ -84,6 +85,7 @@ export interface GameRecord {
   players: RecordId[]; // References User records
   createdAt: DateISO;
   startedAt?: DateISO;
+  completedAt?: DateISO;
   createdBy: RecordId; // References User records
 }
 

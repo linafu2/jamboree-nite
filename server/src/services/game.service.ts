@@ -4,7 +4,7 @@ import {
   type GameKey,
   type TaggedGameView,
 } from "@gamenite/shared";
-import { recordGameActivities } from "./activity.service.ts";
+import { activityKey, recordGameActivities } from "./activity.service.ts";
 import { createChat } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
@@ -13,7 +13,7 @@ import { guessGameService } from "../games/guess.ts";
 import { jamboreeGameService } from "../games/jamboree.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
 import { type GameRecord } from "../models.ts";
-import { GameRepo } from "../repository.ts";
+import { ActivityRepo, GameRepo } from "../repository.ts";
 /**
  * The service interface for individual games
  */
@@ -172,15 +172,41 @@ export async function getGames(): Promise<GameInfo[]> {
 }
 
 /**
- * Adds a game that just finished to every player's activity history, so it counts toward their
- * profile statistics, charts, and recent activity. Games that don't report results are skipped.
+ * Adds a finished game to every player's activity history, so it counts toward their profile
+ * statistics, charts, and recent activity. Games that don't report results are skipped. A game
+ * is always recorded with the time it finished, so recording it again changes nothing.
  *
  * @param gameId - Valid id of the finished game
  * @param game - The stored game, already marked done
  */
 async function recordFinishedGame(gameId: string, game: GameRecord) {
   const results = gameServices[game.type].results(game.state);
-  if (results) await recordGameActivities(gameId, game, results, new Date());
+  if (!results) return;
+  const completedAt = new Date(game.completedAt ?? Date.now());
+  await recordGameActivities(gameId, game, results, completedAt);
+}
+
+/**
+ * Records every finished game that is missing from some player's activity history. A game can be
+ * finished but unrecorded if recording failed, or if the server stopped, right after the winning
+ * move was saved. Only games stamped with a finish time are recorded, so games that finished
+ * before activities were recorded, such as the example games, are not given invented dates.
+ * Games that are already recorded are left alone, so this is safe to run any number of times.
+ *
+ * @returns how many games were recorded
+ */
+export async function recordUnrecordedGames(): Promise<number> {
+  const keys = await GameRepo.getAllKeys();
+  const recorded = new Set(await ActivityRepo.getAllKeys());
+  let count = 0;
+  for (const gameId of keys) {
+    const game = await GameRepo.get(gameId);
+    const missing = game.players.some((userId) => !recorded.has(activityKey(gameId, userId)));
+    if (!game.done || !game.state || !game.completedAt || !missing) continue;
+    await recordFinishedGame(gameId, game);
+    count += 1;
+  }
+  return count;
 }
 
 /**
@@ -208,8 +234,18 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
   const wasDone = game.done;
   game.state = result.state;
   game.done = game.done || result.done;
+  if (result.done && !wasDone) game.completedAt = new Date().toISOString();
   await GameRepo.set(gameId, game);
-  if (result.done && !wasDone) await recordFinishedGame(gameId, game);
+  if (result.done && !wasDone) {
+    try {
+      await recordFinishedGame(gameId, game);
+    } catch (error) {
+      // The move is already saved, so it must not fail now. The game stays finished and
+      // `recordUnrecordedGames` records it the next time the server starts.
+      // eslint-disable-next-line no-console
+      console.error(`Could not record game ${gameId}`, error);
+    }
+  }
 
   return result.views;
 }

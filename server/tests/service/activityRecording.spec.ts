@@ -1,12 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import supertest from "supertest";
 import type { ActivityHistoryPage, ProfileInfo } from "@gamenite/shared";
 import { app } from "../../src/app.ts";
 import type { UserWithId } from "../../src/types.ts";
-import { GameRepo } from "../../src/repository.ts";
+import { ActivityRepo, GameRepo } from "../../src/repository.ts";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
-import { getActivities } from "../../src/services/activity.service.ts";
-import { createGame, joinGame, startGame, updateGame } from "../../src/services/game.service.ts";
+import { activityKey, getActivities } from "../../src/services/activity.service.ts";
+import {
+  createGame,
+  joinGame,
+  recordUnrecordedGames,
+  startGame,
+  updateGame,
+} from "../../src/services/game.service.ts";
 
 /** One of the example users, who all start with no activity except user0, user1, and user2 */
 async function user(username: string): Promise<UserWithId> {
@@ -115,6 +121,67 @@ describe("Recording finished games as activities", () => {
     // Moves in a finished game are rejected, so it cannot be recorded again
     await expect(updateGame(gameId, first, 1)).rejects.toThrow("invalid move");
     expect(await getActivities(first.userId)).toHaveLength(before + 1);
+  });
+});
+
+describe("Catching up on finished games that were not recorded", () => {
+  it("stamps a finished game with the time it finished, matching its activities", async () => {
+    const [first, second] = [await user("user3"), await user("user4")];
+    const gameId = await startedGame("nim", first, second);
+    expect((await GameRepo.get(gameId)).completedAt).toBeUndefined();
+    await playNimToTheEnd(gameId, first, second);
+
+    const { completedAt } = await GameRepo.get(gameId);
+    expect(completedAt).toBeDefined();
+    expect((await getActivities(first.userId))[0].completedAt.toISOString()).toBe(completedAt);
+    expect((await getActivities(second.userId))[0].completedAt.toISOString()).toBe(completedAt);
+  });
+
+  it("still saves the winning move when recording fails, and records it later", async () => {
+    const [first, second] = [await user("user3"), await user("user4")];
+    const gameId = await startedGame("nim", first, second);
+    for (let move = 0; move < 6; move++) {
+      await updateGame(gameId, move % 2 === 0 ? first : second, 3);
+    }
+
+    const failure = vi.spyOn(ActivityRepo, "set").mockRejectedValue(new Error("database down"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(updateGame(gameId, first, 3)).resolves.toBeDefined();
+    failure.mockRestore();
+    quiet.mockRestore();
+
+    expect((await GameRepo.get(gameId)).done).toBe(true);
+    expect(await getActivities(first.userId)).toStrictEqual([]);
+
+    expect(await recordUnrecordedGames()).toBe(1);
+    expect((await getActivities(first.userId))[0]).toMatchObject({ gameId, outcome: "loss" });
+    expect((await getActivities(second.userId))[0]).toMatchObject({ gameId, outcome: "win" });
+  });
+
+  it("records a game missing from only one player's history, with its original time", async () => {
+    const [first, second] = [await user("user3"), await user("user4")];
+    const gameId = await startedGame("nim", first, second);
+    await playNimToTheEnd(gameId, first, second);
+    const original = await getActivities(second.userId);
+    await ActivityRepo.delete(activityKey(gameId, first.userId));
+
+    expect(await recordUnrecordedGames()).toBe(1);
+    expect(await getActivities(first.userId)).toHaveLength(1);
+    expect(await getActivities(second.userId)).toStrictEqual(original);
+  });
+
+  it("leaves recorded games, unfinished games, and older example games alone", async () => {
+    const [first, second] = [await user("user3"), await user("user4")];
+    const finished = await startedGame("nim", first, second);
+    await playNimToTheEnd(finished, first, second);
+    await startedGame("nim", first, second);
+    await createGame(first, "nim", new Date());
+    // The example data has a finished game from before activities were recorded
+    const before = (await ActivityRepo.getAllKeys()).length;
+
+    expect(await recordUnrecordedGames()).toBe(0);
+    expect(await recordUnrecordedGames()).toBe(0);
+    expect(await ActivityRepo.getAllKeys()).toHaveLength(before);
   });
 });
 

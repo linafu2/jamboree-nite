@@ -310,6 +310,13 @@ Design decisions:
   reports (Nim and Number Guesser do; a game without `results`, like Jamboree
   for now, is not recorded). Every activity also gets a `durationSeconds`
   metric, and Number Guesser adds `offBy`.
+- **A finished game is recorded even if recording fails.** The finish time is
+  saved on the game (`completedAt`) together with the winning move, and the
+  activities reuse it. If writing the activities fails, or the server stops
+  right after the move, the move still counts, and `recordUnrecordedGames`
+  adds the missing activities the next time the server starts. It only touches
+  games that have a `completedAt`, so the example games, and games finished
+  before activities were recorded, are left as they are.
 - **`Activity` is the source of truth; `Statistics` is a summary.** Stats can
   be rebuilt by replaying a user's activities in `completedAt` order.
   Statistics are computed on demand from the activities each time a profile is
