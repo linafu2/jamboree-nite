@@ -3,6 +3,7 @@ import {
   type GameInfo,
   type GameKey,
   type TaggedGameView,
+  zBoardGameAction,
 } from "@gamenite/shared";
 import { activityKey, recordGameActivities } from "./activity.service.ts";
 import { createChat } from "./chat.service.ts";
@@ -22,6 +23,24 @@ export const gameServices: { [key in GameKey]: GameServicer } = {
   guess: guessGameService,
   jamboree: jamboreeGameService,
 };
+
+const gameUpdateQueue = new Map<string, Promise<void>>();
+
+async function serializeGameUpdate<T>(gameId: string, update: () => Promise<T>): Promise<T> {
+  const previous = gameUpdateQueue.get(gameId);
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  gameUpdateQueue.set(gameId, current);
+  try {
+    if (previous) await previous;
+    return await update();
+  } finally {
+    release();
+    if (gameUpdateQueue.get(gameId) === current) gameUpdateQueue.delete(gameId);
+  }
+}
 
 /**
  * Expand a stored game
@@ -219,6 +238,10 @@ export async function recordUnrecordedGames(): Promise<number> {
  * @throws if the game id or move is not valid
  */
 export async function updateGame(gameId: string, user: UserWithId, move: unknown) {
+  return serializeGameUpdate(gameId, () => applyGameMove(gameId, user, move));
+}
+
+async function applyGameMove(gameId: string, user: UserWithId, move: unknown) {
   const game = await GameRepo.find(gameId);
   if (!game) throw new Error(`user ${user.username} acted on an invalid game`);
   if (!game.state) {
@@ -227,6 +250,12 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
   const playerIndex = game.players.findIndex((userId) => userId === user.userId);
   if (playerIndex < 0) {
     throw new Error(`user ${user.username} made a move in a game they weren't playing`);
+  }
+  if (game.type === "jamboree") {
+    const action = zBoardGameAction.safeParse(move);
+    if (action.success && action.data.type === "finaleAdvance" && game.createdBy !== user.userId) {
+      throw new Error(`user ${user.username} cannot advance a finale they do not host`);
+    }
   }
   const result = gameServices[game.type].update(game.state, move, playerIndex, game.players);
   if (!result) throw new Error(`user ${user.username} made an invalid move in ${game.type}`);
@@ -255,6 +284,10 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
  * human moves. Bot identities never enter the authenticated-player list.
  */
 export async function runBotTurns(gameId: string): Promise<GameViewUpdates[]> {
+  return serializeGameUpdate(gameId, () => applyBotTurns(gameId));
+}
+
+async function applyBotTurns(gameId: string): Promise<GameViewUpdates[]> {
   const game = await GameRepo.find(gameId);
   if (!game?.state || game.type !== "jamboree") return [];
 

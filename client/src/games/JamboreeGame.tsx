@@ -1,6 +1,13 @@
 import "./JamboreeGame.css";
-import type { BoardGameAction, BoardGameView } from "@gamenite/shared";
+import {
+  boardGameCharacterLabels,
+  type BoardGameAction,
+  type BoardGameView,
+} from "@gamenite/shared";
 import type { GameProps } from "../util/types.ts";
+import JamboreeMiniGame from "./JamboreeMiniGame.tsx";
+import JamboreeFinale from "./JamboreeFinale.tsx";
+import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
 
 function getSpaceGridPosition(index: number) {
   if (index < 8) return { gridColumn: index + 1, gridRow: 1 };
@@ -14,7 +21,8 @@ export default function JamboreeGame({
   players,
   userPlayerIndex,
   makeMove,
-}: GameProps<BoardGameView, BoardGameAction>) {
+  isHost = false,
+}: GameProps<BoardGameView, BoardGameAction> & { isHost?: boolean }) {
   const getPlayerName = (playerIndex: number) => {
     const human = players[playerIndex];
     if (human) return human.display;
@@ -25,6 +33,8 @@ export default function JamboreeGame({
   const isMyStarChoice =
     userPlayerIndex === view.currentPlayerIndex && view.phase === "star-choice";
   const activeCoins = view.players[view.currentPlayerIndex]?.coins ?? 0;
+  const isMiniGame =
+    view.phase === "minigame" || view.phase === "minigame-results" || view.phase === "finished";
   const lastRollEvent = [...view.activityLog].reverse().find((event) => event.type === "roll");
   const lastTurnEvents = lastRollEvent
     ? view.activityLog.slice(view.activityLog.lastIndexOf(lastRollEvent))
@@ -46,11 +56,36 @@ export default function JamboreeGame({
           <span className="jamboreeTurnDot" />
           {view.phase === "star-choice"
             ? `${activePlayerName} has a star choice`
-            : `${activePlayerName} is up`}
+            : view.phase === "minigame"
+              ? "Minigame in progress"
+              : view.phase === "minigame-results"
+                ? "Minigame results"
+                : view.phase === "finished"
+                  ? view.finale && view.finale.stage !== "podium"
+                    ? "Final ceremony"
+                    : "Game complete"
+                  : `${activePlayerName} is up`}
         </p>
       </header>
 
-      <div className="jamboreeBoard" role="grid" aria-label="24-space board">
+      {view.phase === "finished" && view.finale ? (
+        <JamboreeFinale
+          view={view}
+          getPlayerName={getPlayerName}
+          isHost={isHost}
+          makeMove={makeMove}
+        />
+      ) : (
+        isMiniGame && (
+          <JamboreeMiniGame
+            view={view}
+            players={players}
+            userPlayerIndex={userPlayerIndex}
+            makeMove={makeMove}
+          />
+        )
+      )}
+      <div className="jamboreeBoard" role="grid" aria-label="24-space board" hidden={isMiniGame}>
         <div className="jamboreeBoardCenter">
           <h3>
             {view.phase === "turn"
@@ -151,7 +186,10 @@ export default function JamboreeGame({
                   {occupants.map((index) => (
                     <span
                       key={index}
-                      className={`jamboreePlayerMarker jamboreePlayerMarker-${index}`}
+                      className="jamboreePlayerMarker"
+                      style={{
+                        backgroundColor: jamboreeCharacterColors[view.players[index].characterId],
+                      }}
                     >
                       {index + 1}
                     </span>
@@ -166,7 +204,7 @@ export default function JamboreeGame({
       <div className="jamboreeScoreboard" aria-label="Player scores">
         {view.players.map((boardPlayer, index) => {
           const player = players[index];
-          const isActive = index === view.currentPlayerIndex;
+          const isActive = !isMiniGame && index === view.currentPlayerIndex;
 
           return (
             <div
@@ -175,26 +213,31 @@ export default function JamboreeGame({
               aria-current={isActive ? "step" : undefined}
             >
               <span
-                className={`jamboreePlayerMarker jamboreePlayerMarker-${index}`}
+                className="jamboreePlayerMarker"
+                style={{ backgroundColor: jamboreeCharacterColors[boardPlayer.characterId] }}
                 aria-hidden="true"
               >
                 {index + 1}
               </span>
               <div className="jamboreeScoreName">
                 <strong>{getPlayerName(index)}</strong>
-                <span>{boardPlayer.characterId}</span>
               </div>
-              <div className="jamboreeScoreStat" aria-label={`${boardPlayer.coins} coins`}>
-                <span className="jamboreeCoinIcon" aria-hidden="true">
-                  ●
-                </span>
-                {boardPlayer.coins}
+              <div className="jamboreeScoreStats">
+                <div className="jamboreeScoreStat" aria-label={`${boardPlayer.coins} coins`}>
+                  <span className="jamboreeCoinIcon" aria-hidden="true">
+                    ●
+                  </span>
+                  {boardPlayer.coins}
+                </div>
+                <div className="jamboreeScoreStat" aria-label={`${boardPlayer.stars} stars`}>
+                  <span className="jamboreeStarIcon" aria-hidden="true">
+                    ★
+                  </span>
+                  {boardPlayer.stars}
+                </div>
               </div>
-              <div className="jamboreeScoreStat" aria-label={`${boardPlayer.stars} stars`}>
-                <span className="jamboreeStarIcon" aria-hidden="true">
-                  ★
-                </span>
-                {boardPlayer.stars}
+              <div className="jamboreeScoreCharacter">
+                {boardGameCharacterLabels[boardPlayer.characterId]}
               </div>
             </div>
           );

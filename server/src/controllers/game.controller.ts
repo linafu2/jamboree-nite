@@ -4,7 +4,13 @@ import {
   zGameCreatePayload,
   zGameMakeMovePayload,
 } from "@gamenite/shared";
-import { type RestAPI, type GameViewUpdates, type SocketAPI, type GameServer } from "../types.ts";
+import {
+  type RestAPI,
+  type GameViewUpdates,
+  type SocketAPI,
+  type GameServer,
+  type GameServerSocket,
+} from "../types.ts";
 import {
   createGame,
   gameServices,
@@ -159,19 +165,23 @@ export const socketStart: SocketAPI = (socket, io) => async (body) => {
 /**
  * Handle a request to make a move in a game.
  */
-export const socketMakeMove: SocketAPI = (socket, io) => async (body) => {
-  try {
-    const {
-      auth,
-      payload: { gameId, move },
-    } = withAuth(zGameMakeMovePayload).parse(body);
-    const user = await enforceAuth(auth);
-    const viewUpdates = await updateGame(gameId, user, move);
-    sendViewUpdates(io, gameId, viewUpdates);
-    for (const updates of await runBotTurns(gameId)) {
-      sendViewUpdates(io, gameId, updates);
+export const socketMakeMove =
+  (socket: GameServerSocket, io: GameServer) =>
+  async (body: unknown, acknowledge?: (accepted: boolean) => void) => {
+    try {
+      const {
+        auth,
+        payload: { gameId, move },
+      } = withAuth(zGameMakeMovePayload).parse(body);
+      const user = await enforceAuth(auth);
+      const viewUpdates = await updateGame(gameId, user, move);
+      sendViewUpdates(io, gameId, viewUpdates);
+      for (const updates of await runBotTurns(gameId)) {
+        sendViewUpdates(io, gameId, updates);
+      }
+      acknowledge?.(true);
+    } catch (err) {
+      logSocketError(socket, err);
+      acknowledge?.(false);
     }
-  } catch (err) {
-    logSocketError(socket, err);
-  }
-};
+  };
