@@ -242,7 +242,7 @@ function HistoryResults({
       </p>
       <ul className="plainList">
         {items.map((activity) => (
-          <ActivityItem key={activity.activityId} activity={activity} />
+          <ActivityItem key={activity.activityId} username={username} activity={activity} />
         ))}
       </ul>
       <div className="buttonRow">

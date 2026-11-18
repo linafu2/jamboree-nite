@@ -25,6 +25,7 @@ import NewThread from "./pages/NewThread.tsx";
 import NewTournament from "./pages/NewTournament.tsx";
 import TimeContextKeeper from "./components/UpdatingTimeContext.tsx";
 import Chats from "./pages/Chats.tsx";
+import ActivityDetail from "./pages/ActivityDetail.tsx";
 
 /** If `true`, all incoming socket messages will be logged */
 const DEBUG_SOCKETS = false;
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/profile/:username/edit" element={<EditProfile />} />
             <Route path="/profile/:username/statistics" element={<Statistics />} />
             <Route path="/profile/:username/history" element={<ActivityHistory />} />
+            <Route path="/profile/:username/activity/:activityId" element={<ActivityDetail />} />
             <Route path="/friends" element={<Friends />} />
             <Route path="/chats" element={<Chats />} />
             <Route path="/chats/:username" element={<Chats />} />

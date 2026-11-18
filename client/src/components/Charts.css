@@ -173,3 +173,24 @@
   text-align: left;
   font-weight: normal;
 }
+
+.contributionTable {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+
+.contributionTable th,
+.contributionTable td {
+  padding: 0.3rem 0.75rem;
+  border-bottom: 1px dashed var(--gray-foreground);
+  text-align: right;
+}
+
+.contributionTable th[scope="row"],
+.contributionTable thead th:first-child {
+  text-align: left;
+}
+
+.contributionTable td.changed {
+  font-weight: 600;
+}

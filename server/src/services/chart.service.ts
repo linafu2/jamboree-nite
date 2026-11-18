@@ -1,5 +1,6 @@
 import {
   MAX_TREND_BUCKETS,
+  type ActivityContribution,
   type ActivityInfo,
   type ActivityMetricsInfo,
   type ComparisonQuery,
@@ -13,7 +14,8 @@ import {
   type TrendQuery,
   type TrendStatistic,
 } from "@gamenite/shared";
-import { computeStatistics, emptyCounts } from "./statistics.service.ts";
+import { applyActivity, byCompletionTime, computeStatistics, emptyCounts } from "./statistics.service.ts";
+import { evaluateAchievements } from "./achievement.service.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const bucketDays: { [bucket in TimeBucket]: number } = { day: 1, week: 7 };
@@ -229,5 +231,49 @@ export function describeActivityMetrics(
       value,
       average: averages[name],
     })),
+    contribution: describeContribution(activities, activityId)!,
+  };
+}
+
+/**
+ * Works out how one activity changed a player's statistics, by replaying their
+ * activities in the order they were completed: the statistics before it come
+ * from every earlier activity, and the statistics after it add this one.
+ *
+ * @param activities - All of a player's activities, in any order
+ * @param activityId - Which activity to describe
+ * @returns the activity's contribution, or null if the player has no such activity
+ */
+export function describeContribution(
+  activities: ActivityInfo[],
+  activityId: string,
+): ActivityContribution | null {
+  const ordered = [...activities].sort(byCompletionTime);
+  const index = ordered.findIndex((choosenActivity) => choosenActivity.activityId === activityId);
+  if (index === -1) return null;
+
+  const activity = ordered[index];
+  const earlier = ordered.slice(0, index);
+  const throughThis = ordered.slice(0, index + 1);
+  const before = computeStatistics(earlier);
+
+  // Achievements that were locked before this activity and unlocked after it
+  const lockedBefore = new Set(
+    evaluateAchievements(earlier)
+      .filter(({ progress }) => progress.unlockedAt === null)
+      .map(({ definition }) => definition.id),
+  );
+  const unlocked = evaluateAchievements(throughThis)
+    .filter(
+      ({ definition, progress }) => progress.unlockedAt !== null && lockedBefore.has(definition.id),
+    )
+    .map(({ definition }) => definition);
+
+  return {
+    position: index + 1,
+    gamePosition: throughThis.filter(({ type }) => type === activity.type).length,
+    before,
+    after: applyActivity(before, activity),
+    unlocked,
   };
 }
