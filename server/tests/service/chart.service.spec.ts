@@ -11,6 +11,7 @@ import {
   comparePeriods,
   computeTrend,
   describeActivityMetrics,
+  describeContribution,
   winRate,
 } from "../../src/services/chart.service.ts";
 
@@ -221,5 +222,88 @@ describe("describeActivityMetrics", () => {
 
   it("is null for an activity the player does not have", () => {
     expect(describeActivityMetrics(activities, "nope:user")).toBeNull();
+  });
+
+  it("includes how the activity changed the player's statistics", () => {
+    const info = describeActivityMetrics(activities, "game2-1:user");
+    expect(info?.contribution).toStrictEqual(describeContribution(activities, "game2-1:user"));
+  });
+});
+
+describe("describeContribution", () => {
+  const history = [
+    activity("nim", "loss", 1),
+    activity("nim", "win", 2),
+    activity("guess", "win", 3),
+    activity("nim", "win", 4),
+    activity("nim", "draw", 5),
+  ];
+  const id = (day: number) => `game${day}-1:user`;
+
+  it("is null for an activity the player does not have", () => {
+    expect(describeContribution(history, "nope:user")).toBeNull();
+  });
+
+  it("gives the activity's position overall and within its game", () => {
+    expect(describeContribution(history, id(1))).toMatchObject({ position: 1, gamePosition: 1 });
+    expect(describeContribution(history, id(3))).toMatchObject({ position: 3, gamePosition: 1 });
+    expect(describeContribution(history, id(4))).toMatchObject({ position: 4, gamePosition: 3 });
+  });
+
+  it("starts from empty statistics for the first activity", () => {
+    const { before, after } = describeContribution(history, id(1))!;
+    expect(before.overall).toStrictEqual({ played: 0, wins: 0, losses: 0, draws: 0 });
+    expect(after.overall).toStrictEqual({ played: 1, wins: 0, losses: 1, draws: 0 });
+  });
+
+  it("shows the overall statistics before and after the activity", () => {
+    const { before, after } = describeContribution(history, id(4))!;
+    expect(before.overall).toStrictEqual({ played: 3, wins: 2, losses: 1, draws: 0 });
+    expect(after.overall).toStrictEqual({ played: 4, wins: 3, losses: 1, draws: 0 });
+  });
+
+  it("shows the game's statistics before and after, leaving other games alone", () => {
+    const { before, after } = describeContribution(history, id(4))!;
+    expect(before.byGame.nim).toStrictEqual({ played: 2, wins: 1, losses: 1, draws: 0 });
+    expect(after.byGame.nim).toStrictEqual({ played: 3, wins: 2, losses: 1, draws: 0 });
+    expect(after.byGame.guess).toStrictEqual(before.byGame.guess);
+  });
+
+  it("extends the win streak with a win", () => {
+    const { before, after } = describeContribution(history, id(4))!;
+    expect(before.currentWinStreak).toBe(2);
+    expect(after.currentWinStreak).toBe(3);
+    expect(after.bestWinStreak).toBe(3);
+  });
+
+  it("ends the win streak with a draw, keeping the best streak", () => {
+    const { before, after } = describeContribution(history, id(5))!;
+    expect(before.currentWinStreak).toBe(3);
+    expect(after.currentWinStreak).toBe(0);
+    expect(after.bestWinStreak).toBe(3);
+  });
+
+  it("lists the achievements the activity unlocked", () => {
+    const unlockedBy = (day: number) =>
+      describeContribution(history, id(day))!.unlocked.map(
+        ({ id: achievementId }) => achievementId,
+      );
+
+    expect(unlockedBy(1)).toStrictEqual([]);
+    expect(unlockedBy(2)).toStrictEqual(["first-win"]);
+    expect(unlockedBy(3)).toStrictEqual([]);
+    expect(unlockedBy(4)).toStrictEqual(["hot-streak"]);
+  });
+
+  it("does not depend on the order the activities are given in", () => {
+    expect(describeContribution([...history].reverse(), id(4))).toStrictEqual(
+      describeContribution(history, id(4)),
+    );
+  });
+
+  it("orders activities completed on the same day by the time they finished", () => {
+    const sameDay = [activity("nim", "win", 1, 9), activity("nim", "loss", 1, 3)];
+    expect(describeContribution(sameDay, "game1-3:user")).toMatchObject({ position: 1 });
+    expect(describeContribution(sameDay, "game1-9:user")).toMatchObject({ position: 2 });
   });
 });

@@ -3,7 +3,7 @@ import type { ActivityContribution, ActivityInfo, ActivityOutcome } from "@gamen
 import { NavLink } from "react-router-dom";
 import { gameNames } from "../util/consts.ts";
 import { formatMetric } from "../util/chartFormat.ts";
-import { ordinal } from "./ActivityContribution.tsx";
+import { ordinal } from "../util/activityFormat.ts";
 
 const outcomeLabels: { [key in ActivityOutcome]: string } = {
   win: "Win",
