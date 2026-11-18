@@ -14,7 +14,12 @@ import {
   type TrendQuery,
   type TrendStatistic,
 } from "@gamenite/shared";
-import { applyActivity, byCompletionTime, computeStatistics, emptyCounts } from "./statistics.service.ts";
+import {
+  applyActivity,
+  byCompletionTime,
+  computeStatistics,
+  emptyCounts,
+} from "./statistics.service.ts";
 import { evaluateAchievements } from "./achievement.service.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
