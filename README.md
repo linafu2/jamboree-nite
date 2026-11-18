@@ -340,6 +340,18 @@ Design decisions:
   be rebuilt by replaying a user's activities in `completedAt` order.
   Statistics are computed on demand from the activities each time a profile is
   requested, so they are never stored and cannot drift out of date.
+  - **One finished game updates the whole profile.** Achievements measured
+    from statistics (wins, games played, win streak) are worked out from the
+    same activities, so the game that finishes a match changes the statistics,
+    the recent activity, the achievement status, and what the player may show
+    on their profile in one step, with nothing to keep in sync. A profile page
+    reports the titles, badges, and showcase items the player's unlocked
+    achievements allow as `eligible`, and `details.customization` never
+    contains anything outside it (`customization.service.ts`). Players start
+    with the seeded matches only because the example data needs something to
+    show; real games are recorded the same way and count the same. Progress
+    that comes from other features (friends, theme changes) is still recorded
+    by those features, and tournaments do not report wins yet.
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
