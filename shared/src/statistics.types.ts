@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { type ActivityInfo } from "./activity.types.ts";
 import { type GameKey, zGameKey } from "./game.types.ts";
-import type { AchievementDefinition } from "./achievement.types.ts";
 
 /**
  * Win/loss/draw counts. Used both for a player's overall totals and for the
@@ -181,28 +180,9 @@ export interface MetricComparison {
  * usually does in the same game.
  * - `sampleSize`: how many of the player's activities of this game make up
  *   the averages (this one included)
- * - `contribution`: how this activity changed the player's statistics
  */
 export interface ActivityMetricsInfo {
   activity: ActivityInfo;
   sampleSize: number;
   metrics: MetricComparison[];
-  contribution: ActivityContribution;
-}
-
-/**
- * How one activity changed a player's statistics.
- * - `position`: which of the player's activities this was, counting from 1 in
- *   the order they were completed
- * - `gamePosition`: the same, counting only activities of the same game
- * - `before`: the player's statistics just before this activity
- * - `after`: the player's statistics just after it
- * - `unlocked`: achievements this activity unlocked
- */
-export interface ActivityContribution {
-  position: number;
-  gamePosition: number;
-  before: StatisticsInfo;
-  after: StatisticsInfo;
-  unlocked: AchievementDefinition[];
 }

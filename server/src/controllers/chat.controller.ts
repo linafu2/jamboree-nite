@@ -75,14 +75,15 @@ export const socketSendMessage: SocketAPI = (socket, io) => async (body) => {
     const message = await createMessage(user, text, now);
     await addMessageToChat(chatId, user, message.messageId);
 
-    const members = await getChatMemberIds(chatId);
-    if (members) await markChatRead(chatId, user.userId);
-
     // Send the message to everyone, including the sender
     io.to(chatId).emit("chatNewMessage", { chatId, message });
 
-    for (const memberId of members ?? []) {
-      io.to(`user:${memberId}`).emit("conversationUpdated", { chatId });
+    const members = await getChatMemberIds(chatId);
+    if (members) {
+      await markChatRead(chatId, user.userId);
+      for (const memberId of members) {
+        io.to(`user:${memberId}`).emit("conversationUpdated", { chatId });
+      }
     }
   } catch (err) {
     logSocketError(socket, err);

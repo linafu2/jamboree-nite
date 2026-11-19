@@ -3,29 +3,10 @@ import useLoginContext from "../hooks/useLoginContext.ts";
 import type { ChatMessage } from "../util/types.ts";
 import { useEffect, useRef } from "react";
 import useMessageTime from "../hooks/useMessageTime.ts";
-import { Link } from "react-router-dom";
-import { findInviteId } from "../util/inviteLinks.ts";
 
 interface MessageListProps {
   messages: ChatMessage[];
   friendReadCount?: number;
-}
-
-/**
- * A message's text, or an invite card if it contains a tournament invite link.
- */
-function MessageContent({ text }: { text: string }) {
-  const inviteId = findInviteId(text);
-  if (!inviteId) return <div className="chatContent">{text}</div>;
-
-  return (
-    <div className="chatContent inviteCard">
-      <div>{text.replace(/https?:\/\/\S+/, "").trim()}</div>
-      <Link className="inviteCardLink" to={`/tournament/invite/${inviteId}`}>
-        View tournament invite →
-      </Link>
-    </div>
-  );
 }
 
 export default function MessageList({ messages, friendReadCount }: MessageListProps) {
@@ -65,7 +46,7 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
             return (
               <div key={message.messageId} className="chatMe">
                 <div className="chatSender">{messageTime(message.createdAt)}</div>
-                <MessageContent text={message.text} />
+                <div className="chatContent">{message.text}</div>
                 {friendReadCount !== undefined && index === lastMineIndex && (
                   <div className="chatStatus">{friendReadCount > index ? "Read" : "Sent"}</div>
                 )}
@@ -77,7 +58,7 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
               <div className="chatSender">
                 {message.createdBy.display} {messageTime(message.createdAt)}
               </div>
-              <MessageContent text={message.text} />
+              <div className="chatContent">{message.text}</div>
             </div>
           );
         })}
