@@ -1,10 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import TournamentSummaryView from "../components/TournamentSummaryView.tsx";
-import useGameList from "../hooks/useGameList.ts";
 import useTournamentList from "../hooks/useTournamentList.ts";
 
 export default function TournamentList() {
-  const gameList = useGameList();
   const tournamentList = useTournamentList();
   const navigate = useNavigate();
 
