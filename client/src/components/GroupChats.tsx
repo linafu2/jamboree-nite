@@ -6,7 +6,6 @@ import useAuth from "../hooks/useAuth.ts";
 import useFriends from "../hooks/useFriends.ts";
 import useMarkChatRead from "../hooks/useMarkChatRead.ts";
 import { addGroupMember, leaveGroup, removeGroupMember } from "../services/groupServices.ts";
-import InviteToTournament from "./InviteToTournament.tsx";
 
 interface GroupChatProps {
   group: ConversationSummary;
@@ -59,10 +58,6 @@ export default function GroupChat({ group, onChange }: GroupChatProps) {
             {group.members.length + 1} members
           </button>
         </div>
-        <InviteToTournament
-          chatId={group.chatId}
-          audience={{ kind: "group", chatId: group.chatId }}
-        />
         <button className="chatHeaderButton danger" onClick={() => void handleLeave()}>
           Leave
         </button>

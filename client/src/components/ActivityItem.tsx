@@ -14,13 +14,7 @@ const outcomeLabels: { [key in ActivityOutcome]: string } = {
  * One line of an activity list: the outcome, the game and its opponents, and
  * how long ago it finished. Hover over the time to see the exact date.
  */
-export default function ActivityItem({
-  username,
-  activity,
-}: {
-  username: string;
-  activity: ActivityInfo;
-}) {
+export default function ActivityItem({ activity }: { activity: ActivityInfo }) {
   const timeSince = useTimeSince();
   return (
     <li className="activityItem">
@@ -39,12 +33,6 @@ export default function ActivityItem({
       <span className="smallAndGray" title={new Date(activity.completedAt).toLocaleString()}>
         {timeSince(activity.completedAt)}
       </span>
-      <NavLink
-        to={`/profile/${username}/activity/${encodeURIComponent(activity.activityId)}`}
-        aria-label={`Details for ${gameNames[activity.type]} on ${new Date(activity.completedAt).toLocaleDateString()}`}
-      >
-        Details
-      </NavLink>
     </li>
   );
 }

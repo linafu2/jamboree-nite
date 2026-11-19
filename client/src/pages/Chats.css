@@ -52,11 +52,6 @@
   text-decoration: none;
 }
 
-.newChatLinks {
-  display: flex;
-  gap: 0.75rem;
-}
-
 .conversationItems {
   margin: 0;
   padding: 0;
@@ -142,10 +137,6 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--gray-background);
-}
-
-.openChatHeader .openChatName {
-  flex: 1;
 }
 
 .openChatName {
@@ -347,66 +338,4 @@
   .backToList {
     display: inline;
   }
-}
-
-/* Tournament invites */
-.inviteToTournament {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.invitePicker {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 16rem;
-  margin-top: 0.25rem;
-  padding: 0.75rem;
-  border: 1px solid var(--gray-foreground);
-  border-radius: 0.5rem;
-  background-color: var(--background, #fff);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.inviteCard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.6rem 0.75rem;
-  border-left: 0.3rem solid oklch(0.7 0.14 85);
-  border-radius: 0.4rem;
-  background-color: oklch(0.97 0.04 90);
-}
-
-.inviteCardLink {
-  font-weight: 600;
-}
-
-.inviteSummary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 32rem;
-  padding: 1.25rem;
-  border: 1px solid var(--gray-background);
-  border-radius: 0.75rem;
-}
-
-.inviteTitle {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.inviteRules {
-  white-space: pre-wrap;
-}
-
-.inviteJoined {
-  font-weight: 600;
 }
