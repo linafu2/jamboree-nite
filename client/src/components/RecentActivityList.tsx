@@ -23,7 +23,7 @@ export default function RecentActivityList({
       ) : (
         <ul className="plainList">
           {activities.map((activity) => (
-            <ActivityItem key={activity.activityId} activity={activity} />
+            <ActivityItem key={activity.activityId} username={username} activity={activity} />
           ))}
         </ul>
       )}
