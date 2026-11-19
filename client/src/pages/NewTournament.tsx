@@ -1,45 +1,14 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { SafeUserInfo } from "@gamenite/shared";
 import {
-  MAX_BANNED_WORD_LIMIT,
-  MAX_TOURNAMENT_ROUNDS,
-  MIN_BANNED_WORD_LIMIT,
-  MIN_TOURNAMENT_ROUNDS,
-  MAX_TOURNAMENT_CAPACITY,
-  MIN_TOURNAMENT_CAPACITY,
-  type SafeUserInfo,
-} from "@gamenite/shared";
-import useNewTournamentForm, { earliestTournamentTime } from "../hooks/useNewTournamentForm.ts";
-import { TIME_ZONES } from "../util/consts.ts";
+  DescriptionFields,
+  FormatFields,
+  NameField,
+  RuleFields,
+  YesNo,
+  onEnter,
+} from "../components/TournamentFormFields.tsx";
+import useNewTournamentForm from "../hooks/useNewTournamentForm.ts";
 import "./NewTournament.css";
-
-/**
- * A labeled pair of Y/N radio buttons.
- */
-function YesNo({
-  label,
-  name,
-  value,
-  onChange,
-}: {
-  label: string;
-  name: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <fieldset className="yesNo">
-      <legend>{label}</legend>
-      <label>
-        Y
-        <input type="radio" name={name} checked={value} onChange={() => onChange(true)} />
-      </label>
-      <label>
-        N
-        <input type="radio" name={name} checked={!value} onChange={() => onChange(false)} />
-      </label>
-    </fieldset>
-  );
-}
 
 /**
  * A list of players found by a search, each with a button to pick them.
@@ -79,33 +48,17 @@ function PlayerResults({
   );
 }
 
-/**
- * Runs `action` when Enter is pressed, instead of submitting the form.
- */
-function onEnter(action: () => void) {
-  return (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    action();
-  };
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="tournamentField">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
-
 export default function NewTournament() {
   const form = useNewTournamentForm();
-  const { coHostSearch, inviteSearch } = form;
+  const { settings, coHostSearch, inviteSearch } = form;
+  const isInvited = (user: SafeUserInfo) =>
+    form.invited.some(({ username }) => username === user.username);
 
   return (
     <form className="content newTournament" onSubmit={(e) => void form.handleSubmit(e)}>
       <h1>Host a Tournament</h1>
+
+      <NameField form={settings} />
 
       <div className="tournamentColumns">
         <div className="spacedSection">
@@ -148,113 +101,11 @@ export default function NewTournament() {
               </>
             ))}
 
-          <Field label="Add banned words:">
-            <input
-              className="pillInput"
-              value={form.bannedWordInput}
-              onChange={(e) => form.setBannedWordInput(e.target.value)}
-              onKeyDown={onEnter(form.addBannedWord)}
-              placeholder="Type here…"
-            />
-          </Field>
-          {form.bannedWords.length > 0 && (
-            <ul className="tournamentList">
-              {form.bannedWords.map((word) => (
-                <li key={word}>
-                  {word}
-                  <button
-                    type="button"
-                    className="removeButton"
-                    aria-label={`Remove banned word ${word}`}
-                    onClick={() => form.removeBannedWord(word)}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <Field label="Banned word limit:">
-            <input
-              className="pillInput small"
-              type="number"
-              min={MIN_BANNED_WORD_LIMIT}
-              max={MAX_BANNED_WORD_LIMIT}
-              step={1}
-              value={form.bannedWordLimit}
-              onChange={(e) => form.setBannedWordLimit(e.target.value)}
-              placeholder={`${MIN_BANNED_WORD_LIMIT}-${MAX_BANNED_WORD_LIMIT}`}
-            />
-          </Field>
-
-          <YesNo
-            label="Kick out after limit?"
-            name="kickOut"
-            value={form.kickOut}
-            onChange={form.setKickOut}
-          />
-
-          <Field label="Number of rounds:">
-            <input
-              className="pillInput small"
-              type="number"
-              min={MIN_TOURNAMENT_ROUNDS}
-              max={MAX_TOURNAMENT_ROUNDS}
-              step={1}
-              value={form.roundCount}
-              onChange={(e) => form.setRoundCount(e.target.value)}
-              placeholder="#"
-            />
-          </Field>
-
-          <Field label="Select time:">
-            <input
-              className="pillInput"
-              type="datetime-local"
-              min={earliestTournamentTime()}
-              value={form.date}
-              onChange={(e) => form.setDate(e.target.value)}
-            />
-          </Field>
-
-          <Field label="Time zone:">
-            <select
-              className="pillInput"
-              value={form.timeZone}
-              onChange={(e) => form.setTimeZone(e.target.value)}
-            >
-              <option value="">Select a time zone (ET, PT, etc.)</option>
-              {TIME_ZONES.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <RuleFields form={settings} isNew />
         </div>
 
         <div className="spacedSection">
-          <YesNo
-            label="Round robin?"
-            name="roundRobin"
-            value={form.roundRobin}
-            onChange={form.setRoundRobin}
-          />
-          <YesNo label="Bracket?" name="bracket" value={form.bracket} onChange={form.setBracket} />
-
-          <Field label="Capacity:">
-            <input
-              className="pillInput small"
-              type="number"
-              min={MIN_TOURNAMENT_CAPACITY}
-              max={MAX_TOURNAMENT_CAPACITY}
-              step={1}
-              value={form.capacity}
-              onChange={(e) => form.setCapacity(e.target.value)}
-              placeholder={`${MIN_TOURNAMENT_CAPACITY}-${MAX_TOURNAMENT_CAPACITY}`}
-            />
-          </Field>
+          <FormatFields form={settings} />
 
           <div className="tournamentField">
             <span>Invite players:</span>
@@ -297,7 +148,7 @@ export default function NewTournament() {
             users={inviteSearch.results}
             action="Invite"
             onPick={form.invite}
-            isPicked={(user) => form.invited.some(({ username }) => username === user.username)}
+            isPicked={isInvited}
           />
 
           {form.showFriends &&
@@ -310,7 +161,7 @@ export default function NewTournament() {
                 users={form.friends}
                 action="Invite"
                 onPick={form.invite}
-                isPicked={(user) => form.invited.some(({ username }) => username === user.username)}
+                isPicked={isInvited}
               />
             ))}
 
@@ -394,20 +245,8 @@ export default function NewTournament() {
           <p className="smallAndGray">
             Invited friends and groups get a link in your chats when you create the tournament.
           </p>
-          <Field label="Tournament description:">
-            <textarea
-              value={form.description}
-              onChange={(e) => form.setDescription(e.target.value)}
-              placeholder="Type here…"
-            />
-          </Field>
-          <Field label="Tournament rules:">
-            <textarea
-              value={form.rules}
-              onChange={(e) => form.setRules(e.target.value)}
-              placeholder="Type here…"
-            />
-          </Field>
+
+          <DescriptionFields form={settings} />
 
           {form.err && <p className="error-message">{form.err}</p>}
           {form.notice && <p className="smallAndGray">{form.notice}</p>}

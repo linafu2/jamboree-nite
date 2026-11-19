@@ -6,7 +6,7 @@ import {
 } from "@gamenite/shared";
 import { getUserByUsername } from "./auth.service.ts";
 import { getChatMemberIds } from "./chat.service.ts";
-import { populateTournamentInfo } from "./tournament.service.ts";
+import { isOrganizer, populateTournamentInfo } from "./tournament.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
 import { type TournamentInviteRecord, type TournamentRecord } from "../models.ts";
@@ -52,7 +52,7 @@ export async function createTournamentInvite(
 ): Promise<TournamentInviteInfo> {
   const tournament = await TournamentRepo.find(tournamentId);
   if (!tournament) throw new Error("Tournament not found");
-  if (tournament.host !== user.userId && tournament.coHost !== user.userId) {
+  if (!isOrganizer(tournament, user.userId)) {
     throw new Error("Only the host or cohost can make invite links");
   }
 

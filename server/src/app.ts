@@ -63,7 +63,9 @@ app.use(
         .post("/invite/check", tournament.postInviteCheck)
         .post("/invite/join", tournament.postInviteJoin)
         .get("/list", tournament.getList)
-        .get("/:id", tournament.getById),
+        .get("/:id", tournament.getById)
+        .post("/:id/edit", tournament.postByIdEdit)
+        .post("/:id/delete", tournament.postByIdDelete),
     )
     .use(
       "/user",
