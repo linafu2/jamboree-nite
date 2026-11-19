@@ -6,8 +6,8 @@ const INVITEPATH = /\/tournament\/invite\/([A-Za-z0-9_-]+)/;
  * @param inviteId - The invite's id
  * @returns the full link, on this site
  */
-export function inviteLink(inviteId: string): string {
-  return `${window.location.origin}/tournament/invite/${inviteId}`;
+export function inviteLink(origin: string, inviteId: string): string {
+  return `${origin}/tournament/invite/${inviteId}`;
 }
 
 /**

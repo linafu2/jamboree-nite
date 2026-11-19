@@ -50,7 +50,10 @@ export default function InviteToTournament({
       const name = tournament?.description || "my tournament";
       socket.emit("chatSendMessage", {
         auth,
-        payload: { chatId, text: `🏆 Join ${name}! ${inviteLink(invite.inviteId)}` },
+        payload: {
+          chatId,
+          text: `🏆 Join ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
+        },
       });
       setOpen(false);
       setSelected("");

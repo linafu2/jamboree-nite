@@ -301,7 +301,10 @@ export default function useNewTournamentForm() {
         });
         socket.emit("chatSendMessage", {
           auth,
-          payload: { chatId, text: `🏆 You're invited to ${name}! ${inviteLink(invite.inviteId)}` },
+          payload: {
+            chatId,
+            text: `🏆 You're invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
+          },
         });
       } catch {
         skippedPlayers.push(user.display);
@@ -318,7 +321,7 @@ export default function useNewTournamentForm() {
           auth,
           payload: {
             chatId: group.chatId,
-            text: `🏆 Everyone's invited to ${name}! ${inviteLink(invite.inviteId)}`,
+            text: `🏆 Everyone's invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
           },
         });
       } catch {
