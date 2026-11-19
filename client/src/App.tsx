@@ -18,6 +18,7 @@ import LoggedInRoute from "./components/LoggedInRoute.tsx";
 import NewGame from "./pages/NewGame.tsx";
 import Game from "./pages/Game.tsx";
 import GameList from "./pages/GameList.tsx";
+import TournamentList from "./pages/TournamentList.tsx";
 import ThreadPage from "./pages/ThreadPage.tsx";
 import { ErrorBoundary } from "react-error-boundary";
 import fallback from "./fallback.tsx";
@@ -76,6 +77,7 @@ export default function App() {
             <Route path="/games" element={<GameList />} />
             <Route path="/game/new" element={<NewGame />} />
             <Route path="/game/:gameId" element={<Game />} />
+            <Route path="/tournaments" element={<TournamentList />} />
             <Route path="/tournament/new" element={<NewTournament />} />
             <Route path="/tournament/:tournamentId" element={<TournamentLobby />} />
             <Route path="/tournament/:tournamentId/edit" element={<EditTournament />} />
