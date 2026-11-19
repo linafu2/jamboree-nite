@@ -173,6 +173,8 @@ returns the last page.
 | `/invite/join`   | POST   | Use an invite link to join, or join the waitlist if at capacity    |
 | `/list`          | GET    | List all tournaments, newest first                                 |
 | `/:id`           | GET    | Get information about a specific tournament                        |
+| `/:id/edit`      | POST   | Host or cohost changes the settings, before the tournament starts  |
+| `/:id/delete`    | POST   | Host or cohost deletes the tournament and its invite links         |
 
 ### Websockets
 
@@ -437,6 +439,7 @@ These models back tournaments. The types for the client and server are in
 erDiagram
     Tournament {
         string tournamentId "key"
+        string tournamentName "required; can't be blank"
         string description ""
         string rules ""
         userId createdBy ""
@@ -450,6 +453,7 @@ erDiagram
         number bannedWordLimit "can be null; 1 to 1000"
         boolean kickOut "kick out after the banned word limit"
         number roundCount "can be null; 1 to 10"
+        number gameRoundCount "board game rounds per game; 5, 10, or 15"
         number capacity "most accepted participants; 2 to 100"
         Date editedAt "can be null"
         Date date "when the tournament is hosted"
@@ -578,9 +582,10 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 
 - Built on top of the Jamboree Board Game: tournament matches are Jamboree
   games, played between the tournament's accepted participants.
-- Any logged-in player can host a tournament, and can optionally add one
-  cohost. The host and cohost share organizing powers, such as making invite
-  links; the host can't be the cohost or invite themself.
+- Any logged-in player can host a tournament, and must give it a name. They
+  can optionally add one cohost. The host and cohost share organizing powers,
+  such as making invite links; the host can't be the cohost or invite
+  themself.
 - The host sets the tournament's date and time (with a time zone), which must
   be in the future. Once that time arrives, invite links stop working.
 - The host sets the format: round robin (every player plays every other in the
@@ -588,6 +593,20 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   half), or both, and a number of rounds from 1 to 10.
 - Capacity is the most players who can be accepted, from 2 to 100. Players who
   join after that are put on the waitlist.
+- The host also picks how many board game rounds each Jamboree game in the
+  tournament lasts: 5, 10, or 15.
+- The games page lists every tournament, newest first, as "A tournament:
+  [name]". For the host or cohost, before the tournament starts, the link goes
+  to the edit page, `/tournament/:tournamentId/edit`; for everyone else, and
+  for the host and cohost once it has started, it goes to the lobby,
+  `/tournament/:tournamentId`, which shows the tournament's details and
+  participants.
+- On the edit page, the host or cohost can change every setting except the
+  cohost and invited players: name, description, rules, format, rounds, board
+  game rounds per game, capacity (not below the number of accepted players),
+  banned words, and date and time (which must stay in the future). They can
+  also delete the tournament, after confirming "Are you sure you want to
+  delete [name]?"; this also deletes its invite links.
 - The host can list banned words for tournament chat, with a limit from 1 to
   1000 uses. If kick out is turned on, a limit is required, and a player who
   reaches it is banned from the tournament.

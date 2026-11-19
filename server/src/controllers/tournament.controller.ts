@@ -5,11 +5,15 @@ import {
   zTournamentCreatePayload,
   zTournamentInviteAction,
   zTournamentInviteCreatePayload,
+  zTournamentSettings,
 } from "@gamenite/shared";
+import { z } from "zod";
 import {
   createTournament,
+  deleteTournament,
   getTournamentById,
   getTournaments,
+  updateTournament,
 } from "../services/tournament.service.ts";
 import {
   checkTournamentInvite,
@@ -55,6 +59,67 @@ export const getById: RestAPI<TournamentInfo, { id: string }> = async (req, res)
   }
 
   res.send(tournament);
+};
+
+/**
+ * Handle POST requests to `/api/tournament/:id/edit` by changing the
+ * tournament's settings. Only the host or cohost can do this, and only before
+ * the tournament starts.
+ */
+export const postByIdEdit: RestAPI<TournamentInfo, { id: string }> = async (req, res) => {
+  const body = withAuth(zTournamentSettings).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    const tournament = await updateTournament(user, req.params.id, body.data.payload, new Date());
+    if (!tournament) {
+      res.status(404).send({ error: "Tournament not found" });
+      return;
+    }
+    res.send(tournament);
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
+};
+
+/**
+ * Handle POST requests to `/api/tournament/:id/delete` by deleting the
+ * tournament and its invite links. Only the host or cohost can do this.
+ */
+export const postByIdDelete: RestAPI<{ tournamentId: string }, { id: string }> = async (
+  req,
+  res,
+) => {
+  const body = withAuth(z.object({})).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    if (!(await deleteTournament(user, req.params.id))) {
+      res.status(404).send({ error: "Tournament not found" });
+      return;
+    }
+    res.send({ tournamentId: req.params.id });
+  } catch (error) {
+    res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
+  }
 };
 
 /**

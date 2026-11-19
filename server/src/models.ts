@@ -1,6 +1,7 @@
 import type {
   ActivityOutcome,
   BoardGameLobbyConfig,
+  BoardGameRoundCount,
   FriendRequestStatus,
   GameKey,
   OutcomeCounts,
@@ -224,6 +225,7 @@ export interface FriendRequestRecord {
 
 /**
  * Represents a tournament in the database.
+ * - `tournamentName`: tournament name
  * - `description`: tournament description
  * - `rules`: tournament rules
  * - `createdBy`: user id of the person who created the tournament
@@ -237,11 +239,13 @@ export interface FriendRequestRecord {
  * - `bannedWordLimit`: number of times contestant can say banned words before being banned
  * - `kickOut`: kick out contestants after reaching banned word limit
  * - `roundCount`: total number of rounds
+ * - `gameRoundCount`: number of board game rounds in each Jamboree game
  * - `capacity`: the most participants who can be accepted
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
  */
 export interface TournamentRecord {
+  tournamentName: string;
   description: string;
   rules: string;
   createdBy: RecordId; // References User records
@@ -255,6 +259,7 @@ export interface TournamentRecord {
   bannedWordLimit?: number;
   kickOut: boolean;
   roundCount?: number;
+  gameRoundCount: BoardGameRoundCount;
   capacity: number;
   editedAt?: DateISO;
   date: DateISO;
