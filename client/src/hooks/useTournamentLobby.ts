@@ -5,6 +5,7 @@ import {
   type TournamentParticipantDecision,
 } from "@gamenite/shared";
 import useAuth from "./useAuth.ts";
+import useTournamentUpdates from "./useTournamentUpdates.ts";
 import {
   decideTournamentParticipant,
   getTournamentById,
@@ -92,6 +93,14 @@ export default function useTournamentLobby(tournamentId: string) {
       );
     return () => timers.forEach(clearTimeout);
   }, [date, tournamentId]);
+
+  // Show other people's changes (and bots joining) as they happen
+  useTournamentUpdates(tournamentId, (tournament) => {
+    setLoaded({ id: tournamentId, tournament });
+    void checkInvite(tournament).catch(() => {
+      // Keep the last answer; the next update or action checks again
+    });
+  });
 
   /** Runs a lobby action, showing the updated tournament or why it failed */
   const run = (action: () => Promise<TournamentInfo>) => async () => {

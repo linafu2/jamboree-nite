@@ -22,6 +22,14 @@ export function notificationText({ kind, sentBy, tournamentName }: NotificationI
       return `${sentBy.username} removed you from the waitlist for ${tournamentName}`;
     case "tournamentRequestDeclined":
       return `${sentBy.username} declined your request to join ${tournamentName}`;
+    case "tournamentLeaveRequested":
+      return `${sentBy.username} asked to leave ${tournamentName}`;
+    case "tournamentReplaced":
+      return `${sentBy.username} found a replacement for you in ${tournamentName}, so you've left`;
+    case "tournamentReplacementElected":
+      return `${sentBy.username} picked you to take an open spot in ${tournamentName}`;
+    case "tournamentReplacedByBot":
+      return `An AI bot took your spot in ${tournamentName}, so you've left`;
   }
 }
 
@@ -138,7 +146,14 @@ export default function NotificationCenter() {
           )}
         </section>
       ) : (
-        <div className="notificationToasts" role="status" aria-label="New notifications">
+        // A labelled live region rather than role="status", so it doesn't compete
+        // with a page's own status messages
+        <div
+          className="notificationToasts"
+          role="region"
+          aria-label="New notifications"
+          aria-live="polite"
+        >
           {toasts.slice(0, MAX_TOASTS).map((notification) => (
             <NotificationItem
               key={notification.notificationId}

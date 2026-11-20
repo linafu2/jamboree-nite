@@ -95,6 +95,16 @@ export async function populateTournamentInfo(tournamentId: string): Promise<Tour
     capacity: tournament.capacity,
     hasBeenFull: hasBeenFull(tournament),
     botCount: tournament.botCount ?? 0,
+    leaveRequests: await Promise.all(
+      (tournament.leaveRequests ?? []).map(
+        async ({ requestId, userId, createdAt, interested }) => ({
+          requestId,
+          user: await populateSafeUserInfo(userId),
+          createdAt: new Date(createdAt),
+          interested: await Promise.all(interested.map(populateSafeUserInfo)),
+        }),
+      ),
+    ),
     ...(tournament.editedAt ? { editedAt: new Date(tournament.editedAt) } : {}),
     date: new Date(tournament.date),
   };

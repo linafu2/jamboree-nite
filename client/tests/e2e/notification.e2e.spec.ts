@@ -101,8 +101,8 @@ async function navigateInApp(page: Page, path: string) {
 const finished = (route: "delete" | "clear") =>
   playerPage.waitForResponse(`**/api/notification/${route}`);
 
-const toasts = () => playerPage.getByRole("status", { name: "New notifications" });
-const panel = () => playerPage.getByRole("region", { name: "Notifications" });
+const toasts = () => playerPage.getByRole("region", { name: "New notifications" });
+const panel = () => playerPage.getByRole("region", { name: "Notifications", exact: true });
 const bell = () => playerPage.getByRole("button", { name: /^Open notifications/ });
 const INVITE_TEXT = `${host.username} has sent you a tournament invite`;
 

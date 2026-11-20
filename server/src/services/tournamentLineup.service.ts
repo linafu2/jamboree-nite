@@ -2,8 +2,9 @@
 
 import { isLineupLocked } from "@gamenite/shared";
 import { createTournamentNotification } from "./notification.service.ts";
-import { acceptedCount, withFullFlag } from "./tournament.service.ts";
-import { sendNotifications } from "../realtime.ts";
+import { acceptedCount, populateTournamentInfo, withFullFlag } from "./tournament.service.ts";
+import { serializeTournament } from "./tournamentQueue.ts";
+import { sendNotifications, sendTournamentUpdate } from "../realtime.ts";
 import { TournamentRepo } from "../repository.ts";
 
 /*
@@ -18,9 +19,6 @@ import { TournamentRepo } from "../repository.ts";
  * so nobody ever sees a lineup that should have been filled.
  */
 
-/** Fills in progress, by tournament id, so a tournament is never filled twice at once */
-const fillsInProgress = new Map<string, Promise<void>>();
-
 /**
  * Fills a tournament's lineup if it has locked and hasn't been filled yet.
  * Waitlisted players who are moved in are notified. Safe to call any number
@@ -30,11 +28,8 @@ const fillsInProgress = new Map<string, Promise<void>>();
  * @param now - The current time
  */
 export async function fillLineupIfDue(tournamentId: string, now: Date): Promise<void> {
-  const inProgress = fillsInProgress.get(tournamentId);
-  if (inProgress) return inProgress;
-  const fill = fillLineup(tournamentId, now).finally(() => fillsInProgress.delete(tournamentId));
-  fillsInProgress.set(tournamentId, fill);
-  return fill;
+  // Queued with every other change to the tournament, so it is never filled twice at once
+  return serializeTournament(tournamentId, () => fillLineup(tournamentId, now));
 }
 
 async function fillLineup(tournamentId: string, now: Date): Promise<void> {
@@ -61,6 +56,8 @@ async function fillLineup(tournamentId: string, now: Date): Promise<void> {
       lineupFilledAt: now.toISOString(),
     }),
   );
+  // Everyone viewing the lobby sees the bots join
+  sendTournamentUpdate(await populateTournamentInfo(tournamentId));
 
   // The lineup is already saved, so a problem notifying players is only logged
   try {

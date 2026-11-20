@@ -239,3 +239,14 @@ export async function joinWithTournamentInvite(
   });
   return populateTournamentInfo(invite.tournamentId);
 }
+
+/**
+ * Which tournament an invite link is for. Anyone with the link can know this,
+ * since the link is what's secret; the tournament itself is public.
+ *
+ * @param inviteId - Ostensible invite id
+ * @returns the tournament's id, or null if there is no such invite
+ */
+export async function getInviteTournamentId(inviteId: string): Promise<string | null> {
+  return (await TournamentInviteRepo.find(inviteId))?.tournamentId ?? null;
+}

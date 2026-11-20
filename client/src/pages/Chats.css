@@ -389,6 +389,15 @@
   font-weight: 600;
 }
 
+/* Messages the app posted, such as offers of an open tournament spot */
+.chatAutomated {
+  font-style: italic;
+}
+
+.spotOfferButton {
+  align-self: flex-start;
+}
+
 .inviteSummary {
   display: flex;
   flex-direction: column;

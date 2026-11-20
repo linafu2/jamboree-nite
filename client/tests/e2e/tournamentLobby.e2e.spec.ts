@@ -117,7 +117,7 @@ test.describe("The tournament lobby", () => {
   });
 
   test("lets an invited player join and leave", async ({ page, request }) => {
-    const { tournamentId } = await createTournament(request);
+    const { tournamentId, name } = await createTournament(request);
     await invite(request, tournamentId, player.username);
     await openLobby(page, player, tournamentId);
 
@@ -125,7 +125,16 @@ test.describe("The tournament lobby", () => {
     await card(page, "Contestants").getByRole("button", { name: "Join Tournament" }).click();
     await expect(row(page, "Contestants", player.username)).toBeVisible();
 
-    await card(page, "Contestants").getByRole("button", { name: "Leave Tournament" }).click();
+    // Leaving asks first; cancelling keeps them in
+    await card(page, "Contestants")
+      .getByRole("button", { name: `Leave ${name}` })
+      .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(row(page, "Contestants", player.username)).toBeVisible();
+    await card(page, "Contestants")
+      .getByRole("button", { name: `Leave ${name}` })
+      .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Leave Tournament" }).click();
     await expect(row(page, "Contestants", player.username)).toHaveCount(0);
     // The invite was used, so the way back in is to ask
     await expect(
@@ -176,23 +185,28 @@ test.describe("The tournament lobby", () => {
     await hostPage.close();
   });
 
-  test("links to the live lobby once the tournament has started", async ({ page, request }) => {
+  test("sends visitors to the live lobby once the tournament has started", async ({
+    page,
+    request,
+  }) => {
     const { tournamentId, name } = await createTournament(request, 8, 2000);
     await page.waitForTimeout(2500);
-    await openLobby(page, player, tournamentId);
+    await logInUser(page, player.username, player.password);
+    await page.evaluate((to) => {
+      window.history.pushState({}, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, `/tournament/${tournamentId}`);
 
-    await expect(side(page).getByText("This tournament has started.")).toBeVisible();
-    await expect(card(page, "Contestants").getByRole("button")).toHaveCount(0);
-    await side(page).getByRole("link", { name: "View Live Lobby" }).click();
-    await expect(page).toHaveURL(`/tournament/${tournamentId}/live`);
+    await expect(page).toHaveURL(`/tournament/${tournamentId}/live`, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: `${name}: Live Lobby` })).toBeVisible({
       timeout: 15_000,
     });
   });
 
-  test("doesn't link to the live lobby before the tournament starts", async ({ page, request }) => {
+  test("stays in the waiting room before the tournament starts", async ({ page, request }) => {
     const { tournamentId } = await createTournament(request);
     await openLobby(page, player, tournamentId);
+    await expect(page).toHaveURL(`/tournament/${tournamentId}`);
     await expect(page.getByRole("link", { name: "View Live Lobby" })).toHaveCount(0);
   });
 

@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import type { TournamentInfo } from "@gamenite/shared";
 import useAuth from "../hooks/useAuth.ts";
-import { checkTournamentInvite, joinWithTournamentInvite } from "../services/tournamentService.ts";
+import {
+  checkTournamentInvite,
+  getInviteTournamentId,
+  getTournamentById,
+  joinWithTournamentInvite,
+} from "../services/tournamentService.ts";
+import { hasStarted } from "../util/tournamentLinks.ts";
 
 /**
  * Opens a tournament invite link: shows the tournament, or why the link
- * doesn't work, and lets the player join.
+ * doesn't work, and lets the player join. Once the tournament has started,
+ * the link goes to its live lobby instead.
  */
 export default function TournamentInvite() {
   const { inviteId } = useParams<{ inviteId: string }>();
@@ -14,11 +21,24 @@ export default function TournamentInvite() {
   const [tournament, setTournament] = useState<TournamentInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
+  const [liveLobby, setLiveLobby] = useState<string | null>(null);
 
   useEffect(() => {
     checkTournamentInvite(auth, inviteId!)
       .then(setTournament)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Something went wrong"));
+      .catch(async (e: unknown) => {
+        // A link to a tournament that has started opens its live lobby
+        try {
+          const tournamentId = await getInviteTournamentId(inviteId!);
+          if (hasStarted(await getTournamentById(tournamentId))) {
+            setLiveLobby(`/tournament/${tournamentId}/live`);
+            return;
+          }
+        } catch {
+          // Show why the link doesn't work, below
+        }
+        setError(e instanceof Error ? e.message : "Something went wrong");
+      });
   }, [auth, inviteId]);
 
   const handleJoin = async () => {
@@ -36,6 +56,7 @@ export default function TournamentInvite() {
     }
   };
 
+  if (liveLobby) return <Navigate to={liveLobby} replace />;
   if (error) {
     return (
       <div className="content">
