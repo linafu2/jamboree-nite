@@ -31,6 +31,9 @@ export default function SideBarNav() {
       <NavLink to="/games" className={navClass}>
         Games
       </NavLink>
+      <NavLink to="/tournaments" className={navClass}>
+        Tournaments
+      </NavLink>
       <NavLink to="/forum" className={navClass}>
         Forum
       </NavLink>

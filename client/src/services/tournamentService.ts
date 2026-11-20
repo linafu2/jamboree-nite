@@ -5,6 +5,7 @@ import type {
   TournamentInfo,
   TournamentInviteAudience,
   TournamentInviteInfo,
+  TournamentSettings,
   UserAuth,
 } from "@gamenite/shared";
 
@@ -32,14 +33,65 @@ export const createTournament = async (
 };
 
 /**
- * Sends a GET request for every tournament
+ * Sends a GET request to get a tournament
  *
- * @returns The tournaments, newest first
+ * @param tournamentId - The tournament's id
+ * @returns The tournament
  */
-export const getTournaments = async (): Promise<TournamentInfo[]> => {
+export const getTournamentById = async (tournamentId: string): Promise<TournamentInfo> => {
+  const res = await api.get<TournamentInfo | ErrorMsg>(`${TOURNAMENT_API_URL}/${tournamentId}`, {
+    validateStatus: (status) => status < 500,
+  });
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a GET request for all tournaments
+ *
+ * @returns Every tournament, newest first
+ */
+export const tournamentList = async (): Promise<TournamentInfo[]> => {
   const res = await api.get<TournamentInfo[] | ErrorMsg>(`${TOURNAMENT_API_URL}/list`);
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data;
+};
+
+/**
+ * Sends a POST request to change a tournament's settings, as its host or cohost
+ *
+ * @param auth - The logged-in user's credentials
+ * @param tournamentId - The tournament's id
+ * @param settings - The tournament's new settings
+ * @returns The updated tournament
+ */
+export const editTournament = async (
+  auth: UserAuth,
+  tournamentId: string,
+  settings: TournamentSettings,
+): Promise<TournamentInfo> => {
+  const res = await api.post<TournamentInfo | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/edit`,
+    { auth, payload: settings },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a POST request to delete a tournament, as its host or cohost
+ *
+ * @param auth - The logged-in user's credentials
+ * @param tournamentId - The tournament's id
+ */
+export const deleteTournament = async (auth: UserAuth, tournamentId: string): Promise<void> => {
+  const res = await api.post<{ tournamentId: string } | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/delete`,
+    { auth, payload: {} },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
 };
 
 /**

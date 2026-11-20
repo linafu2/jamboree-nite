@@ -26,6 +26,7 @@ const user = async (username: string) => (await getUserByUsername(username))!;
 /** A tournament hosted by user0, a week from now */
 async function hostTournament(overrides: Partial<TournamentCreatePayload> = {}) {
   const payload: TournamentCreatePayload = {
+    tournamentName: "Friday Night",
     description: "Friday Night",
     rules: "",
     invited: [],
@@ -34,6 +35,7 @@ async function hostTournament(overrides: Partial<TournamentCreatePayload> = {}) 
     bannedWords: [],
     kickOut: false,
     roundCount: 3,
+    gameRoundCount: 10,
     capacity: 10,
     date: new Date(Date.now() + 7 * DAY_MS).toISOString(),
     ...overrides,

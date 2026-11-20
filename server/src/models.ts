@@ -1,6 +1,7 @@
 import type {
   ActivityOutcome,
   BoardGameLobbyConfig,
+  BoardGameRoundCount,
   FriendRequestStatus,
   GameKey,
   OutcomeCounts,
@@ -224,6 +225,7 @@ export interface FriendRequestRecord {
 
 /**
  * Represents a tournament in the database.
+ * - `tournamentName`: tournament name
  * - `description`: tournament description
  * - `rules`: tournament rules
  * - `createdBy`: user id of the person who created the tournament
@@ -237,11 +239,13 @@ export interface FriendRequestRecord {
  * - `bannedWordLimit`: number of times contestant can say banned words before being banned
  * - `kickOut`: kick out contestants after reaching banned word limit
  * - `roundCount`: total number of rounds
+ * - `gameRoundCount`: number of board game rounds in each Jamboree game
  * - `capacity`: the most participants who can be accepted
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
  */
 export interface TournamentRecord {
+  tournamentName: string;
   description: string;
   rules: string;
   createdBy: RecordId; // References User records
@@ -255,6 +259,7 @@ export interface TournamentRecord {
   bannedWordLimit?: number;
   kickOut: boolean;
   roundCount?: number;
+  gameRoundCount: BoardGameRoundCount;
   capacity: number;
   editedAt?: DateISO;
   date: DateISO;
@@ -276,6 +281,28 @@ export interface TournamentInviteRecord {
   createdAt: DateISO;
   audience: { kind: "user"; userId: RecordId } | { kind: "group"; chatId: RecordId };
   redeemedBy: RecordId[]; // References User records
+}
+
+/**
+ * Represents a notification in the database. Each notification belongs to
+ * one user, and only that user can see or delete it.
+ * - `userId`: the user the notification is for
+ * - `kind`: what the notification is about
+ * - `sentBy`: user id of the host or cohost who sent the invite
+ * - `tournamentId`: the tournament the invite is for
+ * - `inviteId`: the invite that was sent
+ * - `chat`: the chat the invite was sent in: the direct chat with the
+ *   sender, or a group chat
+ * - `createdAt`: when the notification was made
+ */
+export interface NotificationRecord {
+  userId: RecordId; // References User records
+  kind: "tournamentInvite";
+  sentBy: RecordId; // References User records
+  tournamentId: RecordId; // References Tournament records
+  inviteId: RecordId; // References TournamentInvite records
+  chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
+  createdAt: DateISO;
 }
 
 /**

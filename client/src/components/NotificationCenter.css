@@ -1,0 +1,154 @@
+/* Pinned to the bottom of the sidebar, which has no controls there */
+.notificationCenter {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2rem);
+}
+
+/* Newest toast sits closest to the bell */
+.notificationToasts {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+}
+
+.notificationItem {
+  position: relative;
+  display: flex;
+  width: 17rem;
+  max-width: 100%;
+}
+
+.notificationOpen {
+  flex: 1;
+  padding: 0.75rem 2rem 0.75rem 0.75rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.notificationToast {
+  border: 1px solid #ddd;
+  border-radius: 0.5rem;
+  background-color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.notificationOpen:hover,
+.notificationOpen:focus-visible {
+  background-color: var(--gray-background);
+}
+
+.notificationDismiss {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--gray-foreground);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.notificationDismiss:hover,
+.notificationDismiss:focus-visible {
+  background-color: #e5e5e5;
+  color: #000;
+}
+
+.notificationBell {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #ddd;
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-size: 1.25rem;
+}
+
+.notificationBell:hover,
+.notificationBellOpen {
+  background-color: var(--gray-background);
+}
+
+.notificationBadge {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.5rem;
+  min-width: 1.25rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  color: #fff;
+  background-color: #e5383b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2rem;
+  text-align: center;
+}
+
+.notificationPanel {
+  display: flex;
+  flex-direction: column;
+  width: 19rem;
+  max-width: 100%;
+  max-height: min(24rem, calc(100vh - 6rem));
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 0.75rem;
+  background-color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.notificationPanelTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.notificationList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.notificationList li + li {
+  border-top: 1px solid var(--gray-background);
+}
+
+.notificationRow {
+  width: 100%;
+}
+
+.notificationEmpty {
+  margin: 0.5rem 0;
+}
+
+.notificationClearAll {
+  align-self: center;
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: none;
+  background: none;
+  color: var(--gray-foreground);
+  font-size: 0.75rem;
+}
+
+.notificationClearAll:hover,
+.notificationClearAll:focus-visible {
+  color: #000;
+  text-decoration: underline;
+}
