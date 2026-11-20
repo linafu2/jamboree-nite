@@ -1,5 +1,11 @@
 import {
+  BOARD_GAME_BOT_CHOICE_DELAY_MS,
+  BOARD_GAME_BOT_ACTION_DELAY_MS,
+  BOARD_GAME_DIRECTION_REVEAL_MS,
+  BOARD_GAME_LANDING_DELAY_MS,
+  BOARD_GAME_STAR_PURCHASE_ANIMATION_MS,
   type GameInfo,
+  type TaggedGameView,
   withAuth,
   zGameCreatePayload,
   zGameMakeMovePayload,
@@ -17,7 +23,7 @@ import {
   getGameById,
   getGames,
   joinGame,
-  runBotTurns,
+  runBotTurn,
   startGame,
   updateGame,
   viewGame,
@@ -114,7 +120,7 @@ function userRoom(gameId: string, user: string) {
  * players and the appropriate view of the game's state. The server also needs
  * to register the user for future updates about the game's state.
  */
-export const socketWatch: SocketAPI = (socket) => async (body) => {
+export const socketWatch: SocketAPI = (socket, io) => async (body) => {
   try {
     const { auth, payload: gameId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
@@ -122,6 +128,7 @@ export const socketWatch: SocketAPI = (socket) => async (body) => {
     const roomsToJoin = isPlayer ? [gameId, userRoom(gameId, user.userId)] : [gameId];
     await socket.join(roomsToJoin);
     socket.emit("gameWatched", { gameId, view, players });
+    scheduleBotTurn(io, socket, gameId, view);
   } catch (err) {
     logSocketError(socket, err);
   }
@@ -135,6 +142,79 @@ function sendViewUpdates(io: GameServer, gameId: string, updates: GameViewUpdate
   for (const { userId, view } of updates.players) {
     io.to(userRoom(gameId, userId)).emit("gameStateUpdated", { ...view, forPlayer: true });
   }
+}
+
+const botTurnTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function scheduleBotTurn(
+  io: GameServer,
+  socket: GameServerSocket,
+  gameId: string,
+  view: TaggedGameView | null,
+) {
+  if (
+    botTurnTimers.has(gameId) ||
+    view?.type !== "jamboree" ||
+    (view.view.phase !== "landing" &&
+      view.view.phase !== "star-purchase" &&
+      !(
+        view.view.phase === "movement-choice" &&
+        view.view.selectedDirection !== null &&
+        view.view.selectedDirection !== undefined
+      ) &&
+      !view.view.players[view.view.currentPlayerIndex]?.isBot)
+  )
+    return;
+  const phase = view.view.phase;
+  if (
+    phase !== "turn" &&
+    phase !== "movement-choice" &&
+    phase !== "star-choice" &&
+    phase !== "landing" &&
+    phase !== "star-purchase"
+  )
+    return;
+  const delay =
+    phase === "landing"
+      ? Math.max(
+          0,
+          (view.view.landingStartedAt ?? Date.now()) + BOARD_GAME_LANDING_DELAY_MS - Date.now(),
+        )
+      : phase === "star-purchase"
+        ? Math.max(
+            0,
+            (view.view.starPurchaseStartedAt ?? Date.now()) +
+              BOARD_GAME_STAR_PURCHASE_ANIMATION_MS -
+              Date.now(),
+          )
+        : phase === "movement-choice"
+          ? view.view.selectedDirection === null || view.view.selectedDirection === undefined
+            ? BOARD_GAME_BOT_CHOICE_DELAY_MS
+            : Math.max(
+                0,
+                (view.view.directionSelectedAt ?? Date.now()) +
+                  BOARD_GAME_DIRECTION_REVEAL_MS -
+                  Date.now(),
+              )
+          : BOARD_GAME_BOT_ACTION_DELAY_MS;
+  const timer = setTimeout(() => {
+    void (async () => {
+      try {
+        const updates = await runBotTurn(gameId);
+        botTurnTimers.delete(gameId);
+        if (updates) {
+          sendViewUpdates(io, gameId, updates);
+          scheduleBotTurn(io, socket, gameId, updates.watchers);
+          // Bot moves change a tournament game's preview and leaderboard too
+          await updateTournamentPreview(gameId);
+        }
+      } catch (error) {
+        botTurnTimers.delete(gameId);
+        logSocketError(socket, error);
+      }
+    })();
+  }, delay);
+  botTurnTimers.set(gameId, timer);
 }
 
 /**
@@ -176,10 +256,9 @@ export const socketStart: SocketAPI = (socket, io) => async (body) => {
   try {
     const { auth, payload: gameId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
-    sendViewUpdates(io, gameId, await startGame(gameId, user));
-    for (const updates of await runBotTurns(gameId)) {
-      sendViewUpdates(io, gameId, updates);
-    }
+    const updates = await startGame(gameId, user);
+    sendViewUpdates(io, gameId, updates);
+    scheduleBotTurn(io, socket, gameId, updates.watchers);
     await updateTournamentPreview(gameId);
   } catch (err) {
     logSocketError(socket, err);
@@ -200,9 +279,7 @@ export const socketMakeMove =
       const user = await enforceAuth(auth);
       const viewUpdates = await updateGame(gameId, user, move);
       sendViewUpdates(io, gameId, viewUpdates);
-      for (const updates of await runBotTurns(gameId)) {
-        sendViewUpdates(io, gameId, updates);
-      }
+      scheduleBotTurn(io, socket, gameId, viewUpdates.watchers);
       acknowledge?.(true);
       await updateTournamentPreview(gameId);
     } catch (err) {

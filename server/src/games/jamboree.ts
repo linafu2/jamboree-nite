@@ -18,7 +18,9 @@ import {
   BOARD_GAME_LUMBER_HIT_WIDTH,
   BOARD_GAME_FISH_VALUES,
   BOARD_GAME_FISH_BITE_WINDOWS_MS,
+  BOARD_GAME_FISH_REEL_GRACE_MS,
   BOARD_GAME_FISH_TYPES,
+  boardGameShortestDistance,
   type BoardGameCharacterId,
   type BoardGameLogEntry,
   type BoardGameMiniGameKind,
@@ -120,10 +122,12 @@ function startMiniGame(state: BoardGameState): BoardGameState {
 
 function finishMiniGame(state: BoardGameState): BoardGameState {
   const miniGame = state.miniGame!;
-  const highestScore = Math.max(...miniGame.scores);
-  const winners = miniGame.scores.flatMap((score, index) =>
-    score === highestScore ? [index] : [],
-  );
+  const winners =
+    miniGame.kind === "lumber-tumble"
+      ? miniGame.lumber!.alive.flatMap((alive, index) => (alive ? [index] : []))
+      : miniGame.scores.flatMap((score, index) =>
+          score === Math.max(...miniGame.scores) ? [index] : [],
+        );
   const players = state.players.map((player, index) =>
     winners.includes(index)
       ? { ...player, coins: player.coins + BOARD_GAME_MINIGAME_REWARD }
@@ -291,7 +295,7 @@ function chooseLumberBotMove(lumber: LumberState, index: number, hazard: number,
     const threatened = (playerIndex: number) =>
       Math.abs(candidate.positions[playerIndex] - hazard) <= BOARD_GAME_LUMBER_LOG_RADIUS &&
       logX + BOARD_GAME_LUMBER_HIT_WIDTH >= xs[playerIndex];
-    let value = threatened(index) ? -300 : 0;
+    let value = threatened(index) ? -300 + Math.abs(candidate.positions[index] - hazard) * 4 : 0;
     let nearest = Infinity;
     for (let other = 0; other < candidate.alive.length; other += 1) {
       if (other === index) continue;
@@ -341,11 +345,7 @@ function finishLumberIfLast(state: BoardGameState): BoardGameState {
   const game = state.miniGame!;
   const alive = game.lumber!.alive;
   if (alive.filter(Boolean).length > 1) return state;
-  const highestEliminated = Math.max(...game.scores.filter((_, index) => !alive[index]), -1);
-  const scores = game.scores.map((score, index) =>
-    alive[index] ? Math.max(score, highestEliminated + 1) : score,
-  );
-  return finishMiniGame({ ...state, miniGame: { ...game, scores } });
+  return finishMiniGame(state);
 }
 
 function advanceLumber(state: BoardGameState, now: number): BoardGameState {
@@ -370,7 +370,7 @@ function advanceLumber(state: BoardGameState, now: number): BoardGameState {
       ),
     };
   }
-  let scores = game.lumber ? [...game.scores] : state.players.map(() => 0);
+  const scores = game.lumber ? game.scores : state.players.map(() => 0);
   let hazardLane =
     legacyLanes && game.hazardLane !== null
       ? 10 + game.hazardLane * 40
@@ -437,7 +437,6 @@ function advanceLumber(state: BoardGameState, now: number): BoardGameState {
     if (lumber.alive.filter(Boolean).length <= 1) return finishLumberIfLast(afterHits);
     if (effectiveNow < waveStart + BOARD_GAME_LUMBER_WAVE_MS) break;
     const alive = lumber.alive;
-    scores = scores.map((score, index) => score + (alive[index] ? 1 : 0));
     lumber = {
       ...lumber,
       alive,
@@ -483,6 +482,10 @@ function fishingCatch(cast: { fish: number; biteAt: number; expiresAt: number },
   return at >= cast.biteAt && at < cast.expiresAt;
 }
 
+function fishReservedUntil(cast: { expiresAt: number }, isBot: boolean) {
+  return cast.expiresAt + (isBot ? 0 : BOARD_GAME_FISH_REEL_GRACE_MS);
+}
+
 function advanceFishingBots(state: BoardGameState, now: number): BoardGameState {
   const game = state.miniGame!;
   const start = game.startedAt + BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000;
@@ -516,16 +519,35 @@ function advanceFishingBots(state: BoardGameState, now: number): BoardGameState 
     const cast = casts[index];
     if (!cast) {
       const available = BOARD_GAME_FISH_TYPES.flatMap((_, fish) =>
-        casts.some((other) => other?.fish === fish && at < other.expiresAt) ? [] : [fish],
+        casts.some(
+          (other, owner) =>
+            other?.fish === fish && at < fishReservedUntil(other, state.players[owner].isBot),
+        )
+          ? []
+          : [fish],
       );
       if (available.length === 0) {
         bot.nextActionAt = at + 250;
         continue;
       }
-      const fish = available[randomInt(available.length)];
+      const ranked = [...available].sort(
+        (a, b) =>
+          BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[b]] -
+          BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[a]],
+      );
+      const totalWeight = ranked.reduce(
+        (sum, fish) => sum + BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[fish]] ** 2,
+        0,
+      );
+      let choice = randomInt(totalWeight);
+      const fish = ranked.find((candidate) => {
+        choice -= BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[candidate]] ** 2;
+        return choice < 0;
+      });
+      if (fish === undefined) throw new Error("Could not select an available fishing target");
       const nextCast = makeFishingCast(fish, at);
       casts[index] = nextCast;
-      bot.nextActionAt = nextCast.biteAt + 150 + randomInt(1501);
+      bot.nextActionAt = nextCast.biteAt + 150 + randomInt(751);
     } else {
       const caught = fishingCatch(cast, at);
       if (caught) scores[index] += BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[cast.fish]];
@@ -540,6 +562,73 @@ function advanceFishingBots(state: BoardGameState, now: number): BoardGameState 
   };
 }
 
+function landingCoinChange(space: BoardGameSpace, coins: number) {
+  return space.kind === "blue" ? 3 : -Math.min(3, coins);
+}
+
+export function chooseBotDirection(view: BoardGameView): -1 | 1 {
+  const player = view.players[view.currentPlayerIndex];
+  if (!player || view.lastRoll === null || view.spaces.length === 0)
+    throw new Error("Cannot choose a bot direction without a player, roll, and board");
+
+  const roll = view.lastRoll;
+  const options = ([1, -1] as const).map((direction) => {
+    const position = (player.position + direction * roll + view.spaces.length) % view.spaces.length;
+    const space = view.spaces[position];
+    if (!space) throw new Error(`Missing board space ${position}`);
+    const coinChange = landingCoinChange(space, player.coins);
+    return {
+      direction,
+      affordableStar:
+        position === view.starSpaceIndex && player.coins + coinChange >= BOARD_GAME_STAR_COST,
+      gainsCoins: coinChange > 0,
+      distance: boardGameShortestDistance(position, view.starSpaceIndex, view.spaces.length),
+    };
+  });
+  const [forward, backward] = options;
+  if (forward.affordableStar !== backward.affordableStar) return forward.affordableStar ? 1 : -1;
+  if (forward.gainsCoins !== backward.gainsCoins) return forward.gainsCoins ? 1 : -1;
+  return forward.distance <= backward.distance ? 1 : -1;
+}
+
+function finishMovement(
+  state: BoardGameState,
+  playerIndex: number,
+  direction: -1 | 1,
+): BoardGameState | null {
+  const player = state.players[playerIndex];
+  const roll = state.lastRoll;
+  if (!player || roll === null) return null;
+  const position = (player.position + direction * roll + state.spaces.length) % state.spaces.length;
+  const space = state.spaces[position];
+  if (!space) return null;
+  const coinChange = landingCoinChange(space, player.coins);
+  const updatedPlayer = { ...player, position, coins: player.coins + coinChange };
+  const entries: BoardGameLogEntry[] = [
+    { round: state.round, playerIndex, type: "move", from: player.position, to: position },
+  ];
+  if (coinChange !== 0) {
+    entries.push({
+      round: state.round,
+      playerIndex,
+      type: "coins",
+      change: coinChange,
+      reason: space.kind === "blue" ? "blue-space" : "red-space",
+    });
+  }
+  return {
+    ...state,
+    phase: "landing",
+    landingStartedAt: Date.now(),
+    selectedDirection: null,
+    directionSelectedAt: undefined,
+    players: state.players.map((existingPlayer, index) =>
+      index === playerIndex ? updatedPlayer : existingPlayer,
+    ),
+    activityLog: [...state.activityLog, ...entries],
+  };
+}
+
 function nextTurn(state: BoardGameState, playerIndex: number) {
   const turnOrderIndex = state.turnOrder.indexOf(playerIndex);
   if (turnOrderIndex < 0) return null;
@@ -548,7 +637,6 @@ function nextTurn(state: BoardGameState, playerIndex: number) {
   if (nextTurnIndex === state.turnOrder.length) {
     return { phase: "minigame" as const, currentPlayerIndex: playerIndex };
   }
-
   const nextPlayerIndex = state.turnOrder[nextTurnIndex];
   if (nextPlayerIndex === undefined) return null;
   return { phase: "turn" as const, currentPlayerIndex: nextPlayerIndex };
@@ -697,7 +785,10 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
         if (
           casts.some(
             (cast, index) =>
-              index !== playerIndex && cast !== null && cast.fish === fish && now < cast.expiresAt,
+              index !== playerIndex &&
+              cast !== null &&
+              cast.fish === fish &&
+              now < fishReservedUntil(cast, state.players[index].isBot),
           )
         ) {
           casts[playerIndex] = null;
@@ -711,7 +802,7 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
         feedback[playerIndex] = null;
       } else {
         if (!active) return null;
-        const caught = fishingCatch(active, now);
+        const caught = now >= active.biteAt && now < fishReservedUntil(active, false);
         if (caught)
           scores[playerIndex] += BOARD_GAME_FISH_VALUES[BOARD_GAME_FISH_TYPES[active.fish]];
         casts[playerIndex] = null;
@@ -791,54 +882,71 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       if (state.phase !== "turn") return null;
 
       const roll = Math.floor(Math.random() * BOARD_GAME_DIE_SIDES) + 1;
-      const position = (player.position + roll) % state.spaces.length;
-      const space = state.spaces[position];
-      if (!space) return null;
-
-      const coinChange =
-        space.kind === "blue" ? 3 : space.kind === "red" ? -Math.min(3, player.coins) : 0;
-      const updatedPlayer = {
-        ...player,
-        position,
-        coins: player.coins + coinChange,
-      };
-      const entries: BoardGameLogEntry[] = [
-        { round: state.round, playerIndex, type: "roll", value: roll },
-        {
-          round: state.round,
-          playerIndex,
-          type: "move",
-          from: player.position,
-          to: position,
-        },
-      ];
-      if (coinChange !== 0) {
-        entries.push({
-          round: state.round,
-          playerIndex,
-          type: "coins",
-          change: coinChange,
-          reason: space.kind === "blue" ? "blue-space" : "red-space",
-        });
-      }
-
-      const landedOnStar = space.index === state.starSpaceIndex;
-      const turn = landedOnStar ? null : nextTurn(state, playerIndex);
-      if (!landedOnStar && !turn) return null;
-
-      const updatedState: BoardGameState = {
+      return {
         ...state,
-        phase: landedOnStar ? "star-choice" : turn!.phase,
-        currentPlayerIndex: landedOnStar ? playerIndex : turn!.currentPlayerIndex,
-        players: state.players.map((existingPlayer, index) =>
-          index === playerIndex ? updatedPlayer : existingPlayer,
-        ),
+        phase: "movement-choice",
         lastRoll: roll,
-        activityLog: [...state.activityLog, ...entries],
+        selectedDirection: null,
+        activityLog: [
+          ...state.activityLog,
+          { round: state.round, playerIndex, type: "roll", value: roll },
+        ],
       };
-      return !landedOnStar && turn!.phase === "minigame"
-        ? startMiniGame(updatedState)
-        : updatedState;
+    }
+
+    if (action.data.type === "botSelectDirection") {
+      if (
+        state.phase !== "movement-choice" ||
+        !player.isBot ||
+        (state.selectedDirection !== undefined && state.selectedDirection !== null)
+      )
+        return null;
+      return {
+        ...state,
+        selectedDirection: action.data.direction,
+        directionSelectedAt: Date.now(),
+      };
+    }
+
+    if (action.data.type === "chooseDirection") {
+      if (
+        state.phase !== "movement-choice" ||
+        (state.selectedDirection !== null && state.selectedDirection !== undefined)
+      )
+        return null;
+      return {
+        ...state,
+        selectedDirection: action.data.direction,
+        directionSelectedAt: Date.now(),
+      };
+    }
+
+    if (action.data.type === "finishDirection") {
+      if (
+        state.phase !== "movement-choice" ||
+        state.selectedDirection === null ||
+        state.selectedDirection === undefined
+      )
+        return null;
+      return finishMovement(state, playerIndex, state.selectedDirection);
+    }
+
+    if (action.data.type === "finishLanding") {
+      if (state.phase !== "landing") return null;
+      if (player.position === state.starSpaceIndex)
+        return { ...state, phase: "star-choice", landingStartedAt: undefined };
+      const turn = nextTurn(state, playerIndex);
+      if (!turn) return null;
+      const updatedState = { ...state, ...turn, landingStartedAt: undefined };
+      return turn.phase === "minigame" ? startMiniGame(updatedState) : updatedState;
+    }
+
+    if (action.data.type === "finishStarPurchase") {
+      if (state.phase !== "star-purchase") return null;
+      const turn = nextTurn(state, playerIndex);
+      if (!turn) return null;
+      const updatedState = { ...state, ...turn, starPurchaseStartedAt: undefined };
+      return turn.phase === "minigame" ? startMiniGame(updatedState) : updatedState;
     }
 
     if (action.data.type !== "buyStar" || state.phase !== "star-choice") return null;
@@ -871,14 +979,18 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
 
     const updatedState: BoardGameState = {
       ...state,
-      ...turn,
+      ...(action.data.purchase
+        ? { phase: "star-purchase" as const, starPurchaseStartedAt: Date.now() }
+        : turn),
       players: state.players.map((existingPlayer, index) =>
         index === playerIndex ? updatedPlayer : existingPlayer,
       ),
       starSpaceIndex,
       activityLog,
     };
-    return turn.phase === "minigame" ? startMiniGame(updatedState) : updatedState;
+    return !action.data.purchase && turn.phase === "minigame"
+      ? startMiniGame(updatedState)
+      : updatedState;
   },
   isDone: ({ phase, finale }) => phase === "finished" && (!finale || finale.stage === "podium"),
   viewAs: ({ playerIds: _playerIds, miniGame, ...view }) => {

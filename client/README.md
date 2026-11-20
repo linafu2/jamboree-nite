@@ -1,0 +1,177 @@
+# GameNite client
+
+The client is a [React](https://react.dev) single-page app built with
+[Vite](https://vite.dev). It shows what the server decides and sends the
+player's actions back; it does not decide results itself. It talks to the
+server over REST (`src/services/`) and Socket.io (`src/hooks/useSockets*`).
+Types come from `../shared`.
+
+```text
+src/
+  App.tsx        Routes
+  pages/         One component per route
+  components/    Pieces that pages are built from (each has its own CSS)
+  hooks/         Loading data, sockets, and form state
+  services/      One file of REST calls per area
+  games/         The screen for each game
+  util/          Formatting helpers and constants
+tests/e2e/       Playwright tests that drive a real browser
+```
+
+## Running the client
+
+```bash
+npm run dev -w client      # http://localhost:4530, proxies /api and sockets to :8000
+npm run build -w client    # production build in client/dist
+npm run test -w client     # Playwright end-to-end tests
+```
+
+The end-to-end tests start the client and the server themselves, or reuse them
+if they are already running. Log in with `user0`/`pwd0000` through
+`user5`/`pwd5555`.
+
+## Sprint 2 routes
+
+| Route                           | Page              | Feature                                  |
+| ------------------------------- | ----------------- | ---------------------------------------- |
+| `/profile/:username`            | `Profile`         | Profile overview (3.1)                   |
+| `/profile/:username/edit`       | `EditProfile`     | Edit profile (3.2)                       |
+| `/profile/:username/statistics` | `Statistics`      | Charts and comparisons (3.5)             |
+| `/profile/:username/history`    | `ActivityHistory` | Full activity history with filters (3.5) |
+| `/chats`                        | `Chats`           | The chat list (3.8)                      |
+| `/chats/:username`              | `Chats`           | A direct chat with a friend (3.8)        |
+| `/chats/new-group`              | `Chats`           | Create a group chat (3.10)               |
+| `/chats/group/:chatId`          | `Chats`           | An open group chat (3.10)                |
+
+## Sprint 2 features
+
+### Profile overview (3.1)
+
+`Profile.tsx` loads one profile (`useProfile`) and lays it out in sections,
+each of which has an empty state for a player with no activity:
+
+- `ProfileHeader`: avatar, display name, bio and join date. Only the signed-in
+  user sees the **Edit Profile** button, on their own profile.
+- `StatisticsSummary`: overall and per-game wins, losses and draws, the win
+  rate, and the best win streak, with a link to the charts page.
+- `AchievementSummary`: every achievement with a progress bar toward it and an
+  **Unlocked** tag on the ones that are done, such as "2 of 6 unlocked".
+- `RecentActivityList` and `ActivityItem`: the five most recent games, with
+  the outcome, the game, linked opponents, and how long ago it finished (hover
+  for the exact date), and a link to the full history.
+
+The profile page picks up the player's chosen theme (`ocean`, `forest`,
+`sunset`, or `midnight`) through a `data-profile-theme` attribute and the CSS
+variables in `components/Profile.css`.
+
+### Edit profile (3.2)
+
+`EditProfile.tsx`, `EditProfileForm.tsx` and `useEditProfileForm.ts` edit a
+**draft**: a preview lists the pending changes and shows the chosen theme, and
+nothing is saved until the form is submitted. **Discard** resets the draft.
+The form applies the same limits as the server (a bio of at most 300
+characters) and shows the server's error if it rejects an update. Changing the
+display name or password signs the user out, so they sign in again with the
+new details.
+
+### Statistics page: charts and comparisons (3.5)
+
+`Statistics.tsx` has three sections, each its own component.
+
+- **Statistic over time** (`TrendChart`): a line chart of games played, wins,
+  losses, draws or win rate. Choose how to group the points (day or week), one
+  game or all games, how far back to look (all time, 7, 30 or 90 days), and
+  whether to show a running total. A day with no games is still a point, and a
+  win rate with no games leaves a gap in the line instead of dropping to 0.
+- **Compare time periods** (`PeriodComparison`): "last 7 days against the 7
+  before", the same for 30 days, or two custom periods chosen with date
+  inputs. It shows a table of games, wins, losses, draws, win rate and average
+  metrics with the change from period A to B, and paired bars.
+- **Activity results** (`ActivityResults`): pick any activity and see its
+  results, such as moves and duration, as bars next to the player's average
+  for that game.
+
+The drawing is done by two small components in `components/Charts.tsx`,
+`LineChart` and `PairedBars`. Both are built to be explored without a mouse:
+hover over, tab to, or click a point or row, and its details appear in a
+readout under the chart and in the point's accessible name. The vertical axis
+of a small chart uses whole numbers, a win-rate chart always runs from 0% to
+100%, and each bar in a row is drawn to scale against the larger of its two
+values, so rows with different units can share a chart. `util/chartFormat.ts`
+turns numbers, dates and metric names into the text shown. Days and weeks are
+in UTC, and the comparison table says so.
+
+### Activity history (3.5)
+
+`ActivityHistory.tsx` lists every activity a player has played. The list can
+be filtered by game, result, opponent (part of a username or display name),
+and from and to dates, and sorted by date, game or result in either order. It
+loads one page at a time, with Previous and Next buttons and a line such as
+"Showing 1 to 10 of 11 activities". The filters live in the URL's query
+string, so a filtered view can be bookmarked or shared and the back button
+works. **Clear filters** appears whenever a filter is on.
+
+### Chats (3.8)
+
+`Chats.tsx` has the conversation list on the left and the open conversation on
+the right (the list alone on a small screen).
+
+- `ChatPanel`, `MessageList` and `MessageCreation` show and send messages.
+  Messages arrive live over a socket, with no refresh (`useSocketsForChat`).
+  Enter sends and Shift+Enter starts a new line.
+- A conversation with unread messages is bold and has a dot, and the **Chats**
+  link in the sidebar shows the total number of unread messages. Opening a
+  chat marks it as read (`useMarkChatRead`).
+- Under the last message you sent in a direct chat, a small label says
+  **Sent** until your friend opens the chat and then **Read**. It updates
+  live.
+
+### Group chats (3.10)
+
+- `NewGroupForm` creates a group from a name and a choice of your friends.
+- `GroupChats.tsx` is an open group: its name, a **members** button that lists
+  everyone with links to their profiles, and **Leave** (with a confirmation).
+  The owner also gets **Remove** beside each member and an **Add a friend**
+  menu of friends who are not in the group yet.
+
+### Message times (3.9)
+
+`util/formatTime.ts` shows when a message was sent in the viewer's own time
+zone: just the time for today ("3:42 PM"), "Yesterday, 9:05 AM", or
+"MM/DD/YYYY 9:05 AM" for older ones. `TimeContext` supplies the current time
+and refreshes it on a timer (`UpdatingTimeContext`), so "today" and
+"yesterday" stay correct while the page is open. The messages themselves are
+stored as UTC times, so two players in different time zones see the same
+message at their own local times.
+
+## Tests
+
+End-to-end tests are in `tests/e2e/` and run with Playwright. Seeded users
+`user0`, `user1` and `user2` have recorded games, so the profile and chart
+tests can check exact numbers.
+
+| Feature                  | Test                                                 |
+| ------------------------ | ---------------------------------------------------- |
+| Profile and edit profile | `profile.e2e.spec.ts`                                |
+| Charts and comparisons   | `statistics.e2e.spec.ts`, `chartDetails.e2e.spec.ts` |
+| Activity history         | `history.e2e.spec.ts`                                |
+| Chat inside a game       | `chat.e2e.spec.ts`                                   |
+| Message times            | `server/tests/formatTime.spec.ts`                    |
+
+`formatTime` needs no browser, so its test lives with the server's Vitest
+tests. The chat list, read status and group chats are covered by the server's
+API and service tests (see `server/README.md`), not by a browser test.
+
+## Known limitations
+
+- The **Sent** and **Read** label is only shown for the last message you sent
+  in a direct chat. There is no separate "Delivered" state, no time for when
+  it was read, and group chats do not show read status.
+- A new message shows up as a bold conversation, a dot, and the unread count
+  in the sidebar. Pop-up notifications (`NotificationCenter`) are only sent
+  for tournament invites, not for chat messages.
+- Message times follow the time zone of the browser. The app does not look up
+  the player's location itself.
+- There is no button for friending someone from a group's member list. Group
+  members link to their profiles, and friend requests are sent from the
+  Friends page.

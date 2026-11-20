@@ -4,6 +4,7 @@ import {
   BOARD_GAME_MINIGAME_DURATION_SECONDS,
   BOARD_GAME_MINIGAME_REWARD,
   BOARD_GAME_FISH_BITE_WINDOWS_MS,
+  BOARD_GAME_FISH_REEL_GRACE_MS,
   type BoardGameState,
 } from "@gamenite/shared";
 import { jamboreeGameService, jamboreeLogic } from "../../src/games/jamboree.ts";
@@ -19,12 +20,25 @@ function startGame() {
   return jamboreeLogic.start(4, lobby, PLAYER_IDS);
 }
 
+function finishTurn(state: BoardGameState, playerIndex: number): BoardGameState {
+  const rolled = jamboreeLogic.update(state, { type: "roll" }, playerIndex);
+  const selected =
+    rolled && jamboreeLogic.update(rolled, { type: "chooseDirection", direction: 1 }, playerIndex);
+  const moved =
+    selected && jamboreeLogic.update(selected, { type: "finishDirection" }, playerIndex);
+  const landed = moved && jamboreeLogic.update(moved, { type: "finishLanding" }, playerIndex);
+  const finished =
+    landed?.phase === "star-choice"
+      ? jamboreeLogic.update(landed, { type: "buyStar", purchase: false }, playerIndex)
+      : landed;
+  if (!finished) throw new Error("Expected each player to finish their turn");
+  return finished;
+}
+
 function startMiniGame() {
   let state = startGame();
   for (let playerIndex = 0; playerIndex < 4; playerIndex += 1) {
-    const updated = jamboreeLogic.update(state, { type: "roll" }, playerIndex);
-    if (!updated) throw new Error("Expected each player to finish their turn");
-    state = updated;
+    state = finishTurn(state, playerIndex);
   }
   return state;
 }
@@ -44,7 +58,7 @@ describe("Jamboree roll turns", () => {
   it("moves the active player and awards blue-space coins exactly once", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const state = startGame();
-    const updated = jamboreeLogic.update(state, { type: "roll" }, 0);
+    const updated = finishTurn(state, 0);
 
     expect(updated).not.toBeNull();
     expect(updated?.players[0]).toMatchObject({ position: 1, coins: 13 });
@@ -55,13 +69,13 @@ describe("Jamboree roll turns", () => {
       { round: 1, playerIndex: 0, type: "move", from: 0, to: 1 },
       { round: 1, playerIndex: 0, type: "coins", change: 3, reason: "blue-space" },
     ]);
-    expect(jamboreeLogic.update(updated!, { type: "roll" }, 0)).toBeNull();
+    expect(jamboreeLogic.update(updated, { type: "roll" }, 0)).toBeNull();
   });
 
   it("applies red-space penalties without allowing coins below zero", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     const state = startGame();
-    const updated = jamboreeLogic.update(state, { type: "roll" }, 0);
+    const updated = finishTurn(state, 0);
 
     expect(updated?.players[0]).toMatchObject({ position: 2, coins: 7 });
     expect(updated?.activityLog.at(-1)).toEqual({
@@ -78,7 +92,7 @@ describe("Jamboree roll turns", () => {
         index === 0 ? { ...player, coins: 0 } : player,
       ),
     };
-    const brokePlayerUpdate = jamboreeLogic.update(brokePlayerState, { type: "roll" }, 0);
+    const brokePlayerUpdate = finishTurn(brokePlayerState, 0);
     expect(brokePlayerUpdate?.players[0]?.coins).toBe(0);
   });
 
@@ -127,7 +141,7 @@ describe("Jamboree roll turns", () => {
     [0, 1],
     [1, 2],
     [2, 4],
-  ])("awards %s fish its %s points only during the bite", (fish, points) => {
+  ])("awards %s fish its %s points during the bite or network grace", (fish, points) => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     const started = startMiniGame();
@@ -156,6 +170,11 @@ describe("Jamboree roll turns", () => {
     expect(caught.miniGame?.fishing?.feedback[0]?.caught).toBe(true);
     expect(jamboreeLogic.update(caught, { type: "fishingReel", round: 1 }, 0)).toBeNull();
     now.mockReturnValue(105_800 + BOARD_GAME_FISH_BITE_WINDOWS_MS[fish]);
+    const delayed = jamboreeLogic.update(cast, { type: "fishingReel", round: 1 }, 0)!;
+    expect(delayed.miniGame?.scores[0]).toBe(points);
+    now.mockReturnValue(
+      105_800 + BOARD_GAME_FISH_BITE_WINDOWS_MS[fish] + BOARD_GAME_FISH_REEL_GRACE_MS,
+    );
     const late = jamboreeLogic.update(cast, { type: "fishingReel", round: 1 }, 0)!;
     expect(late.miniGame?.scores[0]).toBe(0);
     expect(
@@ -215,6 +234,11 @@ describe("Jamboree roll turns", () => {
     now.mockReturnValue(107_300);
     expect(
       jamboreeLogic.update(first, { type: "fishingCast", fish: 3, round: 1 }, 1)?.miniGame?.fishing
+        ?.feedback[1]?.reason,
+    ).toBe("occupied");
+    now.mockReturnValue(107_300 + BOARD_GAME_FISH_REEL_GRACE_MS);
+    expect(
+      jamboreeLogic.update(first, { type: "fishingCast", fish: 3, round: 1 }, 1)?.miniGame?.fishing
         ?.casts[1]?.fish,
     ).toBe(3);
   });
@@ -247,23 +271,68 @@ describe("Jamboree roll turns", () => {
     const bots = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
     expect(bots.miniGame?.fishing?.casts.map((cast) => cast?.fish ?? null)).toEqual([
       null,
-      0,
-      1,
       2,
+      5,
+      1,
     ]);
-    const contested = jamboreeLogic.update(bots, { type: "fishingCast", fish: 0, round: 1 }, 0)!;
+    const contested = jamboreeLogic.update(bots, { type: "fishingCast", fish: 2, round: 1 }, 0)!;
     expect(contested.miniGame?.fishing?.casts[0]).toBeNull();
     expect(contested.miniGame?.fishing?.feedback[0]?.reason).toBe("occupied");
     const human = jamboreeLogic.update(bots, { type: "fishingCast", fish: 3, round: 1 }, 0)!;
     expect(human.miniGame?.fishing?.casts[0]?.fish).toBe(3);
   });
 
+  it.each([
+    { reserved: [], randomValue: 0, expectedFish: 2 },
+    { reserved: [], randomValue: 0.8, expectedFish: 1 },
+    { reserved: [], randomValue: 0.999, expectedFish: 3 },
+    { reserved: [2], randomValue: 0, expectedFish: 5 },
+    { reserved: [2], randomValue: 0.999, expectedFish: 3 },
+    { reserved: [2, 5], randomValue: 0, expectedFish: 1 },
+    { reserved: [2, 5], randomValue: 0.999, expectedFish: 3 },
+  ])(
+    "selects an available fish with $reserved reserved and random value $randomValue",
+    ({ reserved, randomValue, expectedFish }) => {
+      const random = vi.spyOn(Math, "random").mockReturnValue(0);
+      vi.spyOn(Date, "now").mockReturnValue(105_000);
+      const state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
+      const casts = [
+        reserved[0] === undefined
+          ? null
+          : { fish: reserved[0], biteAt: 104_000, expiresAt: 104_800 },
+        null,
+        reserved[1] === undefined
+          ? null
+          : { fish: reserved[1], biteAt: 104_900, expiresAt: 106_000 },
+        null,
+      ];
+      const active = {
+        ...state,
+        phase: "minigame" as const,
+        miniGame: {
+          kind: "fishing" as const,
+          round: 1,
+          startedAt: 100_000,
+          scores: [0, 0, 0, 0],
+          completed: [false, true, true, true],
+          ready: [false, true, true, true],
+          hazardLane: null,
+          fishing: { casts, feedback: [null, null, null, null] },
+          fishingBots: [null, { nextActionAt: 105_000 }, null, null],
+        },
+      };
+      random.mockReturnValueOnce(randomValue);
+      const updated = jamboreeLogic.update(active, { type: "minigameTick", round: 1 }, 0)!;
+      expect(updated.miniGame?.fishing?.casts[1]?.fish).toBe(expectedFish);
+      expect(updated.miniGame?.scores[1]).toBe(0);
+    },
+  );
+
   it("makes bots cast, react to bites, and earn points only through actual catches", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     let state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
-    for (let index = 0; index < 4; index += 1)
-      state = jamboreeLogic.update(state, { type: "roll" }, index)!;
+    for (let index = 0; index < 4; index += 1) state = finishTurn(state, index);
     state = {
       ...state,
       miniGame: {
@@ -286,9 +355,9 @@ describe("Jamboree roll turns", () => {
     now.mockReturnValue(105_250);
     const cast = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
     expect(cast.miniGame?.fishing?.casts[1]).toEqual({
-      fish: 0,
+      fish: 2,
       biteAt: 106_050,
-      expiresAt: 107_550,
+      expiresAt: 106_650,
     });
     expect(cast.miniGame?.scores[1]).toBe(0);
     expect(jamboreeLogic.viewAs(cast, -1)).toEqual(jamboreeLogic.viewAs(cast, 0));
@@ -298,8 +367,8 @@ describe("Jamboree roll turns", () => {
     expect(waiting.miniGame?.scores[1]).toBe(0);
     now.mockReturnValue(106_200);
     const caught = jamboreeLogic.update(waiting, { type: "minigameTick", round: 1 }, 0)!;
-    expect(caught.miniGame?.scores[1]).toBe(1);
-    expect(caught.miniGame?.fishing?.feedback[1]).toEqual({ fish: 0, caught: true, at: 106_200 });
+    expect(caught.miniGame?.scores[1]).toBe(4);
+    expect(caught.miniGame?.fishing?.feedback[1]).toEqual({ fish: 2, caught: true, at: 106_200 });
     expect(caught.miniGame?.fishing?.casts[1]).toBeNull();
     const repeat = jamboreeLogic.update(caught, { type: "minigameTick", round: 1 }, 0)!;
     expect(repeat.miniGame?.scores).toEqual(caught.miniGame?.scores);
@@ -317,11 +386,10 @@ describe("Jamboree roll turns", () => {
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     let state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
-    for (let index = 0; index < 4; index += 1)
-      state = jamboreeLogic.update(state, { type: "roll" }, index)!;
+    for (let index = 0; index < 4; index += 1) state = finishTurn(state, index);
     state = { ...state, miniGame: { ...state.miniGame!, kind: "fishing", scores: [0, 7, 0, 0] } };
     now.mockReturnValue(105_000);
-    random.mockReturnValue(0.999);
+    random.mockReturnValue(0.999).mockReturnValueOnce(0.5);
     const cast = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
     expect(cast.miniGame?.scores[1]).toBe(7);
     expect(cast.miniGame?.fishing?.casts[1]?.fish).toBe(5);
@@ -336,17 +404,17 @@ describe("Jamboree roll turns", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     let state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
     for (let index = 0; index < 3; index += 1) {
-      state = jamboreeLogic.update(state, { type: "roll" }, index)!;
+      state = finishTurn(state, index);
     }
     random.mockReturnValueOnce(0).mockReturnValueOnce(0.4).mockReturnValue(0);
-    state = jamboreeLogic.update(state, { type: "roll" }, 3)!;
+    state = finishTurn(state, 3);
     expect(state.miniGame?.kind).toBe("fishing");
     expect(state.miniGame?.scores).toEqual([0, 0, 0, 0]);
     now.mockReturnValue(106_500);
-    const human = jamboreeLogic.update(state, { type: "fishingCast", fish: 1, round: 1 }, 0)!;
-    expect(human.miniGame?.scores[1]).toBe(1);
+    const human = jamboreeLogic.update(state, { type: "fishingCast", fish: 0, round: 1 }, 0)!;
+    expect(human.miniGame?.scores[1]).toBe(4);
     expect(human.miniGame?.fishing?.feedback[1]?.caught).toBe(true);
-    expect(human.miniGame?.fishing?.casts[0]?.fish).toBe(1);
+    expect(human.miniGame?.fishing?.casts[0]?.fish).toBe(0);
     now.mockReturnValue(120_000);
     const result = jamboreeLogic.update(human, { type: "minigameFinish" }, 0)!;
     expect(result.miniGame!.scores[1]).toBeGreaterThan(1);
@@ -384,7 +452,7 @@ describe("Jamboree roll turns", () => {
     now.mockReturnValue(108_000);
     const hit = jamboreeLogic.update(first, { type: "minigameTick", round: 1 }, 0)!;
     expect(hit.miniGame?.lumber?.alive).toEqual([true, false, false, true]);
-    expect(hit.miniGame?.scores).toEqual([1, 0, 0, 1]);
+    expect(hit.miniGame?.scores).toEqual([0, 0, 0, 0]);
     const deadMove = jamboreeLogic.update(hit, { type: "lumberMove", direction: -1, round: 1 }, 1)!;
     expect(deadMove.miniGame?.lumber?.positions[1]).toBe(45);
     expect(jamboreeLogic.viewAs(hit, 0)).toEqual(jamboreeLogic.viewAs(hit, -1));
@@ -392,13 +460,13 @@ describe("Jamboree roll turns", () => {
     const result = jamboreeLogic.update(deadMove, { type: "minigameTick", round: 1 }, 0)!;
     expect(result.phase).toBe("minigame-results");
     expect(result.miniGame?.lumber?.alive).toEqual([false, false, false, true]);
-    expect(result.miniGame?.scores).toEqual([1, 0, 0, 2]);
+    expect(result.miniGame?.scores).toEqual([0, 0, 0, 0]);
     expect(result.players[3].coins).toBe(state.players[3].coins + 10);
     expect(result.players[0].coins).toBe(state.players[0].coins);
     expect(jamboreeLogic.update(result, { type: "minigameTick", round: 1 }, 0)).toEqual(result);
   });
 
-  it("ties simultaneous eliminations and survivors at the deadline", () => {
+  it("awards no winners for simultaneous elimination and rewards survivors at the deadline", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     const started = startMiniGame();
@@ -421,8 +489,16 @@ describe("Jamboree roll turns", () => {
     expect(tie.phase).toBe("minigame-results");
     expect(tie.miniGame?.lumber?.alive).toEqual([false, false, false, false]);
     expect(tie.players.map((player, index) => player.coins - state.players[index].coins)).toEqual([
-      10, 10, 10, 10,
+      0, 0, 0, 0,
     ]);
+    expect(tie.activityLog.slice(-4)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "minigame", result: "loss", playerIndex: 0 }),
+        expect.objectContaining({ type: "minigame", result: "loss", playerIndex: 1 }),
+        expect.objectContaining({ type: "minigame", result: "loss", playerIndex: 2 }),
+        expect.objectContaining({ type: "minigame", result: "loss", playerIndex: 3 }),
+      ]),
+    );
 
     const safe = {
       ...state,
@@ -435,10 +511,23 @@ describe("Jamboree roll turns", () => {
     now.mockReturnValue(120_000);
     const survivors = jamboreeLogic.update(safe, { type: "minigameFinish" }, 0)!;
     expect(survivors.phase).toBe("minigame-results");
-    expect(survivors.miniGame?.scores).toEqual([5, 5, 5, 5]);
+    expect(survivors.miniGame?.scores).toEqual([0, 0, 0, 0]);
     expect(
       survivors.players.map((player, index) => player.coins - safe.players[index].coins),
     ).toEqual([10, 10, 10, 10]);
+
+    const partial = {
+      ...safe,
+      miniGame: {
+        ...safe.miniGame,
+        scores: [0, 50, 0, 40],
+        lumber: { ...safe.miniGame.lumber, alive: [true, false, true, false] },
+      },
+    };
+    const partialResult = jamboreeLogic.update(partial, { type: "minigameFinish" }, 0)!;
+    expect(
+      partialResult.players.map((player, index) => player.coins - partial.players[index].coins),
+    ).toEqual([10, 0, 10, 0]);
   });
 
   it("pushes a chain on contact, eliminates at the edges, and rewards the last survivor", () => {
@@ -631,6 +720,38 @@ describe("Jamboree roll turns", () => {
     expect(intoLog.miniGame?.lumber?.alive[0]).toBe(false);
   });
 
+  it("eliminates players at the visible log edges and rewards both remaining survivors", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    const started = startMiniGame();
+    random.mockReturnValue(0.5);
+    const state = {
+      ...started,
+      miniGame: {
+        ...started.miniGame!,
+        kind: "lumber-tumble" as const,
+        hazardLane: 50,
+        lumber: {
+          positions: [27, 73, 26, 74],
+          horizontalPositions: [60, 60, 60, 60],
+          alive: [true, true, true, true],
+          wave: 0,
+          botsMoved: false,
+        },
+      },
+    };
+    now.mockReturnValue(107_800);
+    const hit = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
+    expect(hit.phase).toBe("minigame");
+    expect(hit.miniGame?.lumber?.alive).toEqual([false, false, true, true]);
+    now.mockReturnValue(120_000);
+    const results = jamboreeLogic.update(hit, { type: "minigameFinish" }, 0)!;
+    expect(results.miniGame?.lumber?.alive).toEqual([false, false, true, true]);
+    expect(
+      results.players.map((player, index) => player.coins - state.players[index].coins),
+    ).toEqual([0, 0, 10, 10]);
+  });
+
   it("converts an in-progress legacy lumber game to continuous positions", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     vi.spyOn(Date, "now").mockReturnValue(100_000);
@@ -659,8 +780,7 @@ describe("Jamboree roll turns", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     let state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
-    for (let index = 0; index < 4; index += 1)
-      state = jamboreeLogic.update(state, { type: "roll" }, index)!;
+    for (let index = 0; index < 4; index += 1) state = finishTurn(state, index);
     state = {
       ...state,
       miniGame: {
@@ -668,7 +788,7 @@ describe("Jamboree roll turns", () => {
         kind: "lumber-tumble",
         hazardLane: 50,
         lumber: {
-          positions: [10, 48, 55, 90],
+          positions: [10, 35, 65, 90],
           alive: [true, true, true, true],
           wave: 0,
           botsMoved: false,
@@ -677,12 +797,11 @@ describe("Jamboree roll turns", () => {
     };
     now.mockReturnValue(106_500);
     const moved = jamboreeLogic.update(state, { type: "minigameTick", round: 1 }, 0)!;
-    expect(moved.miniGame?.lumber?.positions[1]).toBeLessThan(48);
-    expect(moved.miniGame?.lumber?.positions[2]).toBeGreaterThan(55);
+    expect(moved.miniGame?.lumber?.positions.slice(1, 3)).not.toEqual([35, 65]);
     expect(jamboreeLogic.viewAs(moved, -1).miniGame).not.toHaveProperty("botTargetScores");
     now.mockReturnValue(108_000);
     const hit = jamboreeLogic.update(moved, { type: "minigameTick", round: 1 }, 0)!;
-    expect(hit.miniGame?.lumber?.alive.slice(1, 3)).toEqual([true, true]);
+    expect(hit.miniGame?.lumber?.alive.slice(1, 3)).toEqual([true, false]);
   });
 
   it("plans a push to eliminate a player at the edge", () => {
@@ -767,7 +886,7 @@ describe("Jamboree roll turns", () => {
         scores: [0, 0, 0, 0],
         completed: [false, false, false, true],
         ready: [false, false, false, true],
-        hazardLane: 50,
+        hazardLane: 60,
         lumber: {
           positions: [35, 5, 95, 20],
           horizontalPositions: [60, 35, 85, 60],
@@ -967,10 +1086,10 @@ describe("Jamboree roll turns", () => {
     const started = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
     let state = started;
     for (let playerIndex = 0; playerIndex < 3; playerIndex += 1) {
-      state = jamboreeLogic.update(state, { type: "roll" }, playerIndex)!;
+      state = finishTurn(state, playerIndex);
     }
     randomSpy.mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(random);
-    const result = jamboreeLogic.update(state, { type: "roll" }, 3);
+    const result = finishTurn(state, 3);
     expect(result?.miniGame?.kind).toBe("digging");
     expect(result?.miniGame?.scores).toEqual([0, 0, 0, 0]);
     expect(result?.miniGame?.botTargetScores).toEqual([0, score, score, score]);
@@ -981,7 +1100,7 @@ describe("Jamboree roll turns", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     let state = jamboreeLogic.start(1, { ...lobby, botCount: 3 }, [PLAYER_IDS[0]]);
     for (let index = 0; index < 4; index += 1) {
-      state = jamboreeLogic.update(state, { type: "roll" }, index)!;
+      state = finishTurn(state, index);
     }
     expect(state.miniGame?.scores).toEqual([0, 0, 0, 0]);
     expect(jamboreeLogic.viewAs(state, 0).miniGame).not.toHaveProperty("botTargetScores");
@@ -1040,8 +1159,9 @@ describe("Jamboree roll turns", () => {
       type: "jamboree",
       view: {
         lastRoll: 1,
-        currentPlayerIndex: 1,
-        players: expect.arrayContaining([expect.objectContaining({ position: 1, coins: 13 })]),
+        phase: "movement-choice",
+        currentPlayerIndex: 0,
+        players: expect.arrayContaining([expect.objectContaining({ position: 0, coins: 10 })]),
       },
     });
     expect(result?.views.players).toHaveLength(4);
@@ -1050,8 +1170,9 @@ describe("Jamboree roll turns", () => {
         type: "jamboree",
         view: {
           lastRoll: 1,
-          currentPlayerIndex: 1,
-          players: expect.arrayContaining([expect.objectContaining({ position: 1, coins: 13 })]),
+          phase: "movement-choice",
+          currentPlayerIndex: 0,
+          players: expect.arrayContaining([expect.objectContaining({ position: 0, coins: 10 })]),
         },
       });
     }
@@ -1089,12 +1210,35 @@ describe("Jamboree star purchases", () => {
     expect(updated.players[0]).toMatchObject({ coins: 5, stars: 1, position: starPosition });
     expect(updated.starSpaceIndex).not.toBe(starPosition);
     expect(["blue", "red"]).toContain(updated.spaces[updated.starSpaceIndex]?.kind);
-    expect(updated.phase).toBe("turn");
-    expect(updated.currentPlayerIndex).toBe(1);
+    expect(updated.phase).toBe("star-purchase");
+    expect(updated.currentPlayerIndex).toBe(0);
     expect(updated.activityLog.slice(-2)).toEqual([
       { round: 1, playerIndex: 0, type: "coins", change: -20, reason: "star-purchase" },
       { round: 1, playerIndex: 0, type: "star", change: 1, reason: "purchase" },
     ]);
+    expect(jamboreeLogic.update(updated, { type: "roll" }, 0)).toBeNull();
+    expect(jamboreeLogic.update(updated, { type: "finishStarPurchase" }, 0)).toMatchObject({
+      phase: "turn",
+      currentPlayerIndex: 1,
+    });
+  });
+
+  it("waits for the purchase animation before starting the final player's minigame", () => {
+    const state = startGame();
+    const landed = {
+      ...state,
+      phase: "star-choice" as const,
+      currentPlayerIndex: 3,
+      players: state.players.map((player, index) =>
+        index === 3 ? { ...player, position: state.starSpaceIndex, coins: 20 } : player,
+      ),
+    };
+    const bought = jamboreeLogic.update(landed, { type: "buyStar", purchase: true }, 3)!;
+    expect(bought).toMatchObject({ phase: "star-purchase", currentPlayerIndex: 3, miniGame: null });
+    expect(jamboreeLogic.update(bought, { type: "finishStarPurchase" }, 3)).toMatchObject({
+      phase: "minigame",
+      miniGame: { round: 1 },
+    });
   });
 
   it("rejects a star purchase when the player has fewer than 20 coins", () => {

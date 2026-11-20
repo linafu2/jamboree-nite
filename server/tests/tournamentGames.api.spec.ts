@@ -181,6 +181,7 @@ describe("Playing a tournament game", () => {
     await GameRepo.set(gameId, { ...(await GameRepo.get(gameId)), tournamentId });
     const before = (await GameRepo.get(gameId)).state as BoardGameState;
     const mover = before.currentPlayerIndex;
+    expect(before.phase).toBe("turn");
 
     await socketMakeMove(
       { id: "tournament-preview-socket" } as GameServerSocket,
@@ -195,8 +196,12 @@ describe("Playing a tournament game", () => {
     expect(update?.room).toBe(`tournament:${tournamentId}`);
     const { game } = update!.payload as { game: TournamentGamePreview };
     expect(game.gameId).toBe(gameId);
-    expect(game.seats[mover].position).toBe(after.players[mover].position);
-    expect(game.seats[mover].position).not.toBe(before.players[mover].position);
+    // A roll first asks which way to move, so the move itself changed the game's phase
+    expect(after.phase).not.toBe(before.phase);
+    // The preview matches the game as it is after the move
+    expect(game.seats.map(({ position }) => position)).toEqual(
+      after.players.map(({ position }) => position),
+    );
 
     // The leaderboard goes to the live lobby too, after the game's preview
     const events = emitted.map(({ event }) => event);

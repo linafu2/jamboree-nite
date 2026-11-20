@@ -2,10 +2,89 @@ import { describe, expect, it } from "vitest";
 import { GameRepo } from "../../src/repository.ts";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import { createUser } from "../../src/services/user.service.ts";
-import { createGame, joinGame, startGame, updateGame } from "../../src/services/game.service.ts";
+import {
+  createGame,
+  joinGame,
+  runBotTurn,
+  startGame,
+  updateGame,
+} from "../../src/services/game.service.ts";
 import { jamboreeLogic } from "../../src/games/jamboree.ts";
 
 describe("Jamboree lobby", () => {
+  it("broadcasts and executes a bot's affordable backward star choice", async () => {
+    const host = await getUserByUsername("user0");
+    if (!host) throw new Error("Missing test host");
+    const game = await createGame(host, "jamboree", new Date(), {
+      rounds: 5,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 3,
+    });
+    await startGame(game.gameId, host);
+    const record = await GameRepo.get(game.gameId);
+    const state = jamboreeLogic.start(
+      1,
+      {
+        rounds: 5,
+        boardLayoutId: "classic",
+        characterIds: [null, null, null, null],
+        botCount: 3,
+      },
+      [host.userId],
+    );
+    record.state = {
+      ...state,
+      phase: "movement-choice",
+      currentPlayerIndex: 1,
+      lastRoll: 1,
+      starSpaceIndex: 23,
+      players: state.players.map((player, index) =>
+        index === 1 ? { ...player, coins: 17 } : player,
+      ),
+    };
+    await GameRepo.set(game.gameId, record);
+    const selected = await runBotTurn(game.gameId);
+    expect(selected?.watchers).toMatchObject({
+      type: "jamboree",
+      view: { phase: "movement-choice", selectedDirection: -1 },
+    });
+    const moved = await runBotTurn(game.gameId);
+    expect(moved?.watchers).toMatchObject({
+      type: "jamboree",
+      view: {
+        phase: "landing",
+        players: [
+          expect.anything(),
+          expect.objectContaining({ position: 23, coins: 20 }),
+          expect.anything(),
+          expect.anything(),
+        ],
+      },
+    });
+    await runBotTurn(game.gameId);
+    const purchased = await runBotTurn(game.gameId);
+    expect(purchased?.watchers).toMatchObject({
+      type: "jamboree",
+      view: {
+        phase: "star-purchase",
+        players: [
+          expect.anything(),
+          expect.objectContaining({ position: 23, coins: 0, stars: 1 }),
+          expect.anything(),
+          expect.anything(),
+        ],
+      },
+    });
+    await expect(updateGame(game.gameId, host, { type: "finishStarPurchase" })).rejects.toThrow(
+      "Presentation is advanced by the server",
+    );
+    expect((await runBotTurn(game.gameId))?.watchers).toMatchObject({
+      type: "jamboree",
+      view: { phase: "turn", currentPlayerIndex: 2 },
+    });
+  });
+
   it("keeps four joined players in the lobby until the host starts", async () => {
     const users = await Promise.all(
       ["user0", "user1", "user2", "user3"].map(async (username) => {
