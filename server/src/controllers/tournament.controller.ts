@@ -1,4 +1,5 @@
 import {
+  type TournamentGamePreview,
   type TournamentInfo,
   type TournamentInviteInfo,
   withAuth,
@@ -11,6 +12,7 @@ import {
   zTournamentSettings,
 } from "@gamenite/shared";
 import { z } from "zod";
+import { getTournamentGamePreviews } from "../services/tournamentGames.service.ts";
 import {
   createTournament,
   deleteTournament,
@@ -104,6 +106,20 @@ export const getById: RestAPI<TournamentInfo, { id: string }> = async (req, res)
   }
 
   res.send(tournament);
+};
+
+/**
+ * Handle GET requests to `/api/tournament/:id/games`: the board games being
+ * played as part of the tournament, for its live lobby's tournament preview.
+ * Like the tournament itself, anyone can see them.
+ */
+export const getGames: RestAPI<TournamentGamePreview[], { id: string }> = async (req, res) => {
+  const tournament = await getTournamentById(req.params.id);
+  if (!tournament) {
+    res.status(404).send({ error: "Tournament not found" });
+    return;
+  }
+  res.send(await getTournamentGamePreviews(req.params.id));
 };
 
 /**

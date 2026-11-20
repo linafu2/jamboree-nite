@@ -8,13 +8,7 @@ import type { GameProps } from "../util/types.ts";
 import JamboreeMiniGame from "./JamboreeMiniGame.tsx";
 import JamboreeFinale from "./JamboreeFinale.tsx";
 import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
-
-function getSpaceGridPosition(index: number) {
-  if (index < 8) return { gridColumn: index + 1, gridRow: 1 };
-  if (index < 12) return { gridColumn: 8, gridRow: index - 6 };
-  if (index < 20) return { gridColumn: 20 - index, gridRow: 6 };
-  return { gridColumn: 1, gridRow: 25 - index };
-}
+import { getSpaceGridPosition } from "./jamboreeBoardLayout.ts";
 
 export default function JamboreeGame({
   view,

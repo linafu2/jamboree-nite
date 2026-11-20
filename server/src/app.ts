@@ -66,6 +66,7 @@ app.use(
         .get("/invite/:inviteId/tournament", tournament.getInviteTournament)
         .get("/list", tournament.getList)
         .get("/:id", tournament.getById)
+        .get("/:id/games", tournament.getGames)
         .post("/:id/edit", tournament.postByIdEdit)
         .post("/:id/delete", tournament.postByIdDelete)
         .post("/:id/join", tournament.postByIdJoin)

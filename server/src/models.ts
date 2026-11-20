@@ -77,6 +77,8 @@ export interface CommentRecord {
  * - `startedAt`: when the game started, if it has
  * - `completedAt`: when the game finished, if it has
  * - `createdBy`: user id of the person who created the game
+ * - `tournamentId`: the tournament the game is part of, if any. Nothing sets
+ *   this yet; it is for when tournaments launch their games
  */
 export interface GameRecord {
   type: GameKey;
@@ -89,6 +91,7 @@ export interface GameRecord {
   startedAt?: DateISO;
   completedAt?: DateISO;
   createdBy: RecordId; // References User records
+  tournamentId?: RecordId; // References Tournament records, for games played in a tournament
 }
 
 /**

@@ -187,6 +187,7 @@ returns the last page.
 | `/:id/leave-request/elect`     | POST   | Host or cohost elects a waitlisted player to take an open spot                         |
 | `/:id/leave-request/bot`       | POST   | Host or cohost gives an open spot to an AI bot                                         |
 | `/invite/:inviteId/tournament` | GET    | Which tournament an invite link is for                                                 |
+| `/:id/games`                   | GET    | The tournament preview of each board game being played in the tournament               |
 
 ### Websockets
 
@@ -708,9 +709,17 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   invite links, and the waiting room URL all go there, and anyone with the
   waiting room open is moved there when the start time arrives. Before the
   start, the live lobby sends visitors back to the waiting room.
-- The live lobby shows the tournament's name, hosts, start time, contestants
-  (with bots, and an "asked to leave" tag), open spots, and the waitlist. It
-  is a first version, to grow once tournaments run their games.
+- On the left, the live lobby shows the tournament's name, hosts, start time,
+  and the **tournament preview**: a live map of each board game being played
+  in the tournament, with a numbered token for each contestant on the space
+  they're on, the star, the game round, and each seat's stars and coins. Dummy
+  Jamboree games have no board, so they show the scores only. The preview
+  updates live as the games are played. Tournaments don't launch games yet, so
+  for now it says that games will appear once the first round begins. Games
+  are linked to their tournament by the game's `tournamentId`.
+- On the right are the contestants (with bots, and an "asked to leave" tag),
+  the waitlist, and the open spots. A leaderboard preview will go under the
+  tournament preview.
 
 #### Leaving After the Lineup Locks
 

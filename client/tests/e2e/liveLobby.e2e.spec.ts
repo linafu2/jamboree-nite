@@ -105,9 +105,10 @@ async function openLive(browser: Browser, user: typeof host, tournamentId: strin
   return page;
 }
 
-const side = (page: Page) => page.getByRole("complementary", { name: "Leaving and replacements" });
+const side = (page: Page) => page.getByRole("complementary", { name: "Contestants and waitlist" });
 const contestants = (page: Page) => page.getByRole("region", { name: /^Contestants/ });
 const openSpots = (page: Page) => page.getByRole("region", { name: "Open spots" });
+const preview = (page: Page) => page.getByRole("region", { name: "Tournament preview" });
 
 test.describe("The live lobby", () => {
   test("replaces the waiting room once the tournament starts, with bots labelled", async ({
@@ -129,6 +130,26 @@ test.describe("The live lobby", () => {
       await expect(contestants(page).getByText(bot)).toBeVisible();
     }
     await expect(contestants(page).getByText("AI player")).toHaveCount(3);
+    await page.close();
+  });
+
+  test("shows the tournament preview on the left, and the contestants beside it", async ({
+    browser,
+    request,
+  }) => {
+    const { tournamentId } = await startedTournament(request, 2, [player]);
+    const page = await openLive(browser, player, tournamentId);
+
+    // No games have been launched yet, so the preview says what will appear
+    await expect(preview(page)).toContainText("Games will appear here once the first round begins");
+    await expect(side(page).getByRole("region", { name: /^Contestants/ })).toBeVisible();
+    await expect(side(page).getByRole("region", { name: "Waitlist" })).toBeVisible();
+    await expect(side(page).getByRole("region", { name: "Tournament preview" })).toHaveCount(0);
+
+    // The preview comes first, with the contestants to its right
+    const previewBox = (await preview(page).boundingBox())!;
+    const contestantsBox = (await contestants(page).boundingBox())!;
+    expect(contestantsBox.x).toBeGreaterThan(previewBox.x + previewBox.width - 1);
     await page.close();
   });
 

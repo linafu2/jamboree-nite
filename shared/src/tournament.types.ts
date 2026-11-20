@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { type BoardGameRoundCount, zBoardGameRoundCount } from "./games/boardGame.types.ts";
+import {
+  type BoardGameCharacterId,
+  type BoardGameRoundCount,
+  type BoardGameSpace,
+  zBoardGameRoundCount,
+} from "./games/boardGame.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 
 /**
@@ -271,3 +276,40 @@ export const zTournamentReplacementElection = z.object({
   requestId: z.string().min(1),
   username: z.string().min(1),
 });
+
+/**
+ * One seat in a tournament game, as the live lobby's tournament preview shows it.
+ * - `user`: the player in the seat, or null for an AI bot
+ * - `characterId`: the seat's character, in games that have them
+ * - `position`: the board space the seat is on, in games with a board
+ * - `stars`, `coins`: the seat's score so far
+ */
+export interface TournamentGameSeat {
+  user: SafeUserInfo | null;
+  characterId: BoardGameCharacterId | null;
+  position: number | null;
+  stars: number;
+  coins: number;
+}
+
+/**
+ * A board game being played as part of a tournament, as the live lobby's
+ * tournament preview shows it: its board, where each seat is, and the score.
+ * - `gameId`: the game
+ * - `type`: which board game it is
+ * - `round`, `totalRounds`: the game round being played, and how many there are
+ * - `done`: whether the game has finished
+ * - `spaces`: the board's spaces, or null for a game without a board
+ * - `starSpaceIndex`: the space the star is on, or null for a game without a board
+ * - `seats`: each seat, in seat order
+ */
+export interface TournamentGamePreview {
+  gameId: string;
+  type: "jamboree" | "jamboreeDummy";
+  round: number;
+  totalRounds: number;
+  done: boolean;
+  spaces: BoardGameSpace[] | null;
+  starSpaceIndex: number | null;
+  seats: TournamentGameSeat[];
+}
