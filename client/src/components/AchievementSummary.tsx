@@ -21,7 +21,7 @@ export default function AchievementSummary({
       <div className="smallAndGray">
         {unlockedCount} of {achievements.length} unlocked
       </div>
-      <ul className="plainList">
+      <ul className="plainList" aria-label="Catalog achievements">
         {achievements.map(({ definition, progress }) => {
           const unlocked = progress.unlockedAt !== null;
           const { target } = definition.condition;

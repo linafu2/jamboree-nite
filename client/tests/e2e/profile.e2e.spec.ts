@@ -51,8 +51,10 @@ test.describe("The profile overview", () => {
 
   test("should show unlocked and locked achievements with progress", async ({ page }) => {
     const achievements = page.getByRole("region", { name: "Achievements" });
+    // Only the catalog's achievements, not the tournament badges listed after them
+    const catalog = achievements.getByRole("list", { name: "Catalog achievements" });
     await expect(achievements.getByText("3 of 6 unlocked")).toBeVisible();
-    await expect(achievements.getByRole("listitem")).toHaveText([
+    await expect(catalog.getByRole("listitem")).toHaveText([
       /First Win/,
       /Hot Streak/,
       /Veteran/,
@@ -61,7 +63,7 @@ test.describe("The profile overview", () => {
       /Customizer/,
     ]);
 
-    const item = (name: string) => achievements.getByRole("listitem").filter({ hasText: name });
+    const item = (name: string) => catalog.getByRole("listitem").filter({ hasText: name });
     await expect(item("First Win")).toContainText("Win 1 match.");
     await expect(item("First Win")).toContainText("Unlocked");
     await expect(item("First Win")).toContainText("1/1");
