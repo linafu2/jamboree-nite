@@ -37,8 +37,8 @@ export default function NewGame() {
             </select>
           </label>
           <label>
-            AI bots
-            <select aria-label="Number of AI bots" value={botCount} onChange={handleBotCountChange}>
+            Bots
+            <select aria-label="Number of bots" value={botCount} onChange={handleBotCountChange}>
               <option value={0}>No bots</option>
               <option value={1}>1 bot</option>
               <option value={2}>2 bots</option>

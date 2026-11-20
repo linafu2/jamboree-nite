@@ -108,6 +108,7 @@ export default function GamePanel({
             userPlayerIndex={userPlayerIndex}
             players={players}
             view={view}
+            isHost={isHost}
           />
         </div>
       ) : (

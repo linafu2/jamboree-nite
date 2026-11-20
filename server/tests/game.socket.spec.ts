@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BoardGameState } from "@gamenite/shared";
+import {
+  BOARD_GAME_BOT_CHOICE_DELAY_MS,
+  BOARD_GAME_BOT_ACTION_DELAY_MS,
+  BOARD_GAME_DIRECTION_REVEAL_MS,
+  BOARD_GAME_LANDING_DELAY_MS,
+  BOARD_GAME_STAR_PURCHASE_ANIMATION_MS,
+  type BoardGameState,
+} from "@gamenite/shared";
 import type { GameServer, GameServerSocket } from "../src/types.ts";
 import { logSocketError } from "../src/controllers/socket.controller.ts";
 import { socketMakeMove } from "../src/controllers/game.controller.ts";
@@ -28,6 +35,7 @@ const lobby = {
 const socket = { id: "jamboree-test-socket" } as GameServerSocket;
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.mocked(logSocketError).mockClear();
 });
@@ -60,7 +68,15 @@ describe("Jamboree socket moves", () => {
         payload: { gameId: game.gameId, move: { type: "roll" } },
       });
 
-    await submitRoll(0);
+    const acknowledge = vi.fn();
+    await handleMove(
+      {
+        auth: PLAYER_CREDENTIALS[0],
+        payload: { gameId: game.gameId, move: { type: "roll" } },
+      },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(true);
 
     expect(broadcasts).toHaveLength(5);
     const firstRollViews = broadcasts.map(
@@ -80,8 +96,9 @@ describe("Jamboree socket moves", () => {
       forPlayer: false,
       view: {
         lastRoll: 1,
-        currentPlayerIndex: 1,
-        players: expect.arrayContaining([expect.objectContaining({ position: 1, coins: 13 })]),
+        phase: "movement-choice",
+        currentPlayerIndex: 0,
+        players: expect.arrayContaining([expect.objectContaining({ position: 0, coins: 10 })]),
       },
     });
     for (const [index, playerId] of gameRecord.players.entries()) {
@@ -91,28 +108,66 @@ describe("Jamboree socket moves", () => {
         forPlayer: true,
         view: {
           lastRoll: 1,
-          currentPlayerIndex: 1,
-          players: expect.arrayContaining([expect.objectContaining({ position: 1, coins: 13 })]),
+          phase: "movement-choice",
+          currentPlayerIndex: 0,
+          players: expect.arrayContaining([expect.objectContaining({ position: 0, coins: 10 })]),
         },
       });
     }
 
-    await submitRoll(0);
+    await handleMove(
+      {
+        auth: PLAYER_CREDENTIALS[0],
+        payload: { gameId: game.gameId, move: { type: "roll" } },
+      },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(false);
     expect(broadcasts).toHaveLength(5);
     expect(logSocketError).toHaveBeenCalledOnce();
 
     vi.mocked(logSocketError).mockClear();
-    await submitRoll(1);
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    await handleMove({
+      auth: PLAYER_CREDENTIALS[0],
+      payload: { gameId: game.gameId, move: { type: "chooseDirection", direction: 1 } },
+    });
     expect(broadcasts).toHaveLength(10);
+    for (const { payload } of broadcasts.slice(5)) {
+      expect(payload).toMatchObject({
+        view: {
+          phase: "movement-choice",
+          selectedDirection: 1,
+          players: expect.arrayContaining([expect.objectContaining({ position: 0, coins: 10 })]),
+        },
+      });
+    }
+    await handleMove(
+      {
+        auth: PLAYER_CREDENTIALS[0],
+        payload: { gameId: game.gameId, move: { type: "finishDirection" } },
+      },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(false);
+    vi.mocked(logSocketError).mockClear();
+    await vi.advanceTimersByTimeAsync(BOARD_GAME_DIRECTION_REVEAL_MS - 1);
+    expect(broadcasts).toHaveLength(10);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(broadcasts).toHaveLength(15);
+    expect(broadcasts[10].payload).toMatchObject({ view: { phase: "landing" } });
+    await vi.advanceTimersByTimeAsync(BOARD_GAME_LANDING_DELAY_MS);
+    await submitRoll(1);
+    expect(broadcasts).toHaveLength(25);
     expect(logSocketError).not.toHaveBeenCalled();
-    const secondRoll = broadcasts[5]?.payload as {
+    const secondRoll = broadcasts[20]?.payload as {
       view: { currentPlayerIndex: number; activityLog: { playerIndex: number; type: string }[] };
     };
-    expect(secondRoll.view.currentPlayerIndex).toBe(2);
-    expect(secondRoll.view.activityLog.at(-3)).toMatchObject({ playerIndex: 1, type: "roll" });
+    expect(secondRoll.view.currentPlayerIndex).toBe(1);
+    expect(secondRoll.view.activityLog.at(-1)).toMatchObject({ playerIndex: 1, type: "roll" });
   });
 
-  it("runs all consecutive bot turns after the host rolls", async () => {
+  it("broadcasts each paced bot roll and movement before starting the minigame", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const broadcasts: { room: string; event: string; payload: unknown }[] = [];
     const io = {
@@ -128,14 +183,55 @@ describe("Jamboree socket moves", () => {
     });
     await startGame(game.gameId, host);
 
-    await socketMakeMove(
-      socket,
-      io,
-    )({
+    const handleMove = socketMakeMove(socket, io);
+    await handleMove({
       auth: PLAYER_CREDENTIALS[0],
       payload: { gameId: game.gameId, move: { type: "roll" } },
     });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    await handleMove({
+      auth: PLAYER_CREDENTIALS[0],
+      payload: { gameId: game.gameId, move: { type: "chooseDirection", direction: 1 } },
+    });
+    await vi.advanceTimersByTimeAsync(BOARD_GAME_DIRECTION_REVEAL_MS);
 
+    for (let botIndex = 1; botIndex <= 3; botIndex += 1) {
+      await vi.advanceTimersByTimeAsync(BOARD_GAME_LANDING_DELAY_MS);
+      await vi.advanceTimersByTimeAsync(BOARD_GAME_BOT_ACTION_DELAY_MS);
+      const rolled = broadcasts.filter(({ room }) => room === game.gameId).at(-1)?.payload as {
+        view: BoardGameState;
+      };
+      expect(rolled.view).toMatchObject({
+        phase: "movement-choice",
+        currentPlayerIndex: botIndex,
+        lastRoll: 1,
+      });
+      const playerRoll = broadcasts
+        .filter(({ room }) => room === `${game.gameId}-${host.userId}`)
+        .at(-1)?.payload as { view: BoardGameState };
+      expect(playerRoll.view).toEqual(rolled.view);
+      expect(rolled.view.players[botIndex].position).toBe(0);
+      await vi.advanceTimersByTimeAsync(BOARD_GAME_BOT_CHOICE_DELAY_MS - 1);
+      expect(broadcasts.filter(({ room }) => room === game.gameId).at(-1)?.payload).toBe(rolled);
+      await vi.advanceTimersByTimeAsync(1);
+      const selected = broadcasts.filter(({ room }) => room === game.gameId).at(-1)?.payload as {
+        view: BoardGameState;
+      };
+      expect(selected.view).toMatchObject({
+        phase: "movement-choice",
+        currentPlayerIndex: botIndex,
+        selectedDirection: 1,
+      });
+      expect(selected.view.players[botIndex].position).toBe(0);
+      await vi.advanceTimersByTimeAsync(BOARD_GAME_BOT_ACTION_DELAY_MS);
+      const moved = broadcasts.filter(({ room }) => room === game.gameId).at(-1)?.payload as {
+        view: BoardGameState;
+      };
+      expect(moved.view.players[botIndex].position).toBe(1);
+      expect(moved.view.phase).toBe("landing");
+    }
+
+    await vi.advanceTimersByTimeAsync(BOARD_GAME_LANDING_DELAY_MS);
     expect(logSocketError).not.toHaveBeenCalled();
     const finalWatcherUpdate = broadcasts.filter(({ room }) => room === game.gameId).at(-1)
       ?.payload as {
@@ -189,6 +285,7 @@ describe("Jamboree socket moves", () => {
     record.state = state;
     await GameRepo.set(game.gameId, record);
 
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     await socketMakeMove(
       socket,
       io,
@@ -206,11 +303,24 @@ describe("Jamboree socket moves", () => {
       };
     };
     expect(watcherUpdate.view).toMatchObject({
-      currentPlayerIndex: 1,
+      phase: "star-purchase",
+      currentPlayerIndex: 0,
       players: expect.arrayContaining([expect.objectContaining({ coins: 0, stars: 1 })]),
     });
     expect(watcherUpdate.view.starSpaceIndex).not.toBe(oldStarSpace);
     expect(["blue", "red"]).toContain(state.spaces[watcherUpdate.view.starSpaceIndex]?.kind);
     expect(broadcasts).toHaveLength(5);
+    for (const { payload } of broadcasts) {
+      expect(payload).toMatchObject({
+        view: { phase: "star-purchase", currentPlayerIndex: 0 },
+      });
+    }
+    await vi.advanceTimersByTimeAsync(BOARD_GAME_STAR_PURCHASE_ANIMATION_MS - 1);
+    expect(broadcasts).toHaveLength(5);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(broadcasts).toHaveLength(10);
+    expect(broadcasts[5].payload).toMatchObject({
+      view: { phase: "turn", currentPlayerIndex: 1 },
+    });
   });
 });

@@ -1,4 +1,6 @@
 .confirmDialog {
+  /* reset.css zeroes every margin, which undoes the browser's centering of modals */
+  margin: auto;
   max-width: min(26rem, calc(100vw - 2rem));
   padding: 1.5rem;
   border: 1px solid var(--gray-foreground);

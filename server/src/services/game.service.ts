@@ -3,6 +3,8 @@ import {
   type GameInfo,
   type GameKey,
   type TaggedGameView,
+  BOARD_GAME_STAR_COST,
+  zBoardGameAction,
 } from "@gamenite/shared";
 import { activityKey, recordGameActivities } from "./activity.service.ts";
 import { createChat } from "./chat.service.ts";
@@ -10,7 +12,7 @@ import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
 import { nimGameService } from "../games/nim.ts";
 import { guessGameService } from "../games/guess.ts";
-import { jamboreeGameService } from "../games/jamboree.ts";
+import { chooseBotDirection, jamboreeGameService } from "../games/jamboree.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
 import { type GameRecord } from "../models.ts";
 import { ActivityRepo, GameRepo } from "../repository.ts";
@@ -22,6 +24,24 @@ export const gameServices: { [key in GameKey]: GameServicer } = {
   guess: guessGameService,
   jamboree: jamboreeGameService,
 };
+
+const gameUpdateQueue = new Map<string, Promise<void>>();
+
+async function serializeGameUpdate<T>(gameId: string, update: () => Promise<T>): Promise<T> {
+  const previous = gameUpdateQueue.get(gameId);
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  gameUpdateQueue.set(gameId, current);
+  try {
+    if (previous) await previous;
+    return await update();
+  } finally {
+    release();
+    if (gameUpdateQueue.get(gameId) === current) gameUpdateQueue.delete(gameId);
+  }
+}
 
 /**
  * Expand a stored game
@@ -219,6 +239,10 @@ export async function recordUnrecordedGames(): Promise<number> {
  * @throws if the game id or move is not valid
  */
 export async function updateGame(gameId: string, user: UserWithId, move: unknown) {
+  return serializeGameUpdate(gameId, () => applyGameMove(gameId, user, move));
+}
+
+async function applyGameMove(gameId: string, user: UserWithId, move: unknown) {
   const game = await GameRepo.find(gameId);
   if (!game) throw new Error(`user ${user.username} acted on an invalid game`);
   if (!game.state) {
@@ -227,6 +251,20 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
   const playerIndex = game.players.findIndex((userId) => userId === user.userId);
   if (playerIndex < 0) {
     throw new Error(`user ${user.username} made a move in a game they weren't playing`);
+  }
+  if (game.type === "jamboree") {
+    const action = zBoardGameAction.safeParse(move);
+    if (
+      action.success &&
+      (action.data.type === "finishLanding" ||
+        action.data.type === "finishStarPurchase" ||
+        action.data.type === "finishDirection")
+    ) {
+      throw new Error("Presentation is advanced by the server");
+    }
+    if (action.success && action.data.type === "finaleAdvance" && game.createdBy !== user.userId) {
+      throw new Error(`user ${user.username} cannot advance a finale they do not host`);
+    }
   }
   const result = gameServices[game.type].update(game.state, move, playerIndex, game.players);
   if (!result) throw new Error(`user ${user.username} made an invalid move in ${game.type}`);
@@ -251,41 +289,54 @@ export async function updateGame(gameId: string, user: UserWithId, move: unknown
 }
 
 /**
- * Run consecutive Jamboree bot turns through the same game service used by
- * human moves. Bot identities never enter the authenticated-player list.
+ * Apply one Jamboree bot action through the same game service used by humans.
  */
-export async function runBotTurns(gameId: string): Promise<GameViewUpdates[]> {
+export async function runBotTurn(gameId: string): Promise<GameViewUpdates | null> {
+  return serializeGameUpdate(gameId, () => applyBotTurn(gameId));
+}
+
+async function applyBotTurn(gameId: string): Promise<GameViewUpdates | null> {
   const game = await GameRepo.find(gameId);
-  if (!game?.state || game.type !== "jamboree") return [];
+  if (!game?.state || game.type !== "jamboree") return null;
 
   const service = gameServices[game.type];
-  const updates: GameViewUpdates[] = [];
-  while (true) {
-    const view = service.view(game.state, -1);
-    if (view.type !== "jamboree") break;
-
-    const botIndex = view.view.currentPlayerIndex;
-    const botPlayer = view.view.players[botIndex];
-    if (!botPlayer?.isBot) break;
-
-    const move =
-      view.view.phase === "turn"
-        ? { type: "roll" }
-        : view.view.phase === "star-choice"
-          ? { type: "buyStar", purchase: botPlayer.coins >= 20 }
-          : null;
-    if (!move) break;
-
-    const result = service.update(game.state, move, botIndex, game.players);
-    if (!result) break;
-
-    game.state = result.state;
-    game.done = game.done || result.done;
-    await GameRepo.set(gameId, game);
-    updates.push(result.views);
-  }
-
-  return updates;
+  const view = service.view(game.state, -1);
+  if (view.type !== "jamboree") return null;
+  const botIndex = view.view.currentPlayerIndex;
+  const botPlayer = view.view.players[botIndex];
+  if (
+    !botPlayer ||
+    (view.view.phase !== "landing" &&
+      view.view.phase !== "star-purchase" &&
+      !(
+        view.view.phase === "movement-choice" &&
+        view.view.selectedDirection !== null &&
+        view.view.selectedDirection !== undefined
+      ) &&
+      !botPlayer.isBot)
+  )
+    return null;
+  const move =
+    view.view.phase === "landing"
+      ? { type: "finishLanding" }
+      : view.view.phase === "star-purchase"
+        ? { type: "finishStarPurchase" }
+        : view.view.phase === "turn"
+          ? { type: "roll" }
+          : view.view.phase === "movement-choice"
+            ? view.view.selectedDirection === undefined || view.view.selectedDirection === null
+              ? { type: "botSelectDirection", direction: chooseBotDirection(view.view) }
+              : { type: "finishDirection" }
+            : view.view.phase === "star-choice"
+              ? { type: "buyStar", purchase: botPlayer.coins >= BOARD_GAME_STAR_COST }
+              : null;
+  if (!move) return null;
+  const result = service.update(game.state, move, botIndex, game.players);
+  if (!result) throw new Error(`Could not apply bot action in game ${gameId}`);
+  game.state = result.state;
+  game.done = game.done || result.done;
+  await GameRepo.set(gameId, game);
+  return result.views;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AchievementStatus } from "./achievement.types.ts";
+import { type AchievementStatus, type EligibleCustomization } from "./achievement.types.ts";
 import { type ActivityInfo } from "./activity.types.ts";
 import { type StatisticsInfo } from "./statistics.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
@@ -52,6 +52,8 @@ export interface ProfileDetails {
  * - `details`: their bio, avatar, and customization
  * - `statistics`: their statistics summary
  * - `achievements`: the full catalog with their progress on each
+ * - `eligible`: the titles, badges, and showcase items their unlocked achievements
+ * let them show. `details.customization` never contains anything that is not in here
  * - `recentActivity`: their most recently completed activities, newest first
  */
 export interface ProfileInfo {
@@ -59,6 +61,7 @@ export interface ProfileInfo {
   details: ProfileDetails;
   statistics: StatisticsInfo;
   achievements: AchievementStatus[];
+  eligible: EligibleCustomization;
   recentActivity: ActivityInfo[];
 }
 

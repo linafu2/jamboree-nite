@@ -17,23 +17,33 @@ function PlayerResults({
   users,
   action,
   onPick,
+  isPicked = () => false,
 }: {
   users: SafeUserInfo[];
   action: string;
   onPick: (user: SafeUserInfo) => void;
+  isPicked?: (user: SafeUserInfo) => boolean;
 }) {
   return (
     <ul className="playerResults">
-      {users.map((user) => (
-        <li key={user.username}>
-          <span>
-            {user.display} <span className="smallAndGray">@{user.username}</span>
-          </span>
-          <button type="button" className="pillButton" onClick={() => onPick(user)}>
-            {action}
-          </button>
-        </li>
-      ))}
+      {users.map((user) => {
+        const picked = isPicked(user);
+        return (
+          <li key={user.username}>
+            <span>
+              {user.display} <span className="smallAndGray">@{user.username}</span>
+            </span>
+            <button
+              type="button"
+              className="pillButton"
+              disabled={picked}
+              onClick={() => onPick(user)}
+            >
+              {picked ? "Invited ✓" : action}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -41,6 +51,8 @@ function PlayerResults({
 export default function NewTournament() {
   const form = useNewTournamentForm();
   const { settings, coHostSearch, inviteSearch } = form;
+  const isInvited = (user: SafeUserInfo) =>
+    form.invited.some(({ username }) => username === user.username);
 
   return (
     <form className="content newTournament" onSubmit={(e) => void form.handleSubmit(e)}>
@@ -116,6 +128,14 @@ export default function NewTournament() {
               </button>
               <button
                 type="button"
+                className={`pillButton ${form.showGroups ? "selected" : ""}`}
+                aria-pressed={form.showGroups}
+                onClick={() => void form.toggleGroups()}
+              >
+                Groups
+              </button>
+              <button
+                type="button"
                 className="pillButton"
                 onClick={() => void form.inviteByUsername()}
               >
@@ -124,7 +144,12 @@ export default function NewTournament() {
             </div>
           </div>
           {inviteSearch.err && <p className="error-message">{inviteSearch.err}</p>}
-          <PlayerResults users={inviteSearch.results} action="Invite" onPick={form.invite} />
+          <PlayerResults
+            users={inviteSearch.results}
+            action="Invite"
+            onPick={form.invite}
+            isPicked={isInvited}
+          />
 
           {form.showFriends &&
             (form.friends === null ? (
@@ -132,7 +157,41 @@ export default function NewTournament() {
             ) : form.friends.length === 0 ? (
               <p className="smallAndGray">You don't have any friends to invite yet.</p>
             ) : (
-              <PlayerResults users={form.friends} action="Invite" onPick={form.invite} />
+              <PlayerResults
+                users={form.friends}
+                action="Invite"
+                onPick={form.invite}
+                isPicked={isInvited}
+              />
+            ))}
+
+          {form.showGroups &&
+            (form.groups === null ? (
+              <p className="smallAndGray">Loading groups…</p>
+            ) : form.groups.length === 0 ? (
+              <p className="smallAndGray">You aren't in any group chats yet.</p>
+            ) : (
+              <ul className="playerResults">
+                {form.groups.map((group) => {
+                  const picked = form.invitedGroups.some(({ chatId }) => chatId === group.chatId);
+                  return (
+                    <li key={group.chatId}>
+                      <span>
+                        {group.title}{" "}
+                        <span className="smallAndGray">{group.members.length + 1} members</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="pillButton"
+                        disabled={picked}
+                        onClick={() => form.inviteGroup(group)}
+                      >
+                        {picked ? "Invited ✓" : "Invite"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             ))}
 
           <div className="tournamentField">
@@ -160,10 +219,37 @@ export default function NewTournament() {
               </ul>
             )}
           </div>
+          {form.invitedGroups.length > 0 && (
+            <div className="tournamentField">
+              <span>Invited groups:</span>
+              <ul className="tournamentList">
+                {form.invitedGroups.map((group) => (
+                  <li key={group.chatId}>
+                    {group.title}
+                    <span className="invitedCheck" aria-label="invited">
+                      ✓
+                    </span>
+                    <button
+                      type="button"
+                      className="removeButton"
+                      aria-label={`Uninvite ${group.title}`}
+                      onClick={() => form.uninviteGroup(group.chatId)}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="smallAndGray">
+            Invited friends and groups get a link in your chats when you create the tournament.
+          </p>
 
           <DescriptionFields form={settings} />
 
           {form.err && <p className="error-message">{form.err}</p>}
+          {form.notice && <p className="smallAndGray">{form.notice}</p>}
           <div>
             <button className="createTournament">Create Tournament</button>
           </div>
