@@ -1,5 +1,5 @@
 import "./TournamentPreview.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { TournamentGamePreview, TournamentGameSeat } from "@gamenite/shared";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import { getTournamentGames } from "../services/tournamentService.ts";
@@ -112,30 +112,36 @@ function GamePreview({ game, number }: { game: TournamentGamePreview; number: nu
  * It updates as the games are played.
  *
  * @param tournamentId - The tournament
+ * @param started - Whether the tournament's date has passed, so a tournament
+ *   without games says they have concluded rather than that they will appear
  */
-export default function TournamentPreview({ tournamentId }: { tournamentId: string }) {
+export default function TournamentPreview({
+  tournamentId,
+  started,
+}: {
+  tournamentId: string;
+  started: boolean;
+}) {
   const { socket } = useLoginContext();
   // Each result remembers which tournament it is for, so a stale one is never shown
   const [loaded, setLoaded] = useState<{ id: string; games: TournamentGamePreview[] } | null>(null);
   const [failed, setFailed] = useState<{ id: string; error: string } | null>(null);
 
-  useEffect(() => {
-    let stale = false;
+  /** Loads the games as they are now; each result is kept with its tournament's id */
+  const load = useCallback(() => {
     getTournamentGames(tournamentId)
-      .then((games) => {
-        if (!stale) setLoaded({ id: tournamentId, games });
-      })
-      .catch((err: unknown) => {
-        if (!stale) {
-          setFailed({ id: tournamentId, error: err instanceof Error ? err.message : String(err) });
-        }
-      });
-    return () => {
-      stale = true;
-    };
+      .then((games) => setLoaded({ id: tournamentId, games }))
+      .catch((err: unknown) =>
+        setFailed({ id: tournamentId, error: err instanceof Error ? err.message : String(err) }),
+      );
   }, [tournamentId]);
 
-  // The live lobby already watches the tournament, so its games' updates arrive here
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // The live lobby already watches the tournament, so its games' updates arrive
+  // here. After reconnecting, load them again in case an update was missed.
   useEffect(() => {
     const handleUpdate = (update: { tournamentId: string; game: TournamentGamePreview }) => {
       if (update.tournamentId !== tournamentId) return;
@@ -151,10 +157,12 @@ export default function TournamentPreview({ tournamentId }: { tournamentId: stri
       });
     };
     socket.on("tournamentGameUpdated", handleUpdate);
+    socket.on("connect", load);
     return () => {
       socket.off("tournamentGameUpdated", handleUpdate);
+      socket.off("connect", load);
     };
-  }, [socket, tournamentId]);
+  }, [socket, tournamentId, load]);
 
   const games = loaded?.id === tournamentId ? loaded.games : null;
   const error = failed?.id === tournamentId ? failed.error : null;
@@ -170,8 +178,9 @@ export default function TournamentPreview({ tournamentId }: { tournamentId: stri
         <p className="smallAndGray">Loading games…</p>
       ) : games.length === 0 ? (
         <p className="smallAndGray">
-          Games will appear here once the first round begins, with a live map of each board and
-          where every contestant is.
+          {started
+            ? "Games have concluded."
+            : "Games will appear here once the first round begins, with a live map of each board and where every contestant is."}
         </p>
       ) : (
         <div className="previewGames">

@@ -2,6 +2,7 @@ import "./TournamentLobby.css";
 import { useEffect, useState } from "react";
 import type { SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentPreview from "../components/TournamentPreview.tsx";
 import useAuth from "../hooks/useAuth.ts";
@@ -26,7 +27,7 @@ function PlayerLink({ user }: { user: SafeUserInfo }) {
  *
  * On the left are the tournament's name and hosts, and the tournament
  * preview: a live map of each board game being played, with where each
- * contestant is. On the right are the contestants (AI bots included,
+ * contestant is, and under it the leaderboard preview. On the right are the contestants (AI bots included,
  * labelled as bots) and the waitlist, where contestants can ask to leave,
  * waitlisted players say they'd like an open spot, and the hosts elect
  * replacements. Everything on it updates live.
@@ -93,7 +94,8 @@ export default function LiveTournamentLobby() {
         </p>
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
 
-        <TournamentPreview tournamentId={id} />
+        <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
+        <LeaderboardPreview tournamentId={id} />
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">

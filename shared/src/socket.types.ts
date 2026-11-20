@@ -10,7 +10,11 @@ import { type WithAuth } from "./auth.types.ts";
 import { type GameMakeMovePayload, type GamePlayInfo, type TaggedGameView } from "./game.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 import { type NotificationInfo } from "./notification.types.ts";
-import { type TournamentGamePreview, type TournamentInfo } from "./tournament.types.ts";
+import {
+  type TournamentGamePreview,
+  type TournamentInfo,
+  type TournamentLeaderboard,
+} from "./tournament.types.ts";
 
 /**
  * The Socket.io interface for client to server communication
@@ -48,4 +52,5 @@ export interface ServerToClientEvents {
   notificationNew: (payload: NotificationInfo) => void;
   tournamentUpdated: (payload: TournamentInfo) => void;
   tournamentGameUpdated: (payload: { tournamentId: string; game: TournamentGamePreview }) => void;
+  tournamentLeaderboardUpdated: (payload: TournamentLeaderboard) => void;
 }

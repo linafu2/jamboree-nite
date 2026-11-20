@@ -25,17 +25,23 @@ import {
 import { z } from "zod";
 import { logSocketError } from "./socket.controller.ts";
 import { checkAuth, enforceAuth } from "../services/auth.service.ts";
-import { getTournamentGameUpdate } from "../services/tournamentGames.service.ts";
-import { sendTournamentGameUpdate } from "../realtime.ts";
+import {
+  getTournamentGameUpdate,
+  getTournamentLeaderboard,
+} from "../services/tournamentGames.service.ts";
+import { sendTournamentGameUpdate, sendTournamentLeaderboardUpdate } from "../realtime.ts";
 
 /**
- * If a game is part of a tournament, sends its new preview to the tournament's
- * live lobby. A failure here never fails the move that changed the game.
+ * If a game is part of a tournament, sends its new preview and the
+ * tournament's new leaderboard to the tournament's live lobby. A failure here
+ * never fails the move that changed the game.
  */
 async function updateTournamentPreview(gameId: string) {
   try {
     const update = await getTournamentGameUpdate(gameId);
-    if (update) sendTournamentGameUpdate(update.tournamentId, update.game);
+    if (!update) return;
+    sendTournamentGameUpdate(update.tournamentId, update.game);
+    sendTournamentLeaderboardUpdate(await getTournamentLeaderboard(update.tournamentId));
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error(`Could not update the tournament preview for game ${gameId}`, err);

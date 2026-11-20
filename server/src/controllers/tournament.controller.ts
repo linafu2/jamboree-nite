@@ -2,6 +2,7 @@ import {
   type TournamentGamePreview,
   type TournamentInfo,
   type TournamentInviteInfo,
+  type TournamentLeaderboard,
   withAuth,
   zTournamentCreatePayload,
   zTournamentInviteAction,
@@ -12,7 +13,10 @@ import {
   zTournamentSettings,
 } from "@gamenite/shared";
 import { z } from "zod";
-import { getTournamentGamePreviews } from "../services/tournamentGames.service.ts";
+import {
+  getTournamentGamePreviews,
+  getTournamentLeaderboard,
+} from "../services/tournamentGames.service.ts";
 import {
   createTournament,
   deleteTournament,
@@ -120,6 +124,20 @@ export const getGames: RestAPI<TournamentGamePreview[], { id: string }> = async 
     return;
   }
   res.send(await getTournamentGamePreviews(req.params.id));
+};
+
+/**
+ * Handle GET requests to `/api/tournament/:id/leaderboard`: each player's
+ * stars, coins, and mini-game wins across the tournament's games, ranked, for
+ * its live lobby's leaderboard preview. Anyone can see it.
+ */
+export const getLeaderboard: RestAPI<TournamentLeaderboard, { id: string }> = async (req, res) => {
+  const tournament = await getTournamentById(req.params.id);
+  if (!tournament) {
+    res.status(404).send({ error: "Tournament not found" });
+    return;
+  }
+  res.send(await getTournamentLeaderboard(req.params.id));
 };
 
 /**

@@ -181,13 +181,16 @@ export async function startGame(gameId: string, user: UserWithId): Promise<GameV
 }
 
 /**
- * Get a list of all games
+ * Get a list of all games, except those played as part of a tournament: those
+ * are shown in the tournament's live lobby instead.
  *
  * @returns a list of game summaries, ordered reverse chronologically
  */
 export async function getGames(): Promise<GameInfo[]> {
   const keys = await GameRepo.getAllKeys();
-  const unsorted = await Promise.all(keys.map(populateGameInfo));
+  const games = await GameRepo.getMany(keys);
+  const listed = keys.filter((_, index) => !games[index].tournamentId);
+  const unsorted = await Promise.all(listed.map(populateGameInfo));
 
   return unsorted.toSorted((game1, game2) => game2.createdAt.getTime() - game1.createdAt.getTime());
 }

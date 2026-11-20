@@ -7,6 +7,7 @@ import type {
   TournamentCreatePayload,
   TournamentGamePreview,
   TournamentInfo,
+  TournamentLeaderboard,
 } from "@gamenite/shared";
 import { app } from "../src/app.ts";
 import { socketMakeMove } from "../src/controllers/game.controller.ts";
@@ -15,7 +16,10 @@ import { type GameServer, type GameServerSocket } from "../src/types.ts";
 import { GameRepo } from "../src/repository.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 import { createGame, joinGame, startGame } from "../src/services/game.service.ts";
-import { getTournamentGameUpdate } from "../src/services/tournamentGames.service.ts";
+import {
+  getTournamentGameUpdate,
+  getTournamentLeaderboard,
+} from "../src/services/tournamentGames.service.ts";
 
 const host = { username: "user0", password: "pwd0000" };
 
@@ -193,6 +197,117 @@ describe("Playing a tournament game", () => {
     expect(game.gameId).toBe(gameId);
     expect(game.seats[mover].position).toBe(after.players[mover].position);
     expect(game.seats[mover].position).not.toBe(before.players[mover].position);
+
+    // The leaderboard goes to the live lobby too, after the game's preview
+    const events = emitted.map(({ event }) => event);
+    expect(events.indexOf("tournamentLeaderboardUpdated")).toBeGreaterThan(
+      events.indexOf("tournamentGameUpdated"),
+    );
+    const leaderboard = emitted.find(({ event }) => event === "tournamentLeaderboardUpdated");
+    expect(leaderboard?.room).toBe(`tournament:${tournamentId}`);
+    expect((leaderboard!.payload as TournamentLeaderboard).standings).toHaveLength(4);
     vi.restoreAllMocks();
+  });
+});
+
+/** Sets each seat's score in a tournament game, as [stars, coins] per seat */
+async function setScores(gameId: string, scores: [number, number][]) {
+  const record = await GameRepo.get(gameId);
+  const state = record.state as BoardGameState;
+  scores.forEach(([stars, coins], seat) => {
+    state.players[seat].stars = stars;
+    state.players[seat].coins = coins;
+  });
+  await GameRepo.set(gameId, { ...record, state });
+}
+
+/** Records that a seat won (or tied, or lost) a mini-game */
+async function logMinigame(gameId: string, seat: 0 | 1 | 2 | 3, result: "win" | "tie" | "loss") {
+  const record = await GameRepo.get(gameId);
+  const state = record.state as BoardGameState;
+  state.activityLog.push({
+    round: 1,
+    playerIndex: seat,
+    type: "minigame",
+    kind: "digging",
+    result,
+  });
+  await GameRepo.set(gameId, { ...record, state });
+}
+
+describe("GET /api/tournament/:id/leaderboard", () => {
+  it("is empty before any games are played", async () => {
+    const tournamentId = await hostTournament();
+    const res = await supertest(app).get(`/api/tournament/${tournamentId}/leaderboard`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ tournamentId, standings: [] });
+  });
+
+  it("returns 404 for a tournament that doesn't exist", async () => {
+    const res = await supertest(app).get("/api/tournament/nonexistent/leaderboard");
+    expect(res.status).toBe(404);
+  });
+
+  it("adds up a player's games, and ranks by stars, then coins", async () => {
+    const tournamentId = await hostTournament();
+    const first = await tournamentGame(tournamentId);
+    const second = await tournamentGame(tournamentId);
+    // user0 is seat 0 in both games; the other seats are bots
+    await setScores(first, [
+      [1, 5],
+      [2, 0],
+      [0, 30],
+      [1, 5],
+    ]);
+    await setScores(second, [
+      [2, 3],
+      [0, 0],
+      [0, 0],
+      [0, 1],
+    ]);
+
+    const res = await supertest(app).get(`/api/tournament/${tournamentId}/leaderboard`);
+    const { standings } = res.body as TournamentLeaderboard;
+    expect(standings).toHaveLength(7);
+    expect(standings[0].name).toBe(standings[0].user?.display);
+    expect(standings[0]).toMatchObject({
+      user: { username: "user0" },
+      stars: 3,
+      coins: 8,
+      gamesPlayed: 2,
+      rank: 1,
+    });
+    expect(standings[1]).toMatchObject({ name: "Bot 1", user: null, stars: 2, rank: 2 });
+    // Stars come first: Bot 3's one star beats Bot 2's 30 coins
+    expect(standings.slice(2, 4).map(({ name, rank }) => [name, rank])).toEqual([
+      ["Bot 3", 3],
+      ["Bot 2", 4],
+    ]);
+  });
+
+  it("gives players with equal stars and coins the same rank", async () => {
+    const tournamentId = await hostTournament();
+    const gameId = await tournamentGame(tournamentId);
+    await setScores(gameId, [
+      [1, 5],
+      [1, 5],
+      [0, 0],
+      [0, 0],
+    ]);
+    const { standings } = await getTournamentLeaderboard(tournamentId);
+    expect(standings.map(({ rank }) => rank)).toEqual([1, 1, 3, 3]);
+  });
+
+  it("counts mini-game wins and ties, but not losses", async () => {
+    const tournamentId = await hostTournament();
+    const gameId = await tournamentGame(tournamentId);
+    await logMinigame(gameId, 0, "win");
+    await logMinigame(gameId, 0, "tie");
+    await logMinigame(gameId, 0, "loss");
+    await logMinigame(gameId, 1, "loss");
+    const { standings } = await getTournamentLeaderboard(tournamentId);
+    const byName = Object.fromEntries(standings.map((s) => [s.name, s.minigamesWon]));
+    expect(byName).toMatchObject({ "Bot 1": 0 });
+    expect(standings.find(({ user }) => user?.username === "user0")?.minigamesWon).toBe(2);
   });
 });

@@ -188,6 +188,7 @@ returns the last page.
 | `/:id/leave-request/bot`       | POST   | Host or cohost gives an open spot to an AI bot                                         |
 | `/invite/:inviteId/tournament` | GET    | Which tournament an invite link is for                                                 |
 | `/:id/games`                   | GET    | The tournament preview of each board game being played in the tournament               |
+| `/:id/leaderboard`             | GET    | Each player's stars, coins, and mini-game wins across the tournament's games, ranked   |
 
 ### Websockets
 
@@ -714,12 +715,32 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   in the tournament, with a numbered token for each contestant on the space
   they're on, the star, the game round, and each seat's stars and coins. Dummy
   Jamboree games have no board, so they show the scores only. The preview
-  updates live as the games are played. Tournaments don't launch games yet, so
-  for now it says that games will appear once the first round begins. Games
-  are linked to their tournament by the game's `tournamentId`.
+  updates live as the games are played. A tournament whose date has passed
+  with no games says "Games have concluded." (tournaments don't launch games
+  yet, so for now every live lobby says this). Games are linked to their
+  tournament by the game's `tournamentId`.
+- Under the tournament preview is the **leaderboard preview**, built from
+  every game the tournament has played so far: the top 3 players for **Most
+  Stars**, **Most Coins**, and **Most Mini-games** (wins, with ties counted as
+  wins, as the game's finale does), and the top 6 of the **Overall
+  Leaderboard**, which ranks by total stars, then total coins (players with
+  equal stars and coins share a rank). Each bot seat in each game counts as
+  its own bot ("Bot N"). It updates live: after every move in a tournament
+  game, the server sends the new leaderboard to the live lobby
+  (`tournamentLeaderboardUpdated`), and the page reloads it after
+  reconnecting.
+- Tournaments don't launch their games yet. To give a tournament data for the
+  previews, run
+  `npm run seed:tournament-games -w server -- "<tournament id or name>" [ongoing|concluded]`.
+  It adds real Jamboree games linked to the tournament, one per four of its
+  contestants and bots (people spread evenly, bots in the other seats), played
+  by Jamboree's rules: partway through (`ongoing`, the default) or finished
+  with the finale's bonus stars (`concluded`). Add `--clear` to delete the
+  tournament's games first (on its own, it only deletes them). Seeded games
+  have no finish time, so they never appear in anyone's activity history or
+  achievements. It uses the database in `server/.env`.
 - On the right are the contestants (with bots, and an "asked to leave" tag),
-  the waitlist, and the open spots. A leaderboard preview will go under the
-  tournament preview.
+  the waitlist, and the open spots.
 
 #### Leaving After the Lineup Locks
 

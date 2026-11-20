@@ -157,7 +157,11 @@ function finishMiniGame(state: BoardGameState): BoardGameState {
   };
 }
 
-function startFinale(state: BoardGameState): BoardGameState {
+/**
+ * Ends a game: works out each seat's match stats and picks the two bonus
+ * categories, whose winners get a star each during the finale.
+ */
+export function startFinale(state: BoardGameState): BoardGameState {
   const stats: BoardGameMatchStats[] = state.players.map(() => ({
     minigamesWon: 0,
     spacesTraveled: 0,

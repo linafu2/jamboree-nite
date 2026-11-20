@@ -3,6 +3,7 @@ import type {
   ErrorMsg,
   TournamentCreatePayload,
   TournamentGamePreview,
+  TournamentLeaderboard,
   TournamentInfo,
   TournamentInviteAudience,
   TournamentInviteInfo,
@@ -59,6 +60,23 @@ export const getTournamentGames = async (
 ): Promise<TournamentGamePreview[]> => {
   const res = await api.get<TournamentGamePreview[] | ErrorMsg>(
     `${TOURNAMENT_API_URL}/${tournamentId}/games`,
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a GET request for a tournament's leaderboard
+ *
+ * @param tournamentId - The tournament's id
+ * @returns Each player's totals across the tournament's games, best first
+ */
+export const getTournamentLeaderboard = async (
+  tournamentId: string,
+): Promise<TournamentLeaderboard> => {
+  const res = await api.get<TournamentLeaderboard | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/leaderboard`,
     { validateStatus: (status) => status < 500 },
   );
   if ("error" in res.data) throw new Error(res.data.error);

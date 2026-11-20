@@ -3,6 +3,8 @@ import {
   type DummyJamboreeState,
   type TournamentGamePreview,
   type TournamentGameSeat,
+  type TournamentLeaderboard,
+  type TournamentStanding,
 } from "@gamenite/shared";
 import { type GameRecord } from "../models.ts";
 import { GameRepo } from "../repository.ts";
@@ -41,8 +43,8 @@ export async function previewGame(
             user: await seatUser(state.playerIds[seat]),
             characterId: player.characterId,
             position: player.position,
-            stars: player.stars,
-            coins: player.coins,
+            ...finalScore(state, seat),
+            minigamesWon: minigamesWon(state, seat),
           }),
         ),
       ),
@@ -68,6 +70,7 @@ export async function previewGame(
             position: null,
             stars: player.stars,
             coins: player.coins,
+            minigamesWon: 0,
           }),
         ),
       ),
@@ -75,6 +78,31 @@ export async function previewGame(
   }
 
   return null;
+}
+
+/**
+ * A seat's stars and coins. Once a Jamboree game reaches its finale, its
+ * results are final: the two bonus stars are counted even before the host
+ * reveals them in the end-of-game ceremony (which only adds them to the
+ * seats' scores as it plays, so a ceremony nobody finishes would leave them
+ * out).
+ */
+function finalScore(state: BoardGameState, seat: number): { stars: number; coins: number } {
+  const { finale } = state;
+  if (!finale) return { stars: state.players[seat].stars, coins: state.players[seat].coins };
+  const base = finale.basePlayers[seat];
+  const bonusStars = finale.bonuses.filter(({ winners }) => winners.includes(seat)).length;
+  return { stars: base.stars + bonusStars, coins: base.coins };
+}
+
+/**
+ * How many mini-games a seat has won so far, counting ties as wins (as the
+ * game's own finale does)
+ */
+function minigamesWon(state: BoardGameState, seat: number): number {
+  return state.activityLog.filter(
+    (entry) => entry.type === "minigame" && entry.playerIndex === seat && entry.result !== "loss",
+  ).length;
 }
 
 /**
@@ -119,4 +147,66 @@ export async function getTournamentGameUpdate(
   if (!game?.tournamentId) return null;
   const preview = await previewGame(gameId, game);
   return preview ? { tournamentId: game.tournamentId, game: preview } : null;
+}
+
+/**
+ * Adds up each player's stars, coins, and mini-game wins across a
+ * tournament's games, and ranks them: more stars first, then more coins.
+ * Players with equal stars and coins share a rank (1, 1, 3). Each bot seat in
+ * each game is its own bot, named "Bot N" in game and seat order.
+ *
+ * @param games - The tournament's games, oldest first
+ * @returns every player's standing, best first (ties keep the order they
+ *   first played in)
+ */
+export function rankStandings(games: TournamentGamePreview[]): Omit<TournamentStanding, "rank">[] {
+  const totals = new Map<string, Omit<TournamentStanding, "rank">>();
+  let bots = 0;
+  for (const game of games) {
+    for (const seat of game.seats) {
+      const key = seat.user ? `user:${seat.user.username}` : `bot:${++bots}`;
+      const total = totals.get(key) ?? {
+        user: seat.user,
+        name: seat.user ? seat.user.display : `Bot ${bots}`,
+        stars: 0,
+        coins: 0,
+        minigamesWon: 0,
+        gamesPlayed: 0,
+      };
+      totals.set(key, {
+        ...total,
+        stars: total.stars + seat.stars,
+        coins: total.coins + seat.coins,
+        minigamesWon: total.minigamesWon + seat.minigamesWon,
+        gamesPlayed: total.gamesPlayed + 1,
+      });
+    }
+  }
+  // A stable sort, so equal players stay in the order they first played in
+  return [...totals.values()].sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+}
+
+/**
+ * A tournament's leaderboard, from every game it has played so far.
+ *
+ * @param tournamentId - The tournament
+ * @returns each player's totals and overall rank, best first
+ */
+export async function getTournamentLeaderboard(
+  tournamentId: string,
+): Promise<TournamentLeaderboard> {
+  const ordered = rankStandings(await getTournamentGamePreviews(tournamentId));
+  return {
+    tournamentId,
+    standings: ordered.map((player) => ({
+      ...player,
+      rank:
+        1 +
+        ordered.filter(
+          (other) =>
+            other.stars > player.stars ||
+            (other.stars === player.stars && other.coins > player.coins),
+        ).length,
+    })),
+  };
 }
