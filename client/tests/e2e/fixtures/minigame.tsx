@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   BOARD_GAME_FISH_VALUES,
   BOARD_GAME_FISH_BITE_WINDOWS_MS,
+  BOARD_GAME_FISH_REEL_GRACE_MS,
   BOARD_GAME_FISH_TYPES,
   type BoardGameAction,
   type BoardGameMiniGameKind,
@@ -17,6 +18,7 @@ function Fixture({
   results,
   userPlayerIndex,
   movementDelay,
+  noSurvivors,
 }: {
   kind: BoardGameMiniGameKind;
   startedAt: number;
@@ -24,6 +26,7 @@ function Fixture({
   results: boolean;
   userPlayerIndex: number;
   movementDelay: number;
+  noSurvivors: boolean;
 }) {
   const [miniGame, setMiniGame] = useState<NonNullable<BoardGameView["miniGame"]>>({
     kind,
@@ -48,7 +51,7 @@ function Fixture({
       lumber: {
         positions: [20, 40, 60, 80],
         horizontalPositions: [60, 60, 60, 60],
-        alive: [!eliminated, true, false, true],
+        alive: noSurvivors ? [false, false, false, false] : [!eliminated, true, false, true],
         wave: 0,
         botsMoved: false,
       },
@@ -89,6 +92,24 @@ function Fixture({
       delete document.body.dataset.fixtureLumberReady;
     };
   }, []);
+  useEffect(() => {
+    const advanceWave = () => {
+      setMiniGame((current) =>
+        current.lumber
+          ? {
+              ...current,
+              lumber: {
+                ...current.lumber,
+                wave: current.lumber.wave + 1,
+                lastUpdateAt: Date.now(),
+              },
+            }
+          : current,
+      );
+    };
+    window.addEventListener("fixture-lumber-wave", advanceWave);
+    return () => window.removeEventListener("fixture-lumber-wave", advanceWave);
+  }, []);
   const view: BoardGameView = {
     phase: results ? "minigame-results" : "minigame",
     round: 1,
@@ -119,7 +140,7 @@ function Fixture({
       const biteAt = Date.now() + 500;
       setMiniGame((current) =>
         current.fishing?.casts.some(
-          (cast) => cast?.fish === action.fish && Date.now() < cast.expiresAt,
+          (cast, index) => cast?.fish === action.fish && index !== 0 && Date.now() < cast.expiresAt,
         )
           ? {
               ...current,
@@ -153,7 +174,7 @@ function Fixture({
       setMiniGame((current) => {
         const cast = current.fishing?.casts[0];
         if (!cast) return current;
-        const caught = now >= cast.biteAt && now < cast.expiresAt;
+        const caught = now >= cast.biteAt && now < cast.expiresAt + BOARD_GAME_FISH_REEL_GRACE_MS;
         return {
           ...current,
           scores: [
@@ -212,6 +233,7 @@ export function mount(
   elapsed = 5000,
   userPlayerIndex = 0,
   movementDelay = 0,
+  noSurvivors = false,
 ) {
   const container = document.createElement("div");
   container.style.cssText = "container-type:size;width:100%;height:100%;";
@@ -226,6 +248,7 @@ export function mount(
       results={results}
       userPlayerIndex={userPlayerIndex}
       movementDelay={movementDelay}
+      noSurvivors={noSurvivors}
     />,
   );
 }

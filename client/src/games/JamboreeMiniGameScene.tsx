@@ -5,6 +5,7 @@ import {
   BOARD_GAME_LUMBER_LOG_END_X,
   BOARD_GAME_MINIGAME_TUTORIAL_SECONDS,
   BOARD_GAME_FISH_VALUES,
+  BOARD_GAME_FISH_REEL_GRACE_MS,
   BOARD_GAME_FISH_TYPES,
   boardGameCharacterLabels,
   type BoardGameView,
@@ -237,12 +238,18 @@ export default function JamboreeMiniGameScene({
             const ownCast = miniGame.fishing?.casts[userPlayerIndex];
             const owner =
               miniGame.fishing?.casts.findIndex(
-                (cast) => cast?.fish === index && now < cast.expiresAt,
+                (cast, playerIndex) =>
+                  cast?.fish === index &&
+                  now <
+                    cast.expiresAt +
+                      (view.players[playerIndex].isBot ? 0 : BOARD_GAME_FISH_REEL_GRACE_MS),
               ) ?? -1;
             const relevantCasts =
-              ownCast?.fish === index && now < ownCast.expiresAt
-                ? [ownCast]
-                : (miniGame.fishing?.casts ?? []);
+              userPlayerIndex < 0
+                ? (miniGame.fishing?.casts ?? [])
+                : ownCast?.fish === index
+                  ? [ownCast]
+                  : [];
             const biting = relevantCasts.some(
               (cast) => cast?.fish === index && now >= cast.biteAt && now < cast.expiresAt,
             );
@@ -315,7 +322,7 @@ export default function JamboreeMiniGameScene({
             cast && now >= cast.expiresAt
               ? { fish: cast.fish, caught: false, at: cast.expiresAt }
               : previous;
-          if (!outcome || now < outcome.at || now - outcome.at >= 1200) return null;
+          if (!outcome || now < outcome.at || now - outcome.at >= 1500) return null;
           return (
             <g
               key={`${index}-${outcome.at}`}
@@ -362,11 +369,16 @@ export default function JamboreeMiniGameScene({
     miniGame.startedAt +
     BOARD_GAME_MINIGAME_TUTORIAL_SECONDS * 1000 +
     (lumber?.wave ?? 0) * BOARD_GAME_LUMBER_WAVE_MS;
-  const progress = Math.max(0, Math.min(1, (now - waveStart) / BOARD_GAME_LUMBER_WAVE_MS));
+  const animationTime = Math.min(now, (lumber?.lastUpdateAt ?? now) + 150);
+  const progress = Math.max(
+    0,
+    Math.min(1, (animationTime - waveStart) / BOARD_GAME_LUMBER_WAVE_MS),
+  );
   const logX =
     BOARD_GAME_LUMBER_LOG_START_X +
     progress * (BOARD_GAME_LUMBER_LOG_END_X - BOARD_GAME_LUMBER_LOG_START_X);
   const logY = 22 + (miniGame.hazardLane ?? 50) * 1.36;
+  const waveElapsed = now - waveStart >= BOARD_GAME_LUMBER_WAVE_MS;
   return (
     <svg
       className="jamboreeScene"
@@ -416,6 +428,7 @@ export default function JamboreeMiniGameScene({
       <g
         className="jamboreeRollingLog"
         data-wave={lumber?.wave ?? 0}
+        visibility={waveElapsed ? "hidden" : "visible"}
         transform={`translate(${logX} ${logY})`}
       >
         <defs>
