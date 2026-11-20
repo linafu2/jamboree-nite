@@ -3,6 +3,7 @@ import { type SafeUserInfo } from "./user.types.ts";
 import {
   type BoardGameLobbyConfig,
   type BoardGameView,
+  zBoardGameCharacterId,
   zBoardGameLobbyConfig,
 } from "./games/boardGame.types.ts";
 
@@ -42,6 +43,7 @@ export interface GamePlayInfo {
   gameId: string;
   view: TaggedGameView | null;
   players: SafeUserInfo[];
+  boardGameLobby?: BoardGameLobbyConfig;
 }
 
 /*** TYPES USED IN THE GAMES API ***/
@@ -52,11 +54,22 @@ export const zGameMakeMovePayload = z.object({
   move: z.unknown(),
 });
 
+export const zGameSelectCharacterPayload = z.object({
+  gameId: z.string(),
+  characterId: zBoardGameCharacterId,
+});
+export type GameSelectCharacterPayload = z.infer<typeof zGameSelectCharacterPayload>;
+
 export type GameCreatePayload = z.infer<typeof zGameCreatePayload>;
 export const zGameCreatePayload = z.union([
   z.literal("nim"),
   z.literal("guess"),
-  z.object({ type: z.literal("jamboree"), lobby: zBoardGameLobbyConfig }),
+  z.object({
+    type: z.literal("jamboree"),
+    lobby: zBoardGameLobbyConfig.refine((lobby) =>
+      lobby.characterIds.every((character) => character === null),
+    ),
+  }),
 ]);
 
 /*** INDIVIDUAL GAME TYPES ***/

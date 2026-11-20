@@ -38,3 +38,56 @@
 .gameFrame.waiting {
   background-color: var(--gray-background);
 }
+
+.jamboreeCharacterSelection {
+  overflow: auto;
+  padding: 1rem;
+}
+
+.jamboreeCharacterSelection h3,
+.jamboreeCharacterSelection p {
+  margin: 0 0 0.75rem;
+}
+
+.jamboreeCharacterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.jamboreeCharacterOption {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem;
+  border: 2px solid #b1d5bc;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #193b3c;
+  text-align: left;
+}
+
+.jamboreeCharacterOption:not(:disabled):hover {
+  background: #e8f5e8;
+}
+
+.jamboreeCharacterOption.is-selected {
+  border-color: #267c36;
+  background: #e8f5e8;
+}
+
+.jamboreeCharacterOption:disabled {
+  cursor: not-allowed;
+}
+
+.jamboreeCharacterOption small {
+  margin-left: auto;
+}
+
+.jamboreeCharacterSwatch {
+  flex: 0 0 1.25rem;
+  height: 1.25rem;
+  border: 1px solid #555;
+  border-radius: 50%;
+}

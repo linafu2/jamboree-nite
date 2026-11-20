@@ -1,5 +1,6 @@
 import {
   type BoardGameLobbyConfig,
+  type BoardGameCharacterId,
   type GameInfo,
   type GameKey,
   type TaggedGameView,
@@ -79,6 +80,9 @@ export async function createGame(
   createdAt: Date,
   boardGameLobby?: BoardGameLobbyConfig,
 ): Promise<GameInfo> {
+  if (boardGameLobby?.characterIds.some((character) => character !== null)) {
+    throw new Error("Characters must be selected by players in the lobby");
+  }
   const chat = await createChat(createdAt);
   const gameId = await GameRepo.add({
     type,
@@ -115,6 +119,10 @@ export async function getGameById(gameId: string): Promise<GameInfo | null> {
  * players
  */
 export async function joinGame(gameId: string, user: UserWithId): Promise<GameInfo> {
+  return serializeGameUpdate(gameId, () => joinGameUnlocked(gameId, user));
+}
+
+async function joinGameUnlocked(gameId: string, user: UserWithId): Promise<GameInfo> {
   const game = await GameRepo.find(gameId);
   if (!game) throw new Error(`user ${user.username} joining invalid game`);
   if (game.state) {
@@ -148,6 +156,10 @@ export async function joinGame(gameId: string, user: UserWithId): Promise<GameIn
  * players to start
  */
 export async function startGame(gameId: string, user: UserWithId): Promise<GameViewUpdates> {
+  return serializeGameUpdate(gameId, () => startGameUnlocked(gameId, user));
+}
+
+async function startGameUnlocked(gameId: string, user: UserWithId): Promise<GameViewUpdates> {
   const game = await GameRepo.find(gameId);
   if (!game) throw new Error(`user ${user.username} starting invalid game`);
   if (game.state) {
@@ -177,6 +189,34 @@ export async function startGame(gameId: string, user: UserWithId): Promise<GameV
   await GameRepo.set(gameId, game);
 
   return views;
+}
+
+export async function selectGameCharacter(
+  gameId: string,
+  user: UserWithId,
+  characterId: BoardGameCharacterId,
+): Promise<BoardGameLobbyConfig> {
+  return serializeGameUpdate(gameId, async () => {
+    const game = await GameRepo.find(gameId);
+    if (!game || game.type !== "jamboree" || !game.boardGameLobby) {
+      throw new Error("Character selection requires a Jamboree lobby");
+    }
+    if (game.state) throw new Error("Character selection is closed after the game starts");
+    const playerIndex = game.players.indexOf(user.userId);
+    if (playerIndex < 0) throw new Error("Only joined players can select a character");
+    if (
+      game.boardGameLobby.characterIds.some(
+        (selected, index) => index !== playerIndex && selected === characterId,
+      )
+    ) {
+      throw new Error("This character is already selected");
+    }
+    const characterIds = [...game.boardGameLobby.characterIds];
+    characterIds[playerIndex] = characterId;
+    game.boardGameLobby = { ...game.boardGameLobby, characterIds };
+    await GameRepo.set(gameId, game);
+    return game.boardGameLobby;
+  });
 }
 
 /**
@@ -357,5 +397,6 @@ export async function viewGame(gameId: string, user: UserWithId) {
     isPlayer: playerIndex >= 0,
     view,
     players: await Promise.all(game.players.map(populateSafeUserInfo)),
+    ...(game.boardGameLobby ? { boardGameLobby: game.boardGameLobby } : {}),
   };
 }

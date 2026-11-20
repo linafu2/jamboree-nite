@@ -81,13 +81,38 @@ export type BoardGamePhase = z.infer<typeof zBoardGamePhase>;
 export const zBoardGameSpaceKind = z.enum(["blue", "red"]);
 export type BoardGameSpaceKind = z.infer<typeof zBoardGameSpaceKind>;
 
-export const zBoardGameCharacterId = z.enum(["mario", "luigi", "peach", "toad"]);
+export const zBoardGameCharacterId = z.enum([
+  "mario",
+  "luigi",
+  "peach",
+  "daisy",
+  "wario",
+  "waluigi",
+  "yoshi",
+  "rosalina",
+  "donkey-kong",
+  "toad",
+  "toadette",
+  "bowser",
+  "monty-mole",
+  "boo",
+]);
 export type BoardGameCharacterId = z.infer<typeof zBoardGameCharacterId>;
 export const boardGameCharacterLabels: Record<BoardGameCharacterId, string> = {
   mario: "Mario",
   luigi: "Luigi",
   peach: "Princess Peach",
+  daisy: "Princess Daisy",
+  wario: "Wario",
+  waluigi: "Waluigi",
+  yoshi: "Yoshi",
+  rosalina: "Rosalina",
+  "donkey-kong": "Donkey Kong",
   toad: "Toad",
+  toadette: "Toadette",
+  bowser: "Bowser",
+  "monty-mole": "Monty Mole",
+  boo: "Boo",
 };
 
 export const zBoardGameLobbyConfig = zBoardGameSetup.extend({
