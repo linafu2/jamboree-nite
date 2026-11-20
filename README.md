@@ -60,6 +60,42 @@ production build of the client. Then, the server can be started in production
 mode by running `npm start -w=server` and accessed by going to
 <http://localhost:8000/>.
 
+### Deploying the application
+
+GameNite is deployed to [Render](https://render.com) as one Node web service,
+live at <https://fa26-fp-group-201.onrender.com>. In production the Express
+server serves both the API and the built client from the same address, so
+there is no separate host for the front end. Data is stored in MongoDB.
+
+| Setting         | Value                                                              |
+| --------------- | ------------------------------------------------------------------ |
+| Build command   | `npm install && npm run build` (builds `client/dist`)              |
+| Start command   | `npm start` (runs the server with `MODE=production`)               |
+| `MONGO_STR`     | The MongoDB connection string. Without it, data is kept in memory. |
+| `MONGO_DB_NAME` | The database to use in that MongoDB. Defaults to `GameNite`.       |
+| `PORT`          | Set by Render. The server falls back to `8000`.                    |
+
+Notes for anyone deploying:
+
+- **The database is seeded once.** The first start loads the example users,
+  matches, friends and tournament progress, then remembers it did. A later
+  deploy does not seed again, even if the example data in the code has
+  changed. To start over with fresh example data, set `MONGO_DB_NAME` to a
+  name that has never been used.
+- On every start the server records any finished game that is missing its
+  activities, so a game that ended just as the server stopped still reaches
+  the players' history.
+- Checks that run before merging are in `.github/workflows/main.yml`: install,
+  TypeScript, formatting, linting, then the tests. They run on every pull
+  request and on pushes to `main`.
+- Render rebuilds from the branch the service is connected to, either
+  automatically or from the dashboard, depending on the service's Auto-Deploy
+  setting.
+
+To check a deployment, open the site and log in as `user0` / `pwd0000`. The
+profile page should show statistics, achievements and recent activity from the
+example games, and `/api/profile/user0` should return the same data as JSON.
+
 ## Codebase Folder Structure
 
 - `client`: Contains the frontend application code, responsible for the user
@@ -71,6 +107,17 @@ mode by running `npm start -w=server` and accessed by going to
 - `shared`: Contains all shared type definitions that are used by both the
   client and server. This helps maintain consistency and reduces duplication
   of code between the two folders.
+
+Each folder has its own README that explains the features it implements:
+
+- [`client/README.md`](client/README.md): the pages, components and routes for
+  the profile, statistics and charts, activity history, chats, and group
+  chats.
+- [`server/README.md`](server/README.md): the services, API routes and socket
+  events behind them, how games are recorded, and how the server is
+  configured.
+- [`shared/README.md`](shared/README.md): the types and validation rules that
+  the client and server share.
 
 ## API Routes
 
@@ -545,13 +592,20 @@ To create a new game `example`, you need to take the following steps:
 - Four players take turns in order joined. Host chooses 5, 10, or 15 rounds.
   Each player starts with 10 coins and 0 stars on position 0 of 24 spaces on
   board loop.
-- On a turn, the server rolls a 10-sided dice and moves the player 1-10 spaces
-  clockwise. Blue spaces award 3 coins. Red spaces remove 3 coins, down to a
-  minimum of 0.
+- On a turn, the server rolls a 10-sided die. After the roll animation,
+  players see both landing spaces and choose to move forward or backward by
+  the rolled amount. The displayed distance to the star is the shortest route
+  in either direction from each destination. Everyone sees the selected
+  direction before movement. Bots prefer an affordable star, then a
+  coin-gaining space, then the shorter displayed distance to the star
+  (choosing forward on a tie). Their turns are shown one step at a time. Blue
+  spaces award 3 coins. Red spaces remove 3 coins, down to a minimum of 0. The
+  token and landing coin change are shown to everyone before the next turn or
+  minigame begins.
 - At game start, the star is randomly placed on one of the spaces. A player
   who lands on it with at least 20 coins may spend 20 coins to gain one star.
-  The board star then moves randomly to a different space. Declining leaves it
-  in place.
+  The board star moves randomly to a different space, and everyone sees a star
+  animation before the next turn begins. Declining leaves it in place.
 - After each round, a randomly selected minigame begins with a 5 second
   instructions period followed by 15 seconds of play. Bot players actions and
   scores are interactive and visible. Winners each get 10 coins.
@@ -559,13 +613,16 @@ To create a new game `example`, you need to take the following steps:
     points. The highest scorers win. Bot scores range from 60-90.
   - Fishing frenzy: Players tap a fish shadow, then tap the water when it
     bites. Moving fish are reserved by one player at a time until they reel or
-    the bite expires. Small, medium, and large fish award 1, 2, and 4 points,
-    with progressively shorter bite windows. The highest scorers win.
+    the bite expires, with a short grace period for network delay. Players see
+    their own biting fish highlighted. Small, medium, and large fish award 1,
+    2, and 4 points, with progressively shorter bite windows. Bots favor the
+    largest available fish. The highest scorers win.
   - Lumber Tumble: Players use arrow keys or swipes in any direction to dodge
     logs and push other players. Horizontal movement stays within the left
     area. a log hit or falling off the top or bottom eliminates the player.
-    The last players standing win. Bots plan moves to dodge logs and push
-    opponents toward the edges or into a log's path.
+    All players still standing when time expires win; if only one remains, the
+    game ends early. If everyone is eliminated, nobody wins. Bots plan moves
+    to dodge logs and push opponents toward the edges or into a log's path.
 - After the final minigame, the host advances a shared final ceremony showing
   pre-bonus standings, two randomly selected distinct bonus categories, final
   standings, and the superstar podium. Each category gives a star to every

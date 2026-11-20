@@ -158,10 +158,8 @@ test("each minigame scene fits and responds to its controls", async ({ page }) =
       await expect(page.locator(".jamboreeMiniGamePlay button")).toHaveCount(0);
       await expect(scene.locator('[data-cast-player="2"]')).toBeVisible();
       await expect(scene.locator('[data-catch-player="3"]')).toBeVisible();
-      await expect(scene.locator('.jamboreeFishShadow[data-fish="1"]')).toHaveClass(/is-biting/);
-      await expect(scene.locator(".jamboreeFishWiggle").first()).toHaveCSS(
-        "animation-name",
-        "jamboreeWiggle",
+      await expect(scene.locator('.jamboreeFishShadow[data-fish="1"]')).not.toHaveClass(
+        /is-biting/,
       );
       await expect(scene.getByText("BITE!", { exact: true })).toHaveCount(0);
       const shadow = scene.locator('.jamboreeFishShadow[data-fish="0"]');
@@ -170,6 +168,11 @@ test("each minigame scene fits and responds to its controls", async ({ page }) =
       await expect(shadow.locator(":scope > ellipse")).toHaveCSS("stroke", "none");
       await expect(page.getByText("Wait for the bite...")).toBeVisible();
       await expect(page.getByText("Your fish is biting! Tap the water now!")).toBeVisible();
+      await expect(shadow).toHaveClass(/is-biting/);
+      await expect(shadow.locator(".jamboreeFishWiggle")).toHaveCSS(
+        "animation-name",
+        "jamboreeWiggle",
+      );
       await page.locator(".jamboreeFishingWater rect").click({ position: { x: 10, y: 10 } });
       await expect(page.getByText("Caught! Tap another shadow.")).toBeVisible();
       const caught = page.locator('.jamboreeFishCaught[data-catch-player="1"]');
@@ -316,7 +319,7 @@ test("digging tools remain in the scene throughout their smaller swing", async (
       const right = left + 400 * matrix.a;
       const bottom = top + 180 * matrix.d;
       const animation = node.getAnimations()[0];
-      return [0, 32.5, 65, 97.5, 130].map((time) => {
+      return [0, 40, 80, 120, 160].map((time) => {
         animation.currentTime = time;
         const bounds = node.getBoundingClientRect();
         return {
@@ -334,7 +337,7 @@ test("digging tools remain in the scene throughout their smaller swing", async (
     }),
   );
   expect(samples.filter((sample) => !sample.inside)).toEqual([]);
-  expect(samples.filter((sample) => sample.time === 65).map((sample) => sample.rotate)).toEqual([
+  expect(samples.filter((sample) => sample.time === 80).map((sample) => sample.rotate)).toEqual([
     "-12deg",
     "-12deg",
     "-12deg",
@@ -590,6 +593,24 @@ test("fish shadows swim without point labels and occupied fish cannot be cast on
   await expect(shadows.nth(3)).toHaveAttribute("data-owner", "1");
 });
 
+test("only your hooked fish turns yellow while other players fish", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
+    fixture.mount("fishing");
+  });
+  const otherFish = page.locator('.jamboreeFishShadow[data-fish="1"]');
+  const ownFish = page.locator('.jamboreeFishShadow[data-fish="0"]');
+  await expect(otherFish).toHaveAttribute("data-owner", "2");
+  await expect(otherFish).not.toHaveClass(/is-biting/);
+  await ownFish.click();
+  await expect(ownFish).toHaveClass(/is-biting/);
+  await expect(otherFish).not.toHaveClass(/is-biting/);
+  await ownFish.click();
+  await expect(page.getByText("Caught! Tap another shadow.")).toBeVisible();
+});
+
 test("fish stop swimming when reduced motion is requested", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/login");
@@ -621,6 +642,40 @@ test("an expired bite displays a miss", async ({ page }) => {
   await expect(missed.locator("text")).toHaveCSS("fill", "rgb(173, 41, 36)");
 });
 
+test("lumber play shows survival status instead of points", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const fixturePath = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(
+      /* @vite-ignore */ fixturePath
+    );
+    fixture.mount("lumber-tumble");
+  });
+  const statuses = page.getByLabel("Player survival status");
+  await expect(statuses.getByText("Alive")).toHaveCount(3);
+  await expect(statuses.getByText("Out")).toHaveCount(1);
+  await expect(statuses.getByText(/pts/)).toHaveCount(0);
+});
+
+for (const kind of ["digging", "fishing", "lumber-tumble"] as const) {
+  test(`${kind} instructions fit the small game panel`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/login");
+    await page.evaluate(async (gameKind) => {
+      const fixturePath = "/tests/e2e/fixtures/minigame.tsx";
+      const fixture: typeof import("./fixtures/minigame") = await import(
+        /* @vite-ignore */ fixturePath
+      );
+      fixture.mount(gameKind, false, false, 0);
+      const container = document.body.firstElementChild as HTMLElement;
+      container.style.width = "156px";
+      container.style.height = "162px";
+    }, kind);
+    await expect(page.getByRole("heading", { name: "How to play" })).toBeVisible();
+    await expectMinigameFits(page, ".jamboreeMiniGamePlay");
+  });
+}
+
 test("lumber results fit a narrow game panel", async ({ page }) => {
   await page.setViewportSize({ width: 156, height: 400 });
   await page.goto("/login");
@@ -631,11 +686,49 @@ test("lumber results fit a narrow game panel", async ({ page }) => {
     );
     fixture.mount("lumber-tumble", false, true);
   });
-  await expect(page.getByText("2 pts · +10 coins")).toBeVisible();
+  await expect(page.getByText("+10 coins").first()).toBeVisible();
+  await expect(page.getByText(/pts/)).toHaveCount(0);
   await expectMinigameFits(page, ".jamboreeMiniGameResults");
 });
 
+test("lumber results award both surviving players", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const fixturePath = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(
+      /* @vite-ignore */ fixturePath
+    );
+    fixture.mount("lumber-tumble", true, true);
+  });
+  const results = page.getByRole("list", { name: "Minigame results" });
+  await expect(results.locator(".is-winner")).toHaveCount(2);
+  await expect(results.getByText("+10 coins")).toHaveCount(2);
+  await expect(results.getByText("Out")).toHaveCount(2);
+});
+
+for (const noSurvivors of [false, true]) {
+  test(`lumber results show ${noSurvivors ? "no winners" : "only survivors as winners"}`, async ({
+    page,
+  }) => {
+    await page.goto("/login");
+    await page.evaluate(async (none) => {
+      const fixturePath = "/tests/e2e/fixtures/minigame.tsx";
+      const fixture: typeof import("./fixtures/minigame") = await import(
+        /* @vite-ignore */ fixturePath
+      );
+      fixture.mount("lumber-tumble", false, true, 5000, 0, 0, none);
+    }, noSurvivors);
+    const results = page.getByRole("list", { name: "Minigame results" });
+    await expect(results.locator(".is-winner")).toHaveCount(noSurvivors ? 0 : 3);
+    await expect(results.getByText("+10 coins")).toHaveCount(noSurvivors ? 0 : 3);
+    await expect(results.getByText("Out")).toHaveCount(noSurvivors ? 4 : 1);
+    await expect(results.getByText(/pts/)).toHaveCount(0);
+    if (noSurvivors) await expect(page.getByText("No survivors. Nobody wins.")).toBeVisible();
+  });
+}
+
 test("four players join a Jamboree lobby and only the host can start", async ({ browser }) => {
+  test.setTimeout(90_000);
   const usernamePrefix = `jamboree-e2e-${Math.floor(Math.random() * 1_000_000_000)}`;
   const usernames = Array.from({ length: 4 }, (_, index) => `${usernamePrefix}-${index}`);
   const contexts = await Promise.all(usernames.map(() => browser.newContext()));
@@ -691,14 +784,28 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     }
 
     await pages[0].getByRole("button", { name: "Roll Dice" }).click();
+    await Promise.all(
+      pages.map((page) =>
+        expect(
+          page.getByRole("status", { name: `${usernames[0]} is rolling the die` }),
+        ).toBeVisible(),
+      ),
+    );
     const rollResults = await Promise.all(
       pages.map(async (page) => {
         const result = page.locator(".jamboreeRollResult");
         await expect(result).toBeVisible();
-        return result.textContent();
+        return result.locator(".jamboreeDie").textContent();
       }),
     );
     expect(new Set(rollResults).size).toBe(1);
+    await pages[0].getByRole("button", { name: /Forward to space/ }).click();
+    await Promise.all(
+      pages.map((page) => expect(page.getByText(`${usernames[0]} chose forward.`)).toBeVisible()),
+    );
+    await expect(pages[0].locator(".jamboreeTurn")).toContainText(/has a star choice|is up/, {
+      timeout: 10_000,
+    });
     await continueIfAtStar(pages[0]);
     await expect(pages[0].getByRole("button", { name: /^Waiting for / })).toBeDisabled();
     await expect(pages[1].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
@@ -707,10 +814,17 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
       pages.map(async (page) => {
         const result = page.locator(".jamboreeRollResult");
         await expect(result).toContainText(`${usernames[1]} rolled`);
-        return result.textContent();
+        return result.locator(".jamboreeDie").textContent();
       }),
     );
     expect(new Set(secondRollResults).size).toBe(1);
+    await pages[1].getByRole("button", { name: /Forward to space/ }).click();
+    await Promise.all(
+      pages.map((page) => expect(page.getByText(`${usernames[1]} chose forward.`)).toBeVisible()),
+    );
+    await expect(pages[1].locator(".jamboreeTurn")).toContainText(/has a star choice|is up/, {
+      timeout: 10_000,
+    });
     await continueIfAtStar(pages[1]);
     await expect(pages[1].getByRole("button", { name: /^Waiting for / })).toBeDisabled();
     await expect(pages[2].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
@@ -719,8 +833,40 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
   }
 });
 
+test("bot rolls and decisions play in order before the minigame", async ({ page }) => {
+  test.setTimeout(90_000);
+  const username = `jb${Math.floor(Math.random() * 1_000_000_000)}`;
+  await signUpUser(page, username);
+  await page.getByRole("button", { name: "Create New Game" }).click();
+  await page.waitForURL("/game/new");
+  await page.getByLabel("Game selection").selectOption("jamboree");
+  await page.getByLabel("Number of bots").selectOption("3");
+  await page.getByRole("button", { name: "Create New Game" }).click();
+  await page.getByRole("button", { name: "Start Game" }).click();
+  await page.getByRole("button", { name: "Roll Dice" }).click();
+  await page.getByRole("button", { name: /Forward to space/ }).click();
+  await expect(
+    page
+      .getByRole("button", { name: "Continue", exact: true })
+      .or(page.getByRole("status", { name: "Bot 1 is rolling the die" })),
+  ).toBeVisible({ timeout: 15_000 });
+  await continueIfAtStar(page);
+  for (const botNumber of [1, 2, 3]) {
+    await expect(
+      page.getByRole("status", { name: `Bot ${botNumber} is rolling the die` }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".jamboreeRollResult")).toContainText(`Bot ${botNumber} rolled`);
+    await expect(
+      page.getByText(new RegExp(`Bot ${botNumber} chose (forward|backward)\\.`)),
+    ).toBeVisible({
+      timeout: 5000,
+    });
+  }
+  await expect(page.locator(".jamboreeMiniGame")).toBeVisible({ timeout: 15_000 });
+});
+
 test("the host can add bots that take server-controlled turns", async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const context = await browser.newContext();
   const page = await context.newPage();
   const username = `jb${Math.floor(Math.random() * 1_000_000_000)}`;
@@ -777,13 +923,26 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     ).toBe(true);
 
     await page.getByRole("button", { name: "Roll Dice" }).click();
+    await page.getByRole("button", { name: /Forward to space/ }).click();
     await expect(
       page
         .getByRole("button", { name: "Continue", exact: true })
-        .or(page.locator(".jamboreeMiniGame")),
-    ).toBeVisible();
+        .or(page.getByRole("status", { name: "Bot 1 is rolling the die" })),
+    ).toBeVisible({ timeout: 15_000 });
     await continueIfAtStar(page);
-    await expect(page.locator(".jamboreeMiniGame")).toBeVisible();
+    for (const botNumber of [1, 2, 3]) {
+      await expect(
+        page.getByRole("status", { name: `Bot ${botNumber} is rolling the die` }),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".jamboreeRollResult")).toContainText(`Bot ${botNumber} rolled`);
+      await expect(page.getByRole("button", { name: /Forward to space/ })).toBeDisabled();
+      await expect(
+        page.getByText(new RegExp(`Bot ${botNumber} chose (forward|backward)\\.`)),
+      ).toBeVisible({
+        timeout: 5000,
+      });
+    }
+    await expect(page.locator(".jamboreeMiniGame")).toBeVisible({ timeout: 15_000 });
     await expect(boardScores.locator(".jamboreeScore")).toHaveCount(4);
     await expect(boardCard.locator("strong")).toHaveText(username);
     expect(Math.abs((await boardCard.boundingBox())!.width - boardCardWidth)).toBeLessThan(1);
@@ -795,9 +954,7 @@ test("the host can add bots that take server-controlled turns", async ({ browser
       await expect(card.locator(".jamboreeScoreCharacter")).toBeVisible();
     }
     await expect(page.getByRole("heading", { name: "How to play" })).toBeVisible();
-    await expect(
-      page.getByText(/(?:Highest score wins|Last player standing wins) 10 coins/),
-    ).toBeVisible();
+    await expect(page.getByText(/(?:Highest score|Survivors) wins? 10 coins/)).toBeVisible();
     await expect(page.getByRole("timer", { name: "Instructions time remaining" })).toBeVisible();
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
@@ -806,7 +963,9 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     await expect(page.getByRole("timer", { name: "Minigame time remaining" })).toBeVisible({
       timeout: 7_000,
     });
-    await expect(page.getByLabel("Player minigame scores").locator("strong")).toHaveCount(4);
+    await expect(
+      page.getByLabel(/Player minigame scores|Player survival status/).locator("strong"),
+    ).toHaveCount(4);
     await expect(page.locator(".jamboreeScene")).toBeVisible();
     const fishShadow = page.locator(".jamboreeFishShadow").first();
     if (await fishShadow.count()) await fishShadow.click();

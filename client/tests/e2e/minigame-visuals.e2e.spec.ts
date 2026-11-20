@@ -35,7 +35,7 @@ test("digging advances beyond the old limit and still swings at the edge", async
   await tool.evaluate((element) => {
     const animation = element.getAnimations()[0];
     animation.pause();
-    animation.currentTime = 65;
+    animation.currentTime = 80;
   });
   const bounds = await tool.evaluate((element) => {
     if (!(element instanceof SVGElement) || !element.ownerSVGElement)
@@ -62,6 +62,7 @@ test("lumber moves left while the cylinder's bark rolls", async ({ page }) => {
     const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
     fixture.mount("lumber-tumble");
   });
+
   const log = page.locator(".jamboreeRollingLog");
   const bark = log.locator(".jamboreeLogBark");
   await expect(log.locator("ellipse")).toHaveCount(3);
@@ -74,4 +75,29 @@ test("lumber moves left while the cylinder's bark rolls", async ({ page }) => {
     .not.toBe(barkStart);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(bark).toHaveCSS("animation-name", "none");
+});
+
+test("the log disappears after a delayed wave and returns with the next update", async ({
+  page,
+}) => {
+  const now = new Date("2025-01-01T00:00:00Z");
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/minigame.tsx";
+    const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
+    fixture.mount("lumber-tumble");
+  });
+  const log = page.locator(".jamboreeRollingLog");
+  await expect(log).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(log).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("fixture-lumber-wave")));
+  await expect(log).toHaveAttribute("data-wave", "1");
+  await expect(log).toBeVisible();
+  await page.clock.runFor(500);
+  const stalledPosition = await log.getAttribute("transform");
+  await page.clock.runFor(500);
+  await expect(log).toHaveAttribute("transform", stalledPosition!);
 });

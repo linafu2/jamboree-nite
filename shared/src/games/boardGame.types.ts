@@ -6,12 +6,19 @@ export const BOARD_GAME_STAR_COST = 20 as const;
 export const BOARD_GAME_MINIGAME_REWARD = 10 as const;
 export const BOARD_GAME_SPACE_COUNT = 24 as const;
 export const BOARD_GAME_DIE_SIDES = 10 as const;
+export const BOARD_GAME_ROLL_ANIMATION_MS = 2500 as const;
+export const BOARD_GAME_BOT_CHOICE_DELAY_MS = 4500 as const;
+export const BOARD_GAME_BOT_ACTION_DELAY_MS = 1500 as const;
+export const BOARD_GAME_DIRECTION_REVEAL_MS = 1500 as const;
+export const BOARD_GAME_MOVEMENT_STEP_MS = 220 as const;
+export const BOARD_GAME_LANDING_DELAY_MS = 4000 as const;
+export const BOARD_GAME_STAR_PURCHASE_ANIMATION_MS = 3600 as const;
 export const BOARD_GAME_MINIGAME_TUTORIAL_SECONDS = 5 as const;
 export const BOARD_GAME_MINIGAME_DURATION_SECONDS = 15 as const;
 export const BOARD_GAME_LUMBER_WAVE_MS = 3000 as const;
 export const BOARD_GAME_LUMBER_MOVE_STEP = 5 as const;
 export const BOARD_GAME_LUMBER_PLAYER_GAP = 15 as const;
-export const BOARD_GAME_LUMBER_LOG_RADIUS = 12 as const;
+export const BOARD_GAME_LUMBER_LOG_RADIUS = 23 as const;
 export const BOARD_GAME_LUMBER_X_MIN = 35 as const;
 export const BOARD_GAME_LUMBER_X_MAX = 85 as const;
 export const BOARD_GAME_LUMBER_LOG_START_X = 400 as const;
@@ -19,7 +26,25 @@ export const BOARD_GAME_LUMBER_LOG_END_X = 18 as const;
 export const BOARD_GAME_LUMBER_HIT_WIDTH = 17 as const;
 export const BOARD_GAME_FISH_VALUES = [1, 2, 4] as const;
 export const BOARD_GAME_FISH_BITE_WINDOWS_MS = [1500, 1000, 600] as const;
+export const BOARD_GAME_FISH_REEL_GRACE_MS = 350 as const;
 export const BOARD_GAME_FISH_TYPES = [0, 1, 2, 0, 1, 2] as const;
+
+export function boardGameShortestDistance(from: number, to: number, spaceCount: number): number {
+  if (
+    !Number.isInteger(spaceCount) ||
+    spaceCount <= 0 ||
+    !Number.isInteger(from) ||
+    from < 0 ||
+    from >= spaceCount ||
+    !Number.isInteger(to) ||
+    to < 0 ||
+    to >= spaceCount
+  ) {
+    throw new Error("Cannot calculate distance for invalid board positions");
+  }
+  const distance = Math.abs(to - from);
+  return Math.min(distance, spaceCount - distance);
+}
 
 export const zBoardGameRoundCount = z.union([z.literal(5), z.literal(10), z.literal(15)]);
 export type BoardGameRoundCount = z.infer<typeof zBoardGameRoundCount>;
@@ -43,7 +68,10 @@ export const zBoardGameSetup = z.object({
 
 export const zBoardGamePhase = z.enum([
   "turn",
+  "movement-choice",
+  "landing",
   "star-choice",
+  "star-purchase",
   "minigame",
   "minigame-results",
   "finished",
@@ -170,6 +198,10 @@ export interface BoardGameState {
   spaces: BoardGameSpace[];
   starSpaceIndex: BoardGamePosition;
   lastRoll: BoardGameDieRoll | null;
+  selectedDirection?: -1 | 1 | null;
+  directionSelectedAt?: number;
+  landingStartedAt?: number;
+  starPurchaseStartedAt?: number;
   miniGame: BoardGameMiniGameState | null;
   activityLog: BoardGameLogEntry[];
   finale?: BoardGameFinale;
@@ -183,6 +215,17 @@ export const zBoardGameAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("selectCharacter"), characterId: zBoardGameCharacterId }),
   z.object({ type: z.literal("setRounds"), rounds: zBoardGameRoundCount }),
   z.object({ type: z.literal("roll") }),
+  z.object({ type: z.literal("finishLanding") }),
+  z.object({ type: z.literal("finishDirection") }),
+  z.object({ type: z.literal("finishStarPurchase") }),
+  z.object({
+    type: z.literal("botSelectDirection"),
+    direction: z.union([z.literal(-1), z.literal(1)]),
+  }),
+  z.object({
+    type: z.literal("chooseDirection"),
+    direction: z.union([z.literal(-1), z.literal(1)]),
+  }),
   z.object({ type: z.literal("buyStar"), purchase: z.boolean() }),
   z.object({ type: z.literal("digClick") }),
   z.object({
