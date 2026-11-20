@@ -96,12 +96,14 @@ test.describe("Clicking a tournament under All tournaments", () => {
     await expect(page.getByRole("button", { name: "Delete Tournament" })).not.toBeVisible();
   });
 
-  test("takes the host to the lobby once the tournament has started", async ({ page }) => {
+  test("takes the host to the live lobby once the tournament has started", async ({ page }) => {
     const { tournamentId, name } = await createTournament(page, 2000);
     await page.waitForTimeout(2500);
     await clickTournamentLink(page, host, name);
-    await page.waitForURL(`/tournament/${tournamentId}`);
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.waitForURL(`/tournament/${tournamentId}/live`);
+    await expect(page.getByRole("heading", { name: `${name}: Live Lobby` })).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByRole("heading", { name: "Edit Tournament" })).not.toBeVisible();
   });
 

@@ -212,22 +212,28 @@ returns the last page.
 
 #### `/api/tournament`
 
-| Endpoint           | Method | Description                                                        |
-| ------------------ | ------ | ------------------------------------------------------------------ |
-| `/create`          | POST   | Create a new tournament hosted by the user                         |
-| `/invite/create`   | POST   | Host or cohost creates an invite link for one user or a group chat |
-| `/invite/check`    | POST   | Check whether an invite link works for the user, and get the event |
-| `/invite/join`     | POST   | Use an invite link to join, or join the waitlist if at capacity    |
-| `/list`            | GET    | List all tournaments, newest first                                 |
-| `/:id`             | GET    | Get information about a specific tournament                        |
-| `/:id/edit`        | POST   | Host or cohost changes the settings, before the lineup locks       |
-| `/:id/delete`      | POST   | Host or cohost deletes the tournament and its invite links         |
-| `/:id/join`        | POST   | Join with an unused invite link from a direct or group chat        |
-| `/:id/request`     | POST   | Ask the hosts to let you join, without an invite                   |
-| `/:id/waitlist`    | POST   | Join the waitlist, once the tournament has been full               |
-| `/:id/leave`       | POST   | Leave as a contestant or from the waitlist                         |
-| `/:id/invited`     | POST   | Check whether you have an invite link you could use right now      |
-| `/:id/participant` | POST   | Host or cohost accepts or removes a waitlisted player or a request |
+| Endpoint                       | Method | Description                                                                            |
+| ------------------------------ | ------ | -------------------------------------------------------------------------------------- |
+| `/create`                      | POST   | Create a new tournament hosted by the user                                             |
+| `/invite/create`               | POST   | Host or cohost creates an invite link for one user or a group chat                     |
+| `/invite/check`                | POST   | Check whether an invite link works for the user, and get the event                     |
+| `/invite/join`                 | POST   | Use an invite link to join, or join the waitlist if at capacity                        |
+| `/list`                        | GET    | List all tournaments, newest first                                                     |
+| `/:id`                         | GET    | Get information about a specific tournament                                            |
+| `/:id/edit`                    | POST   | Host or cohost changes the settings, before the lineup locks                           |
+| `/:id/delete`                  | POST   | Host or cohost deletes the tournament and its invite links                             |
+| `/:id/join`                    | POST   | Join with an unused invite link from a direct or group chat                            |
+| `/:id/request`                 | POST   | Ask the hosts to let you join, without an invite                                       |
+| `/:id/waitlist`                | POST   | Join the waitlist, once the tournament has been full                                   |
+| `/:id/leave`                   | POST   | Leave as a contestant or from the waitlist                                             |
+| `/:id/invited`                 | POST   | Check whether you have an invite link you could use right now                          |
+| `/:id/participant`             | POST   | Host or cohost accepts or removes a waitlisted player or a request                     |
+| `/:id/leave-request`           | POST   | Contestant asks to leave after the lineup locks (a bot takes the spot if nobody waits) |
+| `/:id/leave-request/cancel`    | POST   | The player who asked cancels their request to leave                                    |
+| `/:id/leave-request/interest`  | POST   | Waitlisted player says they'd like an open spot                                        |
+| `/:id/leave-request/elect`     | POST   | Host or cohost elects a waitlisted player to take an open spot                         |
+| `/:id/leave-request/bot`       | POST   | Host or cohost gives an open spot to an AI bot                                         |
+| `/invite/:inviteId/tournament` | GET    | Which tournament an invite link is for                                                 |
 
 ### Websockets
 
@@ -718,13 +724,18 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 - The host and cohost also get the same invite tools as the host-a-tournament
   form (search by username, friends, and group chats), which send invite links
   right away.
+- Opening an invite link (from its card in a chat) uses it: the player joins
+  as a contestant, or goes on the waitlist if the tournament is full, and
+  lands in the lobby with a message saying which. Opening it again, or as the
+  host, just opens the lobby.
 - Beside the details are the contestants and the waitlist, with the buttons
   for getting in and out. The host and cohost never see these buttons.
-- **Contestants:** a contestant can **Leave Tournament**. A player with an
-  invite link they haven't used, from a direct or group chat, can **Join
-  Tournament**. Anyone else can **Request to Join**; the host or cohost then
-  accepts the request (✓), which makes them a contestant, or puts them on the
-  waitlist if the contestants are full, or declines it (✗).
+- **Contestants:** a contestant can **Leave Tournament**, after confirming;
+  they leave at once, with no host approval. A player with an invite link they
+  haven't used, from a direct or group chat, can **Join Tournament**. Anyone
+  else can **Request to Join**; the host or cohost then accepts the request
+  (✓), which makes them a contestant, or puts them on the waitlist if the
+  contestants are full, or declines it (✗).
 - **Waitlist:** once the contestants have reached capacity, the waitlist opens
   and stays open, even if someone leaves later: from then on, new players can
   only **Join Waitlist** (an invite or a request no longer gets them in
@@ -741,11 +752,56 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   be moved in or out, no invites can be sent or used, and the tournament can't
   be edited. The lobby says "This tournament is about to begin, so the lineup
   is final." The server fills locked lineups once a minute, and whenever a
-  tournament is loaded.
-- Once the tournament starts, the lobby says "This tournament has started."
-  with a **View Live Lobby** button, which goes to
-  `/tournament/:tournamentId/live`. The live lobby is a placeholder for now:
-  it lists the contestants and bots.
+  tournament is loaded. Waitlisted players can still leave the waitlist.
+- AI bots are listed as "🤖 Bot 1", "Bot 2", and so on, labelled "AI player".
+- The lobby and live lobby update live, over a `tournament:<id>` socket room
+  (`tournamentWatch`, `tournamentUpdated`): joins, leaves, requests, interest,
+  elections, and bots joining all show up without refreshing.
+
+#### Live Lobby
+
+- Once a tournament starts, its waiting room is replaced by the live lobby,
+  `/tournament/:tournamentId/live`. Tournament lists, notifications, chat
+  invite links, and the waiting room URL all go there, and anyone with the
+  waiting room open is moved there when the start time arrives. Before the
+  start, the live lobby sends visitors back to the waiting room.
+- The live lobby shows the tournament's name, hosts, start time, contestants
+  (with bots, and an "asked to leave" tag), open spots, and the waitlist. It
+  is a first version, to grow once tournaments run their games.
+
+#### Leaving After the Lineup Locks
+
+- From the lineup lock on (in the waiting room's last 15 minutes and in the
+  live lobby), contestants can't leave directly. **Request to Leave** (after
+  confirming) opens their spot instead; they keep playing until it is filled,
+  and can **Cancel request** until then. A player has at most one pending
+  request. The host and cohost aren't contestants, so they can't ask.
+- If nobody is on the waitlist, an AI bot takes the spot right away.
+- Otherwise the hosts are notified, and each waitlisted player is offered the
+  spot in a group chat with the host and cohost: one chat per tournament and
+  player, named "[tournament]: waitlist", made the first time and reused
+  after. The host's automated message says whose spot it is and has an **I'm
+  interested** button for that player; the live lobby has the same button.
+- The host or cohost fills the spot from the live lobby (or the waiting room's
+  last minutes): each open spot lists the waitlisted players, marked
+  "interested" if they said so, with **Elect** beside each, and **Replace with
+  bot**. Both ask for confirmation.
+- Electing someone removes the leaving player, makes the replacement a
+  contestant (and takes them off the waitlist), notifies them both, and tells
+  the other waitlisted players' chats that the spot has been filled. Replacing
+  with a bot notifies the leaving player and tells the chats the same.
+- Swaps change the lineup straight away. Board game seats can't change
+  mid-game, so once tournaments run games, a replacement plays from the next
+  game.
+- Every change to a tournament is queued, one at a time per tournament
+  (`serializeTournament` in `server/src/services/tournamentQueue.ts`), so two
+  hosts can't fill one spot, and one player can't be elected for two spots.
+  The second attempt is told "This spot has already been filled" or "[player]
+  isn't on the waitlist". This holds within one server process.
+- Several requests at once are separate open spots; with one waitlisted player
+  left, the other spots stay open until a host elects someone else or gives
+  them to bots. Someone who leaves the waitlist loses their interest in any
+  open spot. Nobody can join the waitlist after the lineup locks.
 
 #### Invite Links
 

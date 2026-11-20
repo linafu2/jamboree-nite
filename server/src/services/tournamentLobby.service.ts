@@ -14,6 +14,7 @@ import {
   withFullFlag,
 } from "./tournament.service.ts";
 import { findUsableInvite, joinWithTournamentInvite } from "./tournamentInvite.service.ts";
+import { withoutInterest } from "./tournamentLeave.service.ts";
 import { type UserWithId } from "../types.ts";
 import { type TournamentRecord } from "../models.ts";
 import { TournamentRepo } from "../repository.ts";
@@ -186,23 +187,32 @@ export async function joinWaitlist(
  * Leaves a tournament, as a contestant or from the waitlist. Nobody is moved
  * up from the waitlist automatically; the hosts decide who fills the spot.
  *
+ * Contestants can only leave this way until the lineup locks; after that
+ * they ask to leave instead (see `tournamentLeave.service.ts`). Waitlisted
+ * players can leave the waitlist at any time, which also drops their
+ * interest in any open spot.
+ *
  * @param user - The user leaving
  * @param tournamentId - Ostensible tournament id
  * @param now - The current time
  * @returns the updated tournament
- * @throws if the tournament doesn't exist or has started, or the user is
- * neither a contestant nor on the waitlist
+ * @throws if the tournament doesn't exist, the user is a contestant and the
+ * lineup has locked, or the user is neither a contestant nor on the waitlist
  */
 export async function leaveTournament(
   user: UserWithId,
   tournamentId: string,
   now: Date,
 ): Promise<TournamentInfo> {
-  const tournament = await openTournament(tournamentId, now);
+  const tournament = await TournamentRepo.find(tournamentId);
+  if (!tournament) throw new Error("Tournament not found");
   const status = statusOf(tournament, user.userId);
-  if (status !== "accepted" && status !== "waitlist") {
-    throw new Error("You aren't in this tournament");
+  if (status === "waitlist") {
+    return setStatus(tournamentId, withoutInterest(tournament, user.userId), user.userId, null);
   }
+  const locked = lineupLockedReason(tournament, now);
+  if (locked) throw new Error(locked);
+  if (status !== "accepted") throw new Error("You aren't in this tournament");
   return setStatus(tournamentId, tournament, user.userId, null);
 }
 

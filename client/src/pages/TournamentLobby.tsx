@@ -2,7 +2,9 @@ import "./NewTournament.css";
 import "./TournamentLobby.css";
 import { useState } from "react";
 import type { ParticipantStatus, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
-import { Link, NavLink, useParams } from "react-router-dom";
+import { Navigate, NavLink, useLocation, useParams } from "react-router-dom";
+import ConfirmDialog from "../components/ConfirmDialog.tsx";
+import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentInvitePicker from "../components/TournamentInvitePicker.tsx";
 import useAuth from "../hooks/useAuth.ts";
 import useInvitePicker from "../hooks/useInvitePicker.ts";
@@ -132,12 +134,18 @@ export default function TournamentLobby() {
   const { username } = useAuth();
   const lobby = useTournamentLobby(tournamentId ?? "");
   const { tournament, busy } = lobby;
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  // An invite link that just added the user says so here
+  const joined = (useLocation().state as { joined?: string } | null)?.joined;
 
   if (lobby.loadError) return <div className="content">Error: {lobby.loadError}</div>;
   if (!tournament) return <div className="content">Loading...</div>;
+  // Once a tournament starts, its waiting room is replaced by the live lobby
+  if (hasStarted(tournament)) {
+    return <Navigate to={`/tournament/${tournament.tournamentId}/live`} replace />;
+  }
 
   const organizer = isOrganizer(tournament, username);
-  const started = hasStarted(tournament);
   // From shortly before the start, nobody can join, leave, or be moved in or out
   const locked = isLocked(tournament);
   const myStatus = tournament.participants.find(({ user }) => user.username === username)?.status;
@@ -173,6 +181,11 @@ export default function TournamentLobby() {
           )}
         </p>
         <p>Starts {new Date(tournament.date).toLocaleString()}</p>
+        {joined && (
+          <p className="lobbyJoined" role="status">
+            {joined}
+          </p>
+        )}
         {tournament.description && <p>{tournament.description}</p>}
 
         <h2>Details</h2>
@@ -228,19 +241,14 @@ export default function TournamentLobby() {
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">
-        {started ? (
-          <div className="lobbyStarted">
-            <p className="smallAndGray">This tournament has started.</p>
-            <Link className="lobbyLiveLink" to={`/tournament/${tournament.tournamentId}/live`}>
-              View Live Lobby
-            </Link>
-          </div>
-        ) : (
-          locked && (
+        {locked && (
+          <>
             <p className="smallAndGray">
               This tournament is about to begin, so the lineup is final.
             </p>
-          )
+            {/* From now on, contestants ask to leave and the hosts pick replacements */}
+            <TournamentLeaveRequests tournament={tournament} onUpdate={lobby.setTournament} />
+          </>
         )}
         {myStatus === "banned" && (
           <p className="smallAndGray">You are banned from this tournament.</p>
@@ -281,8 +289,9 @@ export default function TournamentLobby() {
             <button
               type="button"
               className="lobbyLeave narrow"
+              aria-label={`Leave ${tournament.tournamentName}`}
               disabled={busy}
-              onClick={() => void lobby.leave()}
+              onClick={() => setConfirmingLeave(true)}
             >
               Leave Tournament
             </button>
@@ -355,7 +364,7 @@ export default function TournamentLobby() {
               ))}
             </ul>
           )}
-          {!locked && myStatus === "waitlist" && (
+          {myStatus === "waitlist" && (
             <button
               type="button"
               className="lobbyLeave narrow"
@@ -419,6 +428,16 @@ export default function TournamentLobby() {
             </ul>
           </section>
         )}
+        <ConfirmDialog
+          open={confirmingLeave}
+          message={`Leave ${tournament.tournamentName}? Your spot will open up for someone else.`}
+          confirmLabel="Leave Tournament"
+          onConfirm={() => {
+            setConfirmingLeave(false);
+            void lobby.leave();
+          }}
+          onCancel={() => setConfirmingLeave(false)}
+        />
       </aside>
     </div>
   );

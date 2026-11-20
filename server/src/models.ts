@@ -96,11 +96,16 @@ export interface GameRecord {
  * - `text`: message contents
  * - `createdBy`: user id of message sender
  * - `createdAt`: when the message was sent
+ * - `automated`: the app posted it on the sender's behalf
+ * - `tournamentSpot`: for an automated offer of a tournament spot to a
+ *   waitlisted player, which spot and which player
  */
 export interface MessageRecord {
   text: string;
   createdBy: RecordId; // References User records
   createdAt: DateISO;
+  automated?: boolean;
+  tournamentSpot?: { tournamentId: RecordId; requestId: string; forUserId: RecordId };
 }
 
 /**
@@ -247,6 +252,9 @@ export interface FriendRequestRecord {
  * - `botCount`: AI bots that filled the open contestant spots when the lineup locked
  * - `lineupFilledAt`: when the lineup was filled (waitlist moved in, then
  *   bots); it is filled only once
+ * - `leaveRequests`: contestants asking to leave after the lineup locked,
+ *   waiting for a host to elect a replacement; a request is removed once it is
+ *   cancelled or its spot is filled
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
  */
@@ -270,6 +278,7 @@ export interface TournamentRecord {
   hasBeenFull?: boolean;
   botCount?: number;
   lineupFilledAt?: DateISO;
+  leaveRequests?: TournamentLeaveRequestRecord[];
   editedAt?: DateISO;
   date: DateISO;
 }
@@ -340,4 +349,33 @@ export interface ConversationRecord {
   chat: RecordId; // References Chat records
   createdAt: DateISO;
   readCounts?: Record<RecordId, number>;
+}
+
+/**
+ * A contestant's request to leave a tournament after its lineup locked.
+ * - `requestId`: random id for the request (and the spot it opens)
+ * - `userId`: the contestant asking to leave
+ * - `createdAt`: when they asked
+ * - `interested`: waitlisted players who said they'd like the spot
+ */
+export interface TournamentLeaveRequestRecord {
+  requestId: string;
+  userId: RecordId; // References User records
+  createdAt: DateISO;
+  interested: RecordId[]; // References User records
+}
+
+/**
+ * The group chat a tournament's hosts use with one waitlisted player, to
+ * offer them spots that open up. Stored under the key
+ * `${tournamentId}:${userId}`, so there is at most one per tournament and
+ * player, and it is reused for every spot.
+ * - `tournamentId`: the tournament
+ * - `userId`: the waitlisted player
+ * - `chatId`: the group chat with the host, the cohost (if any), and the player
+ */
+export interface TournamentWaitlistChatRecord {
+  tournamentId: RecordId; // References Tournament records
+  userId: RecordId; // References User records
+  chatId: RecordId; // References Chat records
 }

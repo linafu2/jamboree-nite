@@ -1,4 +1,4 @@
-import { type NotificationInfo } from "@gamenite/shared";
+import { type MessageInfo, type NotificationInfo, type TournamentInfo } from "@gamenite/shared";
 import { type GameServer } from "./types.ts";
 
 let io: GameServer | null = null;
@@ -41,5 +41,37 @@ export function sendNotifications(
   if (!io) return;
   for (const { userId, notification } of notifications) {
     io.to(`user:${userId}`).emit("notificationNew", notification);
+  }
+}
+
+/**
+ * The socket room for everyone viewing a tournament's lobby or live lobby
+ * @param tournamentId - The tournament
+ */
+export function tournamentRoom(tournamentId: string): string {
+  return `tournament:${tournamentId}`;
+}
+
+/**
+ * Sends a tournament's latest state to everyone viewing its lobby or live lobby.
+ * @param tournament - The tournament, as it is now
+ */
+export function sendTournamentUpdate(tournament: TournamentInfo) {
+  if (!io) return;
+  io.to(tournamentRoom(tournament.tournamentId)).emit("tournamentUpdated", tournament);
+}
+
+/**
+ * Delivers a message the server posted in a chat, as if a member had sent it:
+ * to everyone viewing the chat, and to every member's conversation list.
+ * @param chatId - The chat the message was posted in
+ * @param message - The message
+ * @param memberIds - User ids of the chat's members
+ */
+export function sendChatMessage(chatId: string, message: MessageInfo, memberIds: string[]) {
+  if (!io) return;
+  io.to(chatId).emit("chatNewMessage", { chatId, message });
+  for (const userId of memberIds) {
+    io.to(`user:${userId}`).emit("conversationUpdated", { chatId });
   }
 }

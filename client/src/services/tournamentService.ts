@@ -226,3 +226,73 @@ export const hasTournamentInvite = async (
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data.hasInvite;
 };
+
+/** What a leave action returns: the updated tournament, and whether a bot took the spot */
+export interface LeaveOutcome {
+  tournament: TournamentInfo;
+  replacedByBot?: boolean;
+}
+
+/**
+ * Sends a POST request for an action on a tournament's leave requests
+ *
+ * @param path - The route under `leave-request`, or "" to ask to leave
+ * @param auth - The logged-in user's credentials
+ * @param tournamentId - The tournament's id
+ * @param payload - The data for the route
+ * @returns The updated tournament, and whether a bot took the spot
+ * @throws with the server's reason, if the action isn't allowed
+ */
+const postLeaveRequest = async (
+  path: string,
+  auth: UserAuth,
+  tournamentId: string,
+  payload: object = {},
+): Promise<LeaveOutcome> => {
+  const res = await api.post<LeaveOutcome | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/leave-request${path ? `/${path}` : ""}`,
+    { auth, payload },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/** As a contestant, asks to leave a tournament whose lineup has locked */
+export const requestToLeaveTournament = (auth: UserAuth, tournamentId: string) =>
+  postLeaveRequest("", auth, tournamentId);
+
+/** Cancels the user's own request to leave */
+export const cancelLeaveRequest = (auth: UserAuth, tournamentId: string, requestId: string) =>
+  postLeaveRequest("cancel", auth, tournamentId, { requestId });
+
+/** As a waitlisted player, says you'd like the spot a contestant is leaving */
+export const expressInterestInSpot = (auth: UserAuth, tournamentId: string, requestId: string) =>
+  postLeaveRequest("interest", auth, tournamentId, { requestId });
+
+/** As the host or cohost, elects a waitlisted player to take a leaving contestant's spot */
+export const electReplacement = (
+  auth: UserAuth,
+  tournamentId: string,
+  requestId: string,
+  username: string,
+) => postLeaveRequest("elect", auth, tournamentId, { requestId, username });
+
+/** As the host or cohost, gives a leaving contestant's spot to an AI bot */
+export const replaceWithBot = (auth: UserAuth, tournamentId: string, requestId: string) =>
+  postLeaveRequest("bot", auth, tournamentId, { requestId });
+
+/**
+ * Sends a GET request for the tournament an invite link is for
+ *
+ * @returns the tournament's id
+ * @throws if there is no such invite
+ */
+export const getInviteTournamentId = async (inviteId: string): Promise<string> => {
+  const res = await api.get<{ tournamentId: string } | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/invite/${inviteId}/tournament`,
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data.tournamentId;
+};

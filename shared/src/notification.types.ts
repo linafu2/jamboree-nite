@@ -9,13 +9,21 @@ import type { SafeUserInfo } from "./user.types.ts";
  *   contestants were full, so you are on the waitlist
  * - `tournamentRemoved`: a host took you off a tournament's waitlist
  * - `tournamentRequestDeclined`: a host turned down your request to join
+ * - `tournamentLeaveRequested`: (for hosts) a contestant asked to leave
+ * - `tournamentReplaced`: a host elected someone to take your spot, so you left
+ * - `tournamentReplacementElected`: a host elected you to take someone's spot
+ * - `tournamentReplacedByBot`: an AI bot took your spot, so you left
  */
 export type NotificationKind =
   | "tournamentInvite"
   | "tournamentAccepted"
   | "tournamentWaitlisted"
   | "tournamentRemoved"
-  | "tournamentRequestDeclined";
+  | "tournamentRequestDeclined"
+  | "tournamentLeaveRequested"
+  | "tournamentReplaced"
+  | "tournamentReplacementElected"
+  | "tournamentReplacedByBot";
 
 /**
  * Represents a notification as exposed to the client.
