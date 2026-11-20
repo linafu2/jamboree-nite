@@ -284,6 +284,28 @@ export interface TournamentInviteRecord {
 }
 
 /**
+ * Represents a notification in the database. Each notification belongs to
+ * one user, and only that user can see or delete it.
+ * - `userId`: the user the notification is for
+ * - `kind`: what the notification is about
+ * - `sentBy`: user id of the host or cohost who sent the invite
+ * - `tournamentId`: the tournament the invite is for
+ * - `inviteId`: the invite that was sent
+ * - `chat`: the chat the invite was sent in: the direct chat with the
+ *   sender, or a group chat
+ * - `createdAt`: when the notification was made
+ */
+export interface NotificationRecord {
+  userId: RecordId; // References User records
+  kind: "tournamentInvite";
+  sentBy: RecordId; // References User records
+  tournamentId: RecordId; // References Tournament records
+  inviteId: RecordId; // References TournamentInvite records
+  chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
+  createdAt: DateISO;
+}
+
+/**
  * Represents a private conversation: a direct message between two friends,
  * or a group chat.
  * - `kind`: "direct" or "group" for a private chat, none for public chats

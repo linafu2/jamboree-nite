@@ -21,7 +21,25 @@ import {
   joinWithTournamentInvite,
 } from "../services/tournamentInvite.service.ts";
 import { checkAuth } from "../services/auth.service.ts";
-import { type RestAPI } from "../types.ts";
+import { createInviteNotifications } from "../services/notification.service.ts";
+import { sendNotifications } from "../realtime.ts";
+import { type RestAPI, type UserWithId } from "../types.ts";
+
+/**
+ * Notifies the players a new invite is for. This never throws: the invite
+ * has already been made, so a problem with notifications is only logged.
+ *
+ * @param sender - The host or cohost who sent the invite
+ * @param invite - The invite that was just created
+ */
+async function notifyInvitedPlayers(sender: UserWithId, invite: TournamentInviteInfo) {
+  try {
+    sendNotifications(await createInviteNotifications(sender, invite.inviteId, new Date()));
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.log(`ERR! couldn't send invite notifications: ${String(error)}`);
+  }
+}
 
 /**
  * Handle POST requests to `/api/tournament/create` by creating a tournament
@@ -150,7 +168,9 @@ export const postInviteCreate: RestAPI<TournamentInviteInfo> = async (req, res) 
 
   const { tournamentId, audience } = body.data.payload;
   try {
-    res.send(await createTournamentInvite(user, tournamentId, audience, new Date()));
+    const invite = await createTournamentInvite(user, tournamentId, audience, new Date());
+    await notifyInvitedPlayers(user, invite);
+    res.send(invite);
   } catch (error) {
     res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }

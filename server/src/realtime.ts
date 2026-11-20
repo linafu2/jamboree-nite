@@ -1,3 +1,4 @@
+import { type NotificationInfo } from "@gamenite/shared";
 import { type GameServer } from "./types.ts";
 
 let io: GameServer | null = null;
@@ -25,5 +26,20 @@ export function notifyConversationChange(chatId: string, notify: string[], remov
   }
   for (const userId of [...notify, ...removed]) {
     io.to(`user:${userId}`).emit("conversationUpdated", { chatId });
+  }
+}
+
+/**
+ * Sends each user their new notification, on every page they have open.
+ * Users who aren't logged in get nothing now, and see the notification the
+ * next time their notifications are loaded.
+ * @param notifications - Each recipient's user id and their new notification
+ */
+export function sendNotifications(
+  notifications: { userId: string; notification: NotificationInfo }[],
+) {
+  if (!io) return;
+  for (const { userId, notification } of notifications) {
+    io.to(`user:${userId}`).emit("notificationNew", notification);
   }
 }
