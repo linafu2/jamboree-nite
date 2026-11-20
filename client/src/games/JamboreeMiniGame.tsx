@@ -187,8 +187,8 @@ export default function JamboreeMiniGame({
     miniGame.kind === "digging"
       ? "Click or tap anywhere on the minigame. Each dig earns one point."
       : miniGame.kind === "fishing"
-        ? "Tap a fish shadow, then tap again when it wiggles. Each fish is worth 1, 2, or 4 points. Bigger fish are harder to catch."
-        : "Use arrow keys or swipe in any direction to dodge logs and push players. Falling off the top or bottom, or being hit, knocks you out.";
+        ? "Tap a fish; tap again when it wiggles. Small, medium, large: 1, 2, 4 points."
+        : "Use arrow keys or swipe to dodge logs and push rivals. Hits or falling off the edge knock you out.";
 
   return (
     <section
@@ -262,7 +262,7 @@ export default function JamboreeMiniGame({
               <p>{instructions}</p>
               <p>
                 {miniGame.kind === "lumber-tumble"
-                  ? "Last player standing wins 10 coins. Survivors at 15 seconds tie."
+                  ? "Survivors win 10 coins. No survivors, no winner."
                   : "Highest score wins 10 coins. You have 15 seconds to play."}
               </p>
             </div>
@@ -333,7 +333,14 @@ export default function JamboreeMiniGame({
             </>
           )}
           {tutorialTimeLeft === 0 && (
-            <div className="jamboreeMiniGameLiveScores" aria-label="Player minigame scores">
+            <div
+              className="jamboreeMiniGameLiveScores"
+              aria-label={
+                miniGame.kind === "lumber-tumble"
+                  ? "Player survival status"
+                  : "Player minigame scores"
+              }
+            >
               {miniGame.scores.map((score, index) => (
                 <div
                   key={index}
@@ -358,12 +365,26 @@ export default function JamboreeMiniGame({
           <p className="jamboreeMiniGamePrompt">
             {view.phase === "finished" ? "The game is over!" : "Minigame results"}
           </p>
-          <ol className="jamboreeMiniGameRankings" aria-label="Minigame scores">
+          {miniGame.kind === "lumber-tumble" && !miniGame.lumber?.alive.some(Boolean) && (
+            <p>No survivors. Nobody wins.</p>
+          )}
+          <ol
+            className="jamboreeMiniGameRankings"
+            aria-label={miniGame.kind === "lumber-tumble" ? "Minigame results" : "Minigame scores"}
+          >
             {miniGame.scores
               .map((score, index) => ({ index, score }))
-              .sort((left, right) => right.score - left.score)
+              .sort((left, right) =>
+                miniGame.kind === "lumber-tumble"
+                  ? Number(!!miniGame.lumber?.alive[right.index]) -
+                    Number(!!miniGame.lumber?.alive[left.index])
+                  : right.score - left.score,
+              )
               .map(({ index, score }) => {
-                const isWinner = score === Math.max(...miniGame.scores);
+                const isWinner =
+                  miniGame.kind === "lumber-tumble"
+                    ? miniGame.lumber?.alive[index] === true
+                    : score === Math.max(...miniGame.scores);
                 return (
                   <li key={index} className={isWinner ? "is-winner" : ""}>
                     <span>
@@ -371,8 +392,11 @@ export default function JamboreeMiniGame({
                       {isWinner ? " — winner" : ""}
                     </span>
                     <strong>
-                      {score} pts
-                      {isWinner ? ` · +${BOARD_GAME_MINIGAME_REWARD} coins` : ""}
+                      {miniGame.kind === "lumber-tumble"
+                        ? isWinner
+                          ? `+${BOARD_GAME_MINIGAME_REWARD} coins`
+                          : "Out"
+                        : `${score} pts${isWinner ? ` · +${BOARD_GAME_MINIGAME_REWARD} coins` : ""}`}
                     </strong>
                   </li>
                 );
@@ -387,7 +411,7 @@ export default function JamboreeMiniGame({
               </p>
               <button
                 type="button"
-                className="primary narrow"
+                className="primary narrow jamboreeGreenButton"
                 disabled={miniGame.ready[userPlayerIndex]}
                 onClick={() => makeMove({ type: "minigameContinue" })}
               >

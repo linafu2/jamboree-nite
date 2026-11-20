@@ -27,13 +27,13 @@
   border: 2px solid #d99a2b;
   border-radius: 0.7rem;
   background: #fff2cc;
-  animation: jamboreeRoulette 0.8s ease-out;
+  animation: jamboreeRoulette 1s ease-out;
 }
 
 .jamboreeBonusWinners {
   color: #805607;
   font-weight: 800;
-  animation: jamboreeBonusBounce 0.6s ease-out;
+  animation: jamboreeBonusBounce 0.75s ease-out;
 }
 
 .jamboreeFinaleStandings {
