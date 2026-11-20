@@ -60,6 +60,42 @@ production build of the client. Then, the server can be started in production
 mode by running `npm start -w=server` and accessed by going to
 <http://localhost:8000/>.
 
+### Deploying the application
+
+GameNite is deployed to [Render](https://render.com) as one Node web service,
+live at <https://fa26-fp-group-201.onrender.com>. In production the Express
+server serves both the API and the built client from the same address, so
+there is no separate host for the front end. Data is stored in MongoDB.
+
+| Setting         | Value                                                              |
+| --------------- | ------------------------------------------------------------------ |
+| Build command   | `npm install && npm run build` (builds `client/dist`)              |
+| Start command   | `npm start` (runs the server with `MODE=production`)               |
+| `MONGO_STR`     | The MongoDB connection string. Without it, data is kept in memory. |
+| `MONGO_DB_NAME` | The database to use in that MongoDB. Defaults to `GameNite`.       |
+| `PORT`          | Set by Render. The server falls back to `8000`.                    |
+
+Notes for anyone deploying:
+
+- **The database is seeded once.** The first start loads the example users,
+  matches, friends and tournament progress, then remembers it did. A later
+  deploy does not seed again, even if the example data in the code has
+  changed. To start over with fresh example data, set `MONGO_DB_NAME` to a
+  name that has never been used.
+- On every start the server records any finished game that is missing its
+  activities, so a game that ended just as the server stopped still reaches
+  the players' history.
+- Checks that run before merging are in `.github/workflows/main.yml`: install,
+  TypeScript, formatting, linting, then the tests. They run on every pull
+  request and on pushes to `main`.
+- Render rebuilds from the branch the service is connected to, either
+  automatically or from the dashboard, depending on the service's Auto-Deploy
+  setting.
+
+To check a deployment, open the site and log in as `user0` / `pwd0000`. The
+profile page should show statistics, achievements and recent activity from the
+example games, and `/api/profile/user0` should return the same data as JSON.
+
 ## Codebase Folder Structure
 
 - `client`: Contains the frontend application code, responsible for the user
@@ -71,6 +107,17 @@ mode by running `npm start -w=server` and accessed by going to
 - `shared`: Contains all shared type definitions that are used by both the
   client and server. This helps maintain consistency and reduces duplication
   of code between the two folders.
+
+Each folder has its own README that explains the features it implements:
+
+- [`client/README.md`](client/README.md): the pages, components and routes for
+  the profile, statistics and charts, activity history, chats, and group
+  chats.
+- [`server/README.md`](server/README.md): the services, API routes and socket
+  events behind them, how games are recorded, and how the server is
+  configured.
+- [`shared/README.md`](shared/README.md): the types and validation rules that
+  the client and server share.
 
 ## API Routes
 
