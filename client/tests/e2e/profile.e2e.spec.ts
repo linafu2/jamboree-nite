@@ -189,6 +189,8 @@ test.describe("The edit profile page", () => {
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
+    // The URL changes before the page does, and the edit form also contains the bio
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
     await expect(page.getByText("Hello, I love Nim")).toBeVisible();
     await expect(page.getByRole("img", { name: `${username}'s avatar` })).toHaveAttribute(
       "src",

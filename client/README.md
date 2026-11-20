@@ -168,7 +168,8 @@ API and service tests (see `server/README.md`), not by a browser test.
   in a direct chat. There is no separate "Delivered" state, no time for when
   it was read, and group chats do not show read status.
 - A new message shows up as a bold conversation, a dot, and the unread count
-  in the sidebar. There is no pop-up notification.
+  in the sidebar. Pop-up notifications (`NotificationCenter`) are only sent
+  for tournament invites, not for chat messages.
 - Message times follow the time zone of the browser. The app does not look up
   the player's location itself.
 - There is no button for friending someone from a group's member list. Group

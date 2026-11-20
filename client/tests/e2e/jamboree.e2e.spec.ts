@@ -754,7 +754,9 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
         .click();
     }
     await expect(pages[0].getByText("Rounds: 5")).toBeVisible();
-    await expect(pages[0].getByRole("status")).toHaveText("Waiting for 3 more players to join.");
+    // The lobby's own status line; the notification toasts are also a status region
+    const lobbyStatus = pages[0].locator("p[role='status']");
+    await expect(lobbyStatus).toHaveText("Waiting for 3 more players to join.");
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeDisabled();
 
     for (const [index, page] of pages.slice(1).entries()) {
@@ -762,15 +764,13 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
       const remainingPlayers = 2 - index;
       if (remainingPlayers > 0) {
         const label = remainingPlayers === 1 ? "player" : "players";
-        await expect(pages[0].getByRole("status")).toHaveText(
+        await expect(lobbyStatus).toHaveText(
           `Waiting for ${remainingPlayers} more ${label} to join.`,
         );
       }
     }
 
-    await expect(pages[0].getByRole("status")).toHaveText(
-      "All 4 seats are filled. Waiting for the host to start.",
-    );
+    await expect(lobbyStatus).toHaveText("All 4 seats are filled. Waiting for the host to start.");
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeEnabled();
     await expect(pages[1].getByRole("button", { name: "Host starts game" })).toBeDisabled();
     await expect(pages[0].getByText("waiting for game to begin")).toBeVisible();
