@@ -41,6 +41,177 @@ export const zTournamentRounds = z.object({
 });
 
 /**
+ * How a tournament's rounds are organized.
+ * - `roundRobin`: every contestant shares a game with every other contestant
+ *   at least once; standings accumulate over every round
+ * - `partialRoundRobin`: like a round robin, but for a chosen number of
+ *   rotations (one rotation is one round, in which every contestant plays
+ *   exactly one game), fewer than a full round robin needs
+ * - `bracket`: the top two contestants of each game advance to the next round,
+ *   until the contestants left fit in one game: the final
+ * - `combination`: a round robin, then a bracket for the round robin's best
+ *   contestants
+ */
+export type TournamentFormat = z.infer<typeof zTournamentFormat>;
+export const zTournamentFormat = z.enum([
+  "roundRobin",
+  "partialRoundRobin",
+  "bracket",
+  "combination",
+]);
+
+/**
+ * The format a tournament is set to. Tournaments that don't name a format
+ * (everything made before formats existed, and everything the current create
+ * form makes) take it from their `roundRobin` and `bracket` flags: round robin
+ * only, bracket only, or both for a combination. With neither flag, there is
+ * no format.
+ *
+ * @param tournament - The tournament's format setting and flags
+ * @returns the tournament's format, or null if it has none
+ */
+export function tournamentFormatOf({
+  format,
+  roundRobin,
+  bracket,
+}: {
+  format?: TournamentFormat;
+  roundRobin: boolean;
+  bracket: boolean;
+}): TournamentFormat | null {
+  if (format) return format;
+  if (roundRobin && bracket) return "combination";
+  if (roundRobin) return "roundRobin";
+  if (bracket) return "bracket";
+  return null;
+}
+
+/**
+ * The `roundRobin` and `bracket` flags that describe a format, so tournaments
+ * with a format still read correctly wherever only the flags are used.
+ *
+ * @param format - The tournament's format
+ * @returns the flags for that format
+ */
+export function formatFlags(format: TournamentFormat): { roundRobin: boolean; bracket: boolean } {
+  return {
+    roundRobin: format !== "bracket",
+    bracket: format === "bracket" || format === "combination",
+  };
+}
+
+/**
+ * One seat's result in one game of a tournament's schedule.
+ * - `slot`: the contestant in the seat (see `TournamentScheduleInfo`), or null
+ *   for an AI bot that only filled an empty seat and isn't a contestant
+ * - `rank`: 1-based place in the game: more stars first, then more coins;
+ *   seats with equal stars and coins share a rank
+ * - `stars`, `coins`, `minigamesWon`: the seat's final score
+ */
+export interface TournamentPlacement {
+  slot: number | null;
+  rank: number;
+  stars: number;
+  coins: number;
+  minigamesWon: number;
+}
+
+/**
+ * The result of one game in a tournament's schedule.
+ * - `status`: `completed` if the game finished, or `abandoned` if an organizer
+ *   ended it early, in which case the placements are from the score it had
+ * - `placements`: every seat's result, best first
+ */
+export interface TournamentGameResult {
+  status: "completed" | "abandoned";
+  placements: TournamentPlacement[];
+}
+
+/**
+ * One game in a round of a tournament's schedule.
+ * - `slots`: the contestants seated in it; any other seats are filled with AI bots
+ * - `gameId`: the board game being played for it, once there is one
+ * - `result`: how it ended, once it has
+ */
+export interface TournamentScheduledGame {
+  slots: number[];
+  gameId?: string;
+  result?: TournamentGameResult;
+}
+
+/**
+ * One round of a tournament's schedule.
+ * - `round`: the round's number, from 1
+ * - `phase`: whether it is a round robin round or a bracket round
+ * - `status`: `pending` until it starts, `active` while its games are played,
+ *   then `complete`
+ * - `games`: the round's games
+ */
+export interface TournamentScheduledRound {
+  round: number;
+  phase: "roundRobin" | "bracket";
+  status: "pending" | "active" | "complete";
+  games: TournamentScheduledGame[];
+}
+
+/**
+ * One contestant's standing in a tournament's schedule.
+ * - `slot`: the contestant
+ * - `user`: the player in the slot now, or null if an AI bot plays it
+ * - `points`: placement points from every game played (3 for first, 2 for
+ *   second, 1 for third, 0 for fourth; tied seats all get the better place's
+ *   points)
+ * - `stars`, `coins`, `minigamesWon`: totals across every game played
+ * - `gamesPlayed`: how many games of the schedule they have finished
+ * - `roundReached`: the last bracket round they played in, or 0 if they
+ *   haven't played in the bracket
+ * - `rank`: 1-based place overall (see `rankScheduleStandings`)
+ */
+export interface TournamentFormatStanding {
+  slot: number;
+  user: SafeUserInfo | null;
+  points: number;
+  stars: number;
+  coins: number;
+  minigamesWon: number;
+  gamesPlayed: number;
+  roundReached: number;
+  rank: number;
+}
+
+/**
+ * A tournament's schedule, once an organizer has started it.
+ * - `format`: the format it was scheduled for
+ * - `seed`: the seed it was shuffled with; the same seed and players give the
+ *   same schedule
+ * - `playersPerGame`: seats in each game
+ * - `slots`: every contestant, by slot number: the player who holds the slot
+ *   now, or null if an AI bot does
+ * - `roundRobinRounds`, `bracketRounds`: how many rounds of each kind the
+ *   schedule has (a bracket's rounds are made one at a time, as results come in)
+ * - `rounds`: the rounds made so far
+ * - `bracketEntrants`: for a combination, the slots that advanced from the
+ *   round robin into the bracket, once they have
+ * - `standings`: every contestant, best first
+ * - `done`: whether the tournament is over
+ * - `winner`: the winning slot, once there is one (null if no player can win,
+ *   for instance because only bots are left)
+ */
+export interface TournamentScheduleInfo {
+  format: TournamentFormat;
+  seed: number;
+  playersPerGame: number;
+  slots: { slot: number; user: SafeUserInfo | null }[];
+  roundRobinRounds: number;
+  bracketRounds: number;
+  rounds: TournamentScheduledRound[];
+  bracketEntrants?: number[];
+  standings: TournamentFormatStanding[];
+  done: boolean;
+  winner?: number | null;
+}
+
+/**
  * Represents a JamboreeNite tournament as exposed to the client
  * - `tournamentId`: database key
  * - `tournamentName`: tournament name
@@ -69,6 +240,9 @@ export const zTournamentRounds = z.object({
  *   that is waitlisted
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: date when tournament will be hosted
+ * - `format`: how the rounds are organized (see `tournamentFormatOf`), if set
+ * - `rotations`: for a partial round robin, how many rotations it has
+ * - `schedule`: the tournament's rounds and standings, once it has started
  */
 export interface TournamentInfo {
   tournamentId: string;
@@ -93,6 +267,9 @@ export interface TournamentInfo {
   leaveRequests: TournamentLeaveRequestInfo[];
   editedAt?: Date;
   date: Date;
+  format?: TournamentFormat;
+  rotations?: number;
+  schedule?: TournamentScheduleInfo;
 }
 
 /**
@@ -151,6 +328,8 @@ const zTournamentSettingsFields = z.object({
   gameRoundCount: zBoardGameRoundCount,
   capacity: z.int().min(MIN_TOURNAMENT_CAPACITY).max(MAX_TOURNAMENT_CAPACITY),
   date: z.iso.datetime(),
+  format: zTournamentFormat.optional(),
+  rotations: z.int().min(1).max(MAX_TOURNAMENT_ROUNDS).optional(),
 });
 
 /** Kicking players out needs a limit to kick them out at */
@@ -176,6 +355,11 @@ const KICK_OUT_NEEDS_LIMIT = [
  * - `gameRoundCount`: number of board game rounds in each Jamboree game (5, 10, or 15)
  * - `capacity`: the most participants who can be accepted
  * - `date`: when the tournament will be hosted, as an ISO date string
+ * - `format`: how the rounds are organized; if left out, it comes from
+ *   `roundRobin` and `bracket` (see `tournamentFormatOf`), and if given, it
+ *   decides those flags
+ * - `rotations`: for a partial round robin, how many rotations it has
+ *   (required for that format)
  */
 export type TournamentSettings = z.infer<typeof zTournamentSettings>;
 export const zTournamentSettings = zTournamentSettingsFields.refine(...KICK_OUT_NEEDS_LIMIT);
@@ -346,3 +530,53 @@ export interface TournamentLeaderboard {
   tournamentId: string;
   standings: TournamentStanding[];
 }
+
+/**
+ * An organizer's request to start a tournament's schedule.
+ * - `seed`: shuffles who plays whom; the same seed and players give the same
+ *   schedule. If left out, a random seed is chosen (and saved with the schedule)
+ */
+export type TournamentScheduleStart = z.infer<typeof zTournamentScheduleStart>;
+export const zTournamentScheduleStart = z.object({
+  seed: z.int().min(0).max(0xffffffff).optional(),
+});
+
+/**
+ * A request naming one round of a tournament's schedule.
+ * - `round`: the round's number, from 1
+ */
+export type TournamentRoundAction = z.infer<typeof zTournamentRoundAction>;
+export const zTournamentRoundAction = z.object({
+  round: z.int().min(1),
+});
+
+/**
+ * A request naming one game of a tournament's schedule.
+ * - `round`: the round's number, from 1
+ * - `game`: the game's place in the round, from 0
+ */
+export type TournamentGameAction = z.infer<typeof zTournamentGameAction>;
+export const zTournamentGameAction = zTournamentRoundAction.extend({
+  game: z.int().min(0),
+});
+
+/**
+ * An organizer's report of how one game of a tournament's schedule ended.
+ * Ranks are worked out from the scores.
+ * - `round`, `game`: the game (see `TournamentGameAction`)
+ * - `seats`: every seat's final score: the contestant in it (by slot), or
+ *   null for an AI bot filling an empty seat
+ */
+export type TournamentGameResultPayload = z.infer<typeof zTournamentGameResultPayload>;
+export const zTournamentGameResultPayload = zTournamentGameAction.extend({
+  seats: z
+    .array(
+      z.object({
+        slot: z.int().min(0).nullable(),
+        stars: z.int().min(0),
+        coins: z.int().min(0),
+        minigamesWon: z.int().min(0),
+      }),
+    )
+    .min(1),
+});
