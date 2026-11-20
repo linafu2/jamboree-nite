@@ -81,7 +81,8 @@ async function openAsHost(page: Page, path: string) {
 
 /** The row for a group in the invite picker's Groups list */
 async function groupRow(page: Page, name: string) {
-  await page.getByRole("button", { name: "Groups" }).click();
+  // Exact, so it doesn't also match "Full leaderboard for Groups …" in the lobby
+  await page.getByRole("button", { name: "Groups", exact: true }).click();
   const row = page.getByRole("listitem").filter({ hasText: name });
   await expect(row).toBeVisible({ timeout: 15_000 });
   return row;
