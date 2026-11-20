@@ -9,6 +9,7 @@ import { type NewMessagePayload } from "./message.types.ts";
 import { type WithAuth } from "./auth.types.ts";
 import { type GameMakeMovePayload, type GamePlayInfo, type TaggedGameView } from "./game.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
+import { type NotificationInfo } from "./notification.types.ts";
 
 /**
  * The Socket.io interface for client to server communication
@@ -41,4 +42,5 @@ export interface ServerToClientEvents {
   gameWatched: (payload: GamePlayInfo) => void;
   conversationUpdated: (payload: { chatId: string }) => void;
   chatReadUpdate: (payload: ChatReadUpdatePayload) => void;
+  notificationNew: (payload: NotificationInfo) => void;
 }

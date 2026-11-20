@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type BoardGameRoundCount, zBoardGameRoundCount } from "./games/boardGame.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 
 /**
@@ -26,6 +27,7 @@ export const zTournamentRounds = z.object({
 /**
  * Represents a JamboreeNite tournament as exposed to the client
  * - `tournamentId`: database key
+ * - `tournamentName`: tournament name
  * - `description`: tournament description
  * - `rules`: tournament rules
  * - `createdBy`: user who created the tournament
@@ -39,6 +41,7 @@ export const zTournamentRounds = z.object({
  * - `bannedWordLimit`: number of times contestant can say banned words before being banned
  * - `kickOut`: kick out contestants after reaching banned word limit
  * - `roundCount`: total number of rounds
+ * - `gameRoundCount`: number of board game rounds in each Jamboree game (5, 10, or 15)
  * - `capacity`: the most participants who can be accepted; anyone who joins after
  *   that is waitlisted
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
@@ -46,6 +49,7 @@ export const zTournamentRounds = z.object({
  */
 export interface TournamentInfo {
   tournamentId: string;
+  tournamentName: string;
   description: string;
   rules: string;
   createdBy: SafeUserInfo;
@@ -59,6 +63,7 @@ export interface TournamentInfo {
   bannedWordLimit?: number;
   kickOut: boolean;
   roundCount?: number;
+  gameRoundCount: BoardGameRoundCount;
   capacity: number;
   editedAt?: Date;
   date: Date;
@@ -73,12 +78,35 @@ export const MAX_TOURNAMENT_ROUNDS = 10;
 export const MIN_TOURNAMENT_CAPACITY = 2;
 export const MAX_TOURNAMENT_CAPACITY = 100;
 
+/** Fields shared by creating and editing a tournament */
+const zTournamentSettingsFields = z.object({
+  tournamentName: z.string().trim().min(1),
+  description: z.string(),
+  rules: z.string(),
+  roundRobin: z.boolean(),
+  bracket: z.boolean(),
+  bannedWords: z.array(z.string().trim().min(1)),
+  bannedWordLimit: z.int().min(MIN_BANNED_WORD_LIMIT).max(MAX_BANNED_WORD_LIMIT).optional(),
+  kickOut: z.boolean(),
+  roundCount: z.int().min(MIN_TOURNAMENT_ROUNDS).max(MAX_TOURNAMENT_ROUNDS),
+  gameRoundCount: zBoardGameRoundCount,
+  capacity: z.int().min(MIN_TOURNAMENT_CAPACITY).max(MAX_TOURNAMENT_CAPACITY),
+  date: z.iso.datetime(),
+});
+
+/** Kicking players out needs a limit to kick them out at */
+const KICK_OUT_NEEDS_LIMIT = [
+  ({ kickOut, bannedWordLimit }: { kickOut: boolean; bannedWordLimit?: number }) =>
+    !kickOut || bannedWordLimit !== undefined,
+  { message: "A banned word limit is required to kick out players" },
+] as const;
+
 /**
- * The details a host gives when creating a tournament.
+ * The tournament details a host or cohost can change, both when creating a
+ * tournament and when editing it before it starts.
+ * - `tournamentName`: tournament name; required, and can't be blank
  * - `description`: tournament description
  * - `rules`: tournament rules
- * - `coHost`: username of the cohost (if there is one)
- * - `invited`: usernames of the players to invite
  * - `roundRobin`: every player plays against each other in the first half of tournament
  * - `bracket`: top two players progress to next round in second half of tournament
  * - `bannedWords`: words not allowed in tournament chat
@@ -86,28 +114,26 @@ export const MAX_TOURNAMENT_CAPACITY = 100;
  *   required if `kickOut` is true
  * - `kickOut`: kick out contestants after reaching banned word limit
  * - `roundCount`: total number of rounds
+ * - `gameRoundCount`: number of board game rounds in each Jamboree game (5, 10, or 15)
  * - `capacity`: the most participants who can be accepted
  * - `date`: when the tournament will be hosted, as an ISO date string
  */
+export type TournamentSettings = z.infer<typeof zTournamentSettings>;
+export const zTournamentSettings = zTournamentSettingsFields.refine(...KICK_OUT_NEEDS_LIMIT);
+
+/**
+ * The details a host gives when creating a tournament: its settings (see
+ * `TournamentSettings`), and
+ * - `coHost`: username of the cohost (if there is one)
+ * - `invited`: usernames of the players to invite
+ */
 export type TournamentCreatePayload = z.infer<typeof zTournamentCreatePayload>;
-export const zTournamentCreatePayload = z
-  .object({
-    description: z.string(),
-    rules: z.string(),
+export const zTournamentCreatePayload = zTournamentSettingsFields
+  .extend({
     coHost: z.string().min(1).optional(),
     invited: z.array(z.string().min(1)),
-    roundRobin: z.boolean(),
-    bracket: z.boolean(),
-    bannedWords: z.array(z.string().trim().min(1)),
-    bannedWordLimit: z.int().min(MIN_BANNED_WORD_LIMIT).max(MAX_BANNED_WORD_LIMIT).optional(),
-    kickOut: z.boolean(),
-    roundCount: z.int().min(MIN_TOURNAMENT_ROUNDS).max(MAX_TOURNAMENT_ROUNDS),
-    capacity: z.int().min(MIN_TOURNAMENT_CAPACITY).max(MAX_TOURNAMENT_CAPACITY),
-    date: z.iso.datetime(),
   })
-  .refine(({ kickOut, bannedWordLimit }) => !kickOut || bannedWordLimit !== undefined, {
-    message: "A banned word limit is required to kick out players",
-  });
+  .refine(...KICK_OUT_NEEDS_LIMIT);
 
 /**
  * Who a tournament invite link is for, as given when creating it.

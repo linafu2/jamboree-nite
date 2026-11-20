@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /**
  * Log a user in with a username and password, and wait for successful
@@ -120,4 +120,45 @@ export async function createAndLoadGame(
   }
 
   return username1;
+}
+
+/** A username/password pair, as sent to the API */
+interface TestAuth {
+  username: string;
+  password: string;
+}
+
+/**
+ * Deletes tournaments a test created, so they don't pile up in the database
+ * the dev server uses. A tournament the test already deleted is skipped.
+ *
+ * @param request - Any API request context, such as Playwright's `request` fixture
+ * @param auth - The tournaments' host or cohost
+ * @param tournamentIds - The tournaments to delete
+ */
+export async function deleteTournaments(
+  request: APIRequestContext,
+  auth: TestAuth,
+  tournamentIds: string[],
+) {
+  for (const tournamentId of tournamentIds) {
+    const res = await request.post(`/api/tournament/${tournamentId}/delete`, {
+      data: { auth, payload: {} },
+    });
+    expect([200, 404]).toContain(res.status());
+  }
+}
+
+/**
+ * Deletes a group chat a test created, by having every member leave it (a
+ * group with no members is deleted).
+ *
+ * @param request - Any API request context, such as Playwright's `request` fixture
+ * @param chatId - The group's chat id
+ * @param members - Everyone in the group, including its owner
+ */
+export async function deleteGroup(request: APIRequestContext, chatId: string, members: TestAuth[]) {
+  for (const auth of members) {
+    await request.post("/api/group/leave", { data: { auth, payload: { chatId } } });
+  }
 }

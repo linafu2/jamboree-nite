@@ -11,6 +11,7 @@ import {
   FriendRequestRepo,
   GameRepo,
   MessageRepo,
+  NotificationRepo,
   ProfileRepo,
   ThreadRepo,
   TournamentInviteRepo,
@@ -242,6 +243,7 @@ export async function resetEverythingToDefaults() {
   await FriendRequestRepo.clear();
   await GameRepo.clear();
   await MessageRepo.clear();
+  await NotificationRepo.clear();
   await ProfileRepo.clear();
   await ThreadRepo.clear();
   await TournamentRepo.clear();

@@ -12,6 +12,7 @@ import * as thread from "./controllers/thread.controller.ts";
 import * as friend from "./controllers/friend.controller.ts";
 import * as tournament from "./controllers/tournament.controller.ts";
 import * as group from "./controllers/group.controller.ts";
+import * as notification from "./controllers/notification.controller.ts";
 import { type GameServer } from "./types.ts";
 import { setSocketServer } from "./realtime.ts";
 
@@ -63,7 +64,9 @@ app.use(
         .post("/invite/check", tournament.postInviteCheck)
         .post("/invite/join", tournament.postInviteJoin)
         .get("/list", tournament.getList)
-        .get("/:id", tournament.getById),
+        .get("/:id", tournament.getById)
+        .post("/:id/edit", tournament.postByIdEdit)
+        .post("/:id/delete", tournament.postByIdDelete),
     )
     .use(
       "/user",
@@ -95,6 +98,14 @@ app.use(
         .post("/add", group.postGroupAdd)
         .post("/remove", group.postGroupRemove)
         .post("/leave", group.postGroupLeave),
+    )
+    .use(
+      "/notification",
+      express
+        .Router() //
+        .post("/list", notification.postList)
+        .post("/delete", notification.postDelete)
+        .post("/clear", notification.postClear),
     ),
 );
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { TournamentInfo, TournamentInviteAudience } from "@gamenite/shared";
 import useAuth from "../hooks/useAuth.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
-import { createTournamentInvite, getTournaments } from "../services/tournamentService.ts";
+import { createTournamentInvite, tournamentList } from "../services/tournamentService.ts";
 import { inviteLink } from "../util/inviteLinks.ts";
 
 /**
@@ -30,7 +30,7 @@ export default function InviteToTournament({
     if (tournaments !== null) return;
     try {
       const now = Date.now();
-      const all = await getTournaments();
+      const all = await tournamentList();
       setTournaments(
         all.filter(
           ({ host, coHost, date }) =>
