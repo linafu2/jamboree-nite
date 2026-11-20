@@ -397,26 +397,3 @@
 .spotOfferButton {
   align-self: flex-start;
 }
-
-.inviteSummary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 32rem;
-  padding: 1.25rem;
-  border: 1px solid var(--gray-background);
-  border-radius: 0.75rem;
-}
-
-.inviteTitle {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.inviteRules {
-  white-space: pre-wrap;
-}
-
-.inviteJoined {
-  font-weight: 600;
-}

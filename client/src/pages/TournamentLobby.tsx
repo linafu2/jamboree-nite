@@ -2,7 +2,7 @@ import "./NewTournament.css";
 import "./TournamentLobby.css";
 import { useState } from "react";
 import type { ParticipantStatus, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
-import { Navigate, NavLink, useParams } from "react-router-dom";
+import { Navigate, NavLink, useLocation, useParams } from "react-router-dom";
 import ConfirmDialog from "../components/ConfirmDialog.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentInvitePicker from "../components/TournamentInvitePicker.tsx";
@@ -135,6 +135,8 @@ export default function TournamentLobby() {
   const lobby = useTournamentLobby(tournamentId ?? "");
   const { tournament, busy } = lobby;
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  // An invite link that just added the user says so here
+  const joined = (useLocation().state as { joined?: string } | null)?.joined;
 
   if (lobby.loadError) return <div className="content">Error: {lobby.loadError}</div>;
   if (!tournament) return <div className="content">Loading...</div>;
@@ -179,6 +181,11 @@ export default function TournamentLobby() {
           )}
         </p>
         <p>Starts {new Date(tournament.date).toLocaleString()}</p>
+        {joined && (
+          <p className="lobbyJoined" role="status">
+            {joined}
+          </p>
+        )}
         {tournament.description && <p>{tournament.description}</p>}
 
         <h2>Details</h2>

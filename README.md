@@ -667,6 +667,10 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 - The host and cohost also get the same invite tools as the host-a-tournament
   form (search by username, friends, and group chats), which send invite links
   right away.
+- Opening an invite link (from its card in a chat) uses it: the player joins
+  as a contestant, or goes on the waitlist if the tournament is full, and
+  lands in the lobby with a message saying which. Opening it again, or as the
+  host, just opens the lobby.
 - Beside the details are the contestants and the waitlist, with the buttons
   for getting in and out. The host and cohost never see these buttons.
 - **Contestants:** a contestant can **Leave Tournament**, after confirming;

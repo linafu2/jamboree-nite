@@ -179,3 +179,8 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+/* An invite link just added the user */
+.lobbyJoined {
+  font-weight: 600;
+}
