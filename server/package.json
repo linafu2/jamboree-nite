@@ -9,8 +9,7 @@
     "prettier:fix": "prettier --ignore-path ../.gitignore --write .",
     "test": "vitest run --coverage",
     "dev": "node --watch ./src/server.ts",
-    "start": "MODE=production node ./src/server.ts",
-    "seed:tournament-games": "node ./src/seedTournamentGames.ts"
+    "start": "MODE=production node ./src/server.ts"
   },
   "dependencies": {
     "@gamenite/shared": "^1.0.0",

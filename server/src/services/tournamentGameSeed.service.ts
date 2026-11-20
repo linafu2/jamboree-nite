@@ -1,7 +1,7 @@
 /*
  * Example games for a tournament, for developing and demonstrating the live
  * lobby's tournament and leaderboard previews before tournaments launch their
- * own games. Used by `npm run seed:tournament-games -w server`.
+ * own games. Used by `server/src/seedTournamentGames.ts`.
  *
  * The games are real Jamboree games, seated with the tournament's contestants
  * and bots and linked to the tournament, played by Jamboree's rules (rolls,

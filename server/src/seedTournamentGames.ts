@@ -1,8 +1,9 @@
 // Gives a tournament example games, so its live lobby's tournament and
 // leaderboard previews have data. See `tournamentGameSeed.service.ts`.
 //
-//   npm run seed:tournament-games -w server -- <tournament id or name> [ongoing|concluded]
-//   npm run seed:tournament-games -w server -- <tournament id or name> --clear
+//   cd server
+//   node ./src/seedTournamentGames.ts <tournament id or name> [ongoing|concluded]
+//   node ./src/seedTournamentGames.ts <tournament id or name> --clear
 //
 // "ongoing" (the default) leaves each game partway through; "concluded"
 // finishes them. Running it again adds more games; --clear deletes the
@@ -40,7 +41,7 @@ async function main(): Promise<number> {
   const [target, modeArg] = args.filter((arg) => arg !== "--clear");
   if (!target || (modeArg && modeArg !== "ongoing" && modeArg !== "concluded")) {
     console.error(
-      "Usage: npm run seed:tournament-games -w server -- <tournament id or name> [ongoing|concluded] [--clear]",
+      "Usage (from server/): node ./src/seedTournamentGames.ts <tournament id or name> [ongoing|concluded] [--clear]",
     );
     return 1;
   }

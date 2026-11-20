@@ -731,14 +731,15 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   reconnecting.
 - Tournaments don't launch their games yet. To give a tournament data for the
   previews, run
-  `npm run seed:tournament-games -w server -- "<tournament id or name>" [ongoing|concluded]`.
-  It adds real Jamboree games linked to the tournament, one per four of its
-  contestants and bots (people spread evenly, bots in the other seats), played
-  by Jamboree's rules: partway through (`ongoing`, the default) or finished
-  with the finale's bonus stars (`concluded`). Add `--clear` to delete the
-  tournament's games first (on its own, it only deletes them). Seeded games
-  have no finish time, so they never appear in anyone's activity history or
-  achievements. It uses the database in `server/.env`.
+  `node ./src/seedTournamentGames.ts "<tournament id or name>" [ongoing|concluded]`
+  from the `server` folder. It adds real Jamboree games linked to the
+  tournament, one per four of its contestants and bots (people spread evenly,
+  bots in the other seats), played by Jamboree's rules: partway through
+  (`ongoing`, the default) or finished with the finale's bonus stars
+  (`concluded`). Add `--clear` to delete the tournament's games first (on its
+  own, it only deletes them). Seeded games have no finish time, so they never
+  appear in anyone's activity history or achievements. It uses the database in
+  `server/.env`.
 - On the right are the contestants (with bots, and an "asked to leave" tag),
   the waitlist, and the open spots.
 
