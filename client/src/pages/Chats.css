@@ -231,7 +231,8 @@
   background-color: var(--chat-accent);
 }
 
-.chatHeaderButton.primary:disabled {
+.chatHeaderButton.primary:disabled,
+.chatHeaderButton.primary[aria-disabled="true"] {
   border-color: oklch(0.75 0 0);
   background-color: oklch(0.75 0 0);
   cursor: not-allowed;
@@ -388,25 +389,11 @@
   font-weight: 600;
 }
 
-.inviteSummary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 32rem;
-  padding: 1.25rem;
-  border: 1px solid var(--gray-background);
-  border-radius: 0.75rem;
+/* Messages the app posted, such as offers of an open tournament spot */
+.chatAutomated {
+  font-style: italic;
 }
 
-.inviteTitle {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.inviteRules {
-  white-space: pre-wrap;
-}
-
-.inviteJoined {
-  font-weight: 600;
+.spotOfferButton {
+  align-self: flex-start;
 }

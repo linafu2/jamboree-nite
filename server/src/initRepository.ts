@@ -15,6 +15,7 @@ import {
   ProfileRepo,
   ThreadRepo,
   TournamentInviteRepo,
+  TournamentWaitlistChatRepo,
   TournamentRepo,
   UserRepo,
 } from "./repository.ts";
@@ -248,6 +249,7 @@ export async function resetEverythingToDefaults() {
   await ThreadRepo.clear();
   await TournamentRepo.clear();
   await TournamentInviteRepo.clear();
+  await TournamentWaitlistChatRepo.clear();
   await UserRepo.clear();
 
   await resetStoredUsers();

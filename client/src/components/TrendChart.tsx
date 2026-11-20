@@ -10,7 +10,7 @@ import {
 } from "@gamenite/shared";
 import useAsyncData from "../hooks/useAsyncData.ts";
 import { getTrend } from "../services/profileService.ts";
-import { gameNames } from "../util/consts.ts";
+import { gameNames, LISTED_GAMES } from "../util/consts.ts";
 import {
   DAY_MS,
   bucketLabels,
@@ -102,7 +102,7 @@ export default function TrendChart({ username }: { username: string }) {
             onChange={(e) => setGame(e.target.value as GameKey | "")}
           >
             <option value="">All games</option>
-            {(Object.keys(gameNames) as GameKey[]).map((option) => (
+            {LISTED_GAMES.map((option) => (
               <option key={option} value={option}>
                 {gameNames[option]}
               </option>

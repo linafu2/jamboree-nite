@@ -1,4 +1,5 @@
 import {
+  isLineupLocked,
   type TournamentCreatePayload,
   type TournamentInfo,
   type TournamentSettings,
@@ -8,6 +9,56 @@ import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
 import { type TournamentRecord } from "../models.ts";
 import { TournamentInviteRepo, TournamentRepo } from "../repository.ts";
+
+/**
+ * Counts a tournament's contestants: the participants who were accepted.
+ *
+ * @param tournament - The stored tournament
+ * @returns how many participants have the status `accepted`
+ */
+export function acceptedCount(tournament: TournamentRecord): number {
+  return tournament.participants.filter(({ status }) => status === "accepted").length;
+}
+
+/**
+ * Whether a tournament's contestants have ever reached capacity. Once they
+ * have, new players can only join the waitlist, even if a spot opens up later.
+ * A tournament that is full right now counts, even if it was stored before
+ * the flag existed.
+ *
+ * @param tournament - The stored tournament
+ * @returns true if the tournament is, or has ever been, full
+ */
+export function hasBeenFull(tournament: TournamentRecord): boolean {
+  return tournament.hasBeenFull === true || acceptedCount(tournament) >= tournament.capacity;
+}
+
+/**
+ * Sets a tournament's `hasBeenFull` flag if its contestants are at capacity.
+ * Call this on a tournament before storing it after its participants or
+ * capacity change. The flag is never cleared.
+ *
+ * @param tournament - The tournament about to be stored
+ * @returns the same tournament, flagged if it is full
+ */
+export function withFullFlag(tournament: TournamentRecord): TournamentRecord {
+  return hasBeenFull(tournament) ? { ...tournament, hasBeenFull: true } : tournament;
+}
+
+/**
+ * Says why a tournament's lineup can't change any more, if it can't: it has
+ * started, or starts within `TOURNAMENT_LINEUP_LOCK_MINUTES`.
+ *
+ * @param tournament - The stored tournament
+ * @param now - The current time
+ * @returns the reason to show, or null if the lineup can still change
+ */
+export function lineupLockedReason(tournament: TournamentRecord, now: Date): string | null {
+  const date = new Date(tournament.date);
+  if (date.getTime() <= now.getTime()) return "This tournament has already started";
+  if (isLineupLocked(date, now)) return "This tournament is about to begin, so the lineup is final";
+  return null;
+}
 
 /**
  * Expand a stored tournament
@@ -42,6 +93,18 @@ export async function populateTournamentInfo(tournamentId: string): Promise<Tour
     ...(tournament.roundCount !== undefined ? { roundCount: tournament.roundCount } : {}),
     gameRoundCount: tournament.gameRoundCount,
     capacity: tournament.capacity,
+    hasBeenFull: hasBeenFull(tournament),
+    botCount: tournament.botCount ?? 0,
+    leaveRequests: await Promise.all(
+      (tournament.leaveRequests ?? []).map(
+        async ({ requestId, userId, createdAt, interested }) => ({
+          requestId,
+          user: await populateSafeUserInfo(userId),
+          createdAt: new Date(createdAt),
+          interested: await Promise.all(interested.map(populateSafeUserInfo)),
+        }),
+      ),
+    ),
     ...(tournament.editedAt ? { editedAt: new Date(tournament.editedAt) } : {}),
     date: new Date(tournament.date),
   };
@@ -168,39 +231,42 @@ export async function updateTournament(
   if (!isOrganizer(tournament, user.userId)) {
     throw new Error("Only the host or cohost can edit this tournament");
   }
-  if (new Date(tournament.date).getTime() <= editedAt.getTime()) {
-    throw new Error("This tournament has already started");
-  }
+  const locked = lineupLockedReason(tournament, editedAt);
+  if (locked) throw new Error(locked);
 
   const date = new Date(settings.date);
   if (date.getTime() <= editedAt.getTime()) {
     throw new Error("The tournament must be in the future");
   }
-  const accepted = tournament.participants.filter(({ status }) => status === "accepted").length;
+  const accepted = acceptedCount(tournament);
   if (settings.capacity < accepted) {
     throw new Error(`Capacity can't be less than the ${accepted} accepted players`);
   }
 
   // Leave out the old banned word limit, so clearing it in the settings removes it
   const { bannedWordLimit: _oldLimit, ...unchanged } = tournament;
-  await TournamentRepo.set(tournamentId, {
-    ...unchanged,
-    tournamentName: settings.tournamentName,
-    description: settings.description,
-    rules: settings.rules,
-    roundRobin: settings.roundRobin,
-    bracket: settings.bracket,
-    bannedWords: settings.bannedWords,
-    ...(settings.bannedWordLimit !== undefined
-      ? { bannedWordLimit: settings.bannedWordLimit }
-      : {}),
-    kickOut: settings.kickOut,
-    roundCount: settings.roundCount,
-    gameRoundCount: settings.gameRoundCount,
-    capacity: settings.capacity,
-    date: date.toISOString(),
-    editedAt: editedAt.toISOString(),
-  });
+  // Lowering the capacity to the number of contestants fills the tournament
+  await TournamentRepo.set(
+    tournamentId,
+    withFullFlag({
+      ...unchanged,
+      tournamentName: settings.tournamentName,
+      description: settings.description,
+      rules: settings.rules,
+      roundRobin: settings.roundRobin,
+      bracket: settings.bracket,
+      bannedWords: settings.bannedWords,
+      ...(settings.bannedWordLimit !== undefined
+        ? { bannedWordLimit: settings.bannedWordLimit }
+        : {}),
+      kickOut: settings.kickOut,
+      roundCount: settings.roundCount,
+      gameRoundCount: settings.gameRoundCount,
+      capacity: settings.capacity,
+      date: date.toISOString(),
+      editedAt: editedAt.toISOString(),
+    }),
+  );
   return populateTournamentInfo(tournamentId);
 }
 

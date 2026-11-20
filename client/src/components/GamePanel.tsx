@@ -1,6 +1,6 @@
 import "./GamePanel.css";
 import { boardGameCharacterLabels, zBoardGameCharacterId, type GameInfo } from "@gamenite/shared";
-import { gameNames } from "../util/consts.ts";
+import { BOARD_GAME_LOBBY_GAMES, gameNames } from "../util/consts.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import GameDispatch from "../games/GameDispatch.tsx";
 import useSocketsForGame from "../hooks/useSocketsForGame.ts";
@@ -35,7 +35,8 @@ export default function GamePanel({
     selectionPending,
     selectionError,
   } = useSocketsForGame(gameId, initialPlayers, boardGameLobby);
-  const isJamboree = type === "jamboree";
+  const isJamboree = BOARD_GAME_LOBBY_GAMES.includes(type);
+  const hasCharacterSelection = type === "jamboree";
   const botCount = isJamboree ? (lobby?.botCount ?? 0) : 0;
   const humanSeatCount = isJamboree ? 4 - botCount : (maxPlayers ?? Number.POSITIVE_INFINITY);
   const isHost = user.username === createdBy.username;
@@ -62,7 +63,7 @@ export default function GamePanel({
                 return (
                   <li key={player?.username ?? `seat-${index}`}>
                     {player
-                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""} — ${lobby?.characterIds[index] ? boardGameCharacterLabels[lobby.characterIds[index]] : "Character not selected"}`
+                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}${hasCharacterSelection ? ` — ${lobby?.characterIds[index] ? boardGameCharacterLabels[lobby.characterIds[index]] : "Character not selected"}` : ""}`
                       : index >= humanSeatCount
                         ? `Bot ${index - humanSeatCount + 1}`
                         : "Open seat"}
@@ -120,7 +121,7 @@ export default function GamePanel({
             isHost={isHost}
           />
         </div>
-      ) : isJamboree && lobby ? (
+      ) : hasCharacterSelection && lobby ? (
         <div className="gameFrame waiting jamboreeCharacterSelection">
           <h3>Choose your character</h3>
           <p>

@@ -10,12 +10,31 @@ const MAX_TOASTS = 3;
 /**
  * What a notification says.
  */
-export function notificationText(notification: NotificationInfo): string {
-  return `${notification.sentBy.username} has sent you a tournament invite`;
+export function notificationText({ kind, sentBy, tournamentName }: NotificationInfo): string {
+  switch (kind) {
+    case "tournamentInvite":
+      return `${sentBy.username} has sent you a tournament invite`;
+    case "tournamentAccepted":
+      return `${sentBy.username} added you to ${tournamentName}`;
+    case "tournamentWaitlisted":
+      return `${sentBy.username} put you on the waitlist for ${tournamentName}`;
+    case "tournamentRemoved":
+      return `${sentBy.username} removed you from the waitlist for ${tournamentName}`;
+    case "tournamentRequestDeclined":
+      return `${sentBy.username} declined your request to join ${tournamentName}`;
+    case "tournamentLeaveRequested":
+      return `${sentBy.username} asked to leave ${tournamentName}`;
+    case "tournamentReplaced":
+      return `${sentBy.username} found a replacement for you in ${tournamentName}, so you've left`;
+    case "tournamentReplacementElected":
+      return `${sentBy.username} picked you to take an open spot in ${tournamentName}`;
+    case "tournamentReplacedByBot":
+      return `An AI bot took your spot in ${tournamentName}, so you've left`;
+  }
 }
 
 /**
- * One notification: clicking it opens its chat, and its "x" deletes it.
+ * One notification: clicking it opens its chat or tournament, and its "x" deletes it.
  */
 function NotificationItem({
   notification,
@@ -82,11 +101,14 @@ export default function NotificationCenter() {
     };
   }, [open]);
 
-  /** Goes to a notification's chat; the notification has been seen, so delete it */
+  /**
+   * Goes to where a notification points (a chat or a tournament lobby). The
+   * notification has been seen, so delete it.
+   */
   const openNotification = (notification: NotificationInfo) => {
     dismiss(notification.notificationId);
     setOpen(false);
-    void navigate(notification.chatPath);
+    void navigate(notification.link);
   };
 
   const count = notifications.length;
@@ -124,7 +146,14 @@ export default function NotificationCenter() {
           )}
         </section>
       ) : (
-        <div className="notificationToasts" role="status" aria-label="New notifications">
+        // A labelled live region rather than role="status", so it doesn't compete
+        // with a page's own status messages
+        <div
+          className="notificationToasts"
+          role="region"
+          aria-label="New notifications"
+          aria-live="polite"
+        >
           {toasts.slice(0, MAX_TOASTS).map((notification) => (
             <NotificationItem
               key={notification.notificationId}

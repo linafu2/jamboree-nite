@@ -22,6 +22,9 @@ const auth4 = { username: "user4", password: "pwd4444" };
 /** Every socket event sent during a test, and the room it went to */
 let emitted: { room: string; event: string; payload: unknown }[];
 
+/** The notifications sent during a test (lobbies also get `tournamentUpdated` events) */
+const notificationsSent = () => emitted.filter(({ event }) => event === "notificationNew");
+
 beforeEach(() => {
   emitted = [];
   setSocketServer({
@@ -87,14 +90,15 @@ describe("Invite notifications", () => {
       sentBy: { username: "user0" },
       tournamentId,
       inviteId: invite.inviteId,
-      chatPath: "/chats/user0",
+      link: "/chats/user0",
+      tournamentName: "Jamboree Night",
     });
     for (const auth of [auth0, auth1, auth3, auth4]) {
       expect(await notificationsOf(auth)).toEqual([]);
     }
 
     // Sent live only to the invited user's pages
-    expect(emitted).toEqual([
+    expect(notificationsSent()).toEqual([
       {
         room: `user:${await idOf("user2")}`,
         event: "notificationNew",
@@ -117,15 +121,17 @@ describe("Invite notifications", () => {
       expect(notifications).toHaveLength(1);
       expect(notifications[0]).toMatchObject({
         sentBy: { username: "user1" },
-        chatPath: `/chats/group/${chatId}`,
+        link: `/chats/group/${chatId}`,
       });
     }
     for (const auth of [auth0, auth1, auth4]) {
       expect(await notificationsOf(auth)).toEqual([]);
     }
-    expect(emitted.map(({ room }) => room).sort()).toEqual(
-      [`user:${await idOf("user2")}`, `user:${await idOf("user3")}`].sort(),
-    );
+    expect(
+      notificationsSent()
+        .map(({ room }) => room)
+        .sort(),
+    ).toEqual([`user:${await idOf("user2")}`, `user:${await idOf("user3")}`].sort());
   });
 
   it("makes no notifications when the invite fails, and leaves the error as it was", async () => {
@@ -134,7 +140,7 @@ describe("Invite notifications", () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Only the host or cohost can make invite links" });
     expect(await notificationsOf(auth3)).toEqual([]);
-    expect(emitted).toEqual([]);
+    expect(notificationsSent()).toEqual([]);
   });
 
   it("still sends the invite when no socket server is listening", async () => {

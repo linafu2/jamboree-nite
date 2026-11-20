@@ -1,0 +1,186 @@
+/* Details on the left, contestants and waitlist on the right; stacked on narrow screens */
+.tournamentLobby {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 700px) {
+  .tournamentLobby {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lobbySide {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lobbyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 0.75rem;
+  background-color: var(--gray-background);
+}
+
+.lobbyCard h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.lobbyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobbyList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.35rem;
+}
+
+.lobbyList li + li {
+  border-top: 1px solid #e5e5e5;
+}
+
+.lobbyDecision {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.35rem;
+}
+
+.lobbyAccept,
+.lobbyRemove {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lobbyAccept {
+  background-color: #2b8a3e;
+}
+
+.lobbyAccept:hover:not(:disabled) {
+  background-color: #237032;
+}
+
+.lobbyRemove {
+  background-color: #c92a2a;
+}
+
+.lobbyRemove:hover:not(:disabled) {
+  background-color: #a61e1e;
+}
+
+.lobbyAccept:disabled,
+.lobbyRemove:disabled {
+  background-color: #999;
+  cursor: not-allowed;
+}
+
+.lobbyLeave {
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border: 1px solid #c92a2a;
+  border-radius: 0.5rem;
+  color: #c92a2a;
+  background-color: #fff;
+  font-weight: 600;
+}
+
+.lobbyLeave:hover:not(:disabled) {
+  background-color: #fff5f5;
+}
+
+/* The invite picker reuses the host-a-tournament form's styles, without its page width */
+.lobbyInvites {
+  max-width: none;
+}
+
+/* Once the tournament has started: the notice, and a button-styled link to the live lobby */
+.lobbyStarted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.lobbyStarted p {
+  margin: 0;
+}
+
+.lobbyLiveLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.5rem;
+  color: #fff;
+  background-color: oklch(0.55 0.1 260);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lobbyLiveLink:hover,
+.lobbyLiveLink:focus-visible {
+  background-color: oklch(0.45 0.1 260);
+}
+
+/* Open spots: who asked to leave, who is interested, and the hosts' choices */
+.leaveRequests > li.leaveRequest {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding-block: 0.75rem;
+}
+
+.leaveRequestChoices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.leaveRequestChoices .lobbyList {
+  width: 100%;
+}
+
+.interestedTag {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  color: #fff;
+  background-color: #2b8a3e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.leavingTag {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  color: #7a4a00;
+  background-color: #fff1c2;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* An invite link just added the user */
+.lobbyJoined {
+  font-weight: 600;
+}

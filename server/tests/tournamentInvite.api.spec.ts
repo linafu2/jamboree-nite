@@ -214,6 +214,24 @@ describe("individual invite links", () => {
 });
 
 describe("group invite links", () => {
+  it("should list the members as invited, but not the hosts or anyone already listed", async () => {
+    const before = await supertest(app).get(`/api/tournament/${tournamentId}`);
+    const listed = statuses(before.body as TournamentInfo);
+    // user0 hosts and user1 cohosts; user2 is in the group and gets listed once
+    const chatId = await groupChat(["user0", "user1", "user2", "user3"]);
+    await invite(tournamentId, { kind: "group", chatId });
+    await invite(tournamentId, { kind: "group", chatId });
+
+    const after = await supertest(app).get(`/api/tournament/${tournamentId}`);
+    const added = statuses(after.body as TournamentInfo).slice(listed.length);
+    expect(added).toStrictEqual(
+      [
+        ["user2", "invited"],
+        ["user3", "invited"],
+      ].filter(([username]) => !listed.some(([name]) => name === username)),
+    );
+  });
+
   it("should work for each member once, and keep working for the others", async () => {
     const chatId = await groupChat(["user2", "user3", "user4"]);
     const inviteId = await invite(tournamentId, { kind: "group", chatId });
@@ -224,7 +242,9 @@ describe("group invite links", () => {
 
     expect((await post("invite/check", auth3, { inviteId })).status).toBe(200);
     response = await post("invite/join", auth3, { inviteId });
+    // Sending the group invite listed every member as invited; user4 hasn't joined yet
     expect(statuses(response.body as TournamentInfo)).toStrictEqual([
+      ["user4", "invited"],
       ["user2", "accepted"],
       ["user3", "accepted"],
     ]);

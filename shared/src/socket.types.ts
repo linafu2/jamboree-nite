@@ -16,6 +16,7 @@ import {
 import type { BoardGameLobbyConfig } from "./games/boardGame.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 import { type NotificationInfo } from "./notification.types.ts";
+import { type TournamentInfo } from "./tournament.types.ts";
 
 /**
  * The Socket.io interface for client to server communication
@@ -37,6 +38,8 @@ export interface ClientToServerEvents {
   gameWatch: (payload: WithAuth<string>) => void;
   userSubscribe: (payload: WithAuth<null>) => void;
   chatRead: (payload: WithAuth<string>) => void;
+  tournamentWatch: (payload: WithAuth<string>) => void;
+  tournamentUnwatch: (payload: WithAuth<string>) => void;
 }
 
 /**
@@ -54,4 +57,5 @@ export interface ServerToClientEvents {
   conversationUpdated: (payload: { chatId: string }) => void;
   chatReadUpdate: (payload: ChatReadUpdatePayload) => void;
   notificationNew: (payload: NotificationInfo) => void;
+  tournamentUpdated: (payload: TournamentInfo) => void;
 }

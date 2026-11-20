@@ -1,5 +1,5 @@
 import useNewGameForm from "../hooks/useNewGameForm.ts";
-import { gameNames } from "../util/consts.ts";
+import { BOARD_GAME_LOBBY_GAMES, gameNames, LISTED_GAMES } from "../util/consts.ts";
 
 export default function NewGame() {
   const {
@@ -19,14 +19,14 @@ export default function NewGame() {
       <div>
         <select value={gameKey} aria-label="Game selection" onChange={(e) => handleInputChange(e)}>
           <option value="">— Select a game —</option>
-          {Object.entries(gameNames).map(([key, name]) => (
+          {LISTED_GAMES.map((key) => (
             <option key={key} value={key}>
-              {name}
+              {gameNames[key]}
             </option>
           ))}
         </select>
       </div>
-      {gameKey === "jamboree" && (
+      {gameKey !== "" && BOARD_GAME_LOBBY_GAMES.includes(gameKey) && (
         <>
           <label>
             Rounds

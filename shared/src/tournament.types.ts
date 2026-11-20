@@ -4,9 +4,20 @@ import { type SafeUserInfo } from "./user.types.ts";
 
 /**
  * The status of a tournament participant.
+ * - `invited`: sent an invite link, but hasn't used it yet
+ * - `accepted`: a contestant
+ * - `banned`: may not take part
+ * - `waitlist`: waiting for a host to move them into the contestants
+ * - `requested`: asked to join without an invite, waiting for a host to decide
  */
 export type ParticipantStatus = z.infer<typeof zParticipantStatus>;
-export const zParticipantStatus = z.enum(["invited", "accepted", "banned", "waitlist"]);
+export const zParticipantStatus = z.enum([
+  "invited",
+  "accepted",
+  "banned",
+  "waitlist",
+  "requested",
+]);
 
 /**
  * How contestants will progress and be eliminated in each round depending on
@@ -42,6 +53,13 @@ export const zTournamentRounds = z.object({
  * - `kickOut`: kick out contestants after reaching banned word limit
  * - `roundCount`: total number of rounds
  * - `gameRoundCount`: number of board game rounds in each Jamboree game (5, 10, or 15)
+ * - `hasBeenFull`: whether the contestants have ever reached capacity; once they
+ *   have, new players can only join the waitlist
+ * - `botCount`: how many AI bots fill contestant spots: the spots that were still
+ *   open when the lineup locked (see `TOURNAMENT_LINEUP_LOCK_MINUTES`), plus any
+ *   spot a bot took over from a player who left; 0 until the lineup locks
+ * - `leaveRequests`: contestants asking to leave after the lineup locked, who
+ *   are waiting for a host to elect a replacement
  * - `capacity`: the most participants who can be accepted; anyone who joins after
  *   that is waitlisted
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
@@ -65,8 +83,44 @@ export interface TournamentInfo {
   roundCount?: number;
   gameRoundCount: BoardGameRoundCount;
   capacity: number;
+  hasBeenFull: boolean;
+  botCount: number;
+  leaveRequests: TournamentLeaveRequestInfo[];
   editedAt?: Date;
   date: Date;
+}
+
+/**
+ * How long before a tournament starts its lineup locks. From then on nobody
+ * can join, leave, or be moved in or out, the tournament can't be edited, and
+ * open contestant spots are filled: first from the waitlist, then with AI bots.
+ */
+export const TOURNAMENT_LINEUP_LOCK_MINUTES = 15;
+
+/**
+ * Whether a tournament's lineup has locked: it starts within
+ * `TOURNAMENT_LINEUP_LOCK_MINUTES`, or has already started.
+ *
+ * @param date - When the tournament starts
+ * @param now - The current time
+ */
+export function isLineupLocked(date: Date, now: Date = new Date()): boolean {
+  return now.getTime() >= date.getTime() - TOURNAMENT_LINEUP_LOCK_MINUTES * 60 * 1000;
+}
+
+/**
+ * A contestant's request to leave a tournament after its lineup locked. Their
+ * spot is offered to the waitlist, and a host elects a replacement (or a bot).
+ * - `requestId`: identifies the request (and the open spot)
+ * - `user`: the contestant asking to leave
+ * - `createdAt`: when they asked
+ * - `interested`: waitlisted players who said they'd like the spot
+ */
+export interface TournamentLeaveRequestInfo {
+  requestId: string;
+  user: SafeUserInfo;
+  createdAt: Date;
+  interested: SafeUserInfo[];
 }
 
 /*** TYPES USED IN THE TOURNAMENT API ***/
@@ -167,6 +221,20 @@ export const zTournamentInviteAction = z.object({
 });
 
 /**
+ * A host's or cohost's decision about a player on the waitlist or one who
+ * asked to join.
+ * - `username`: the player
+ * - `action`: `accept` moves them into the contestants (a player who asked to
+ *   join goes to the waitlist instead if the contestants are full); `remove`
+ *   takes them off the waitlist, or turns down their request
+ */
+export type TournamentParticipantDecision = z.infer<typeof zTournamentParticipantDecision>;
+export const zTournamentParticipantDecision = z.object({
+  username: z.string().min(1),
+  action: z.enum(["accept", "remove"]),
+});
+
+/**
  * Represents a tournament invite link as exposed to the client. The link
  * itself is `/tournament/invite/${inviteId}`.
  * - `inviteId`: database key, and the secret part of the link
@@ -182,3 +250,24 @@ export interface TournamentInviteInfo {
   createdBy: SafeUserInfo;
   createdAt: Date;
 }
+
+/**
+ * A request naming one leave request (one open spot), used to cancel it, to
+ * say you're interested in it, or for a host to give it to a bot.
+ * - `requestId`: the leave request
+ */
+export type TournamentLeaveRequestAction = z.infer<typeof zTournamentLeaveRequestAction>;
+export const zTournamentLeaveRequestAction = z.object({
+  requestId: z.string().min(1),
+});
+
+/**
+ * A host's or cohost's choice of who replaces a contestant who asked to leave.
+ * - `requestId`: the leave request
+ * - `username`: the waitlisted player who takes the spot
+ */
+export type TournamentReplacementElection = z.infer<typeof zTournamentReplacementElection>;
+export const zTournamentReplacementElection = z.object({
+  requestId: z.string().min(1),
+  username: z.string().min(1),
+});

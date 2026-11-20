@@ -104,6 +104,34 @@ describe("POST /api/game/create", () => {
       });
     expect(response.status).toBe(400);
   });
+
+  it("creates a dummy Jamboree lobby but rejects preselected characters", async () => {
+    const lobby = {
+      rounds: 5,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 3,
+    };
+    response = await supertest(app)
+      .post("/api/game/create")
+      .send({ auth: auth3, payload: { type: "jamboreeDummy", lobby } });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      type: "jamboreeDummy",
+      boardGameLobby: lobby,
+    });
+
+    response = await supertest(app)
+      .post("/api/game/create")
+      .send({
+        auth: auth3,
+        payload: {
+          type: "jamboreeDummy",
+          lobby: { ...lobby, characterIds: ["mario", null, null, null] },
+        },
+      });
+    expect(response.status).toBe(400);
+  });
 });
 
 describe("GET /api/game/:id", () => {
