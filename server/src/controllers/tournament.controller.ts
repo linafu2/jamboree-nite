@@ -3,13 +3,18 @@ import {
   type TournamentInfo,
   type TournamentInviteInfo,
   type TournamentLeaderboard,
+  type TournamentScheduleInfo,
   withAuth,
   zTournamentCreatePayload,
+  zTournamentGameAction,
+  zTournamentGameResultPayload,
   zTournamentInviteAction,
   zTournamentInviteCreatePayload,
   zTournamentLeaveRequestAction,
   zTournamentParticipantDecision,
   zTournamentReplacementElection,
+  zTournamentRoundAction,
+  zTournamentScheduleStart,
   zTournamentSettings,
 } from "@gamenite/shared";
 import { z } from "zod";
@@ -39,6 +44,12 @@ import {
   requestToLeave,
 } from "../services/tournamentLeave.service.ts";
 import { serializeTournament } from "../services/tournamentQueue.ts";
+import {
+  abandonScheduledGame,
+  completeScheduledRound,
+  recordGameResult,
+  startTournamentSchedule,
+} from "../services/tournamentRound.service.ts";
 import { checkAuth, enforceAuth } from "../services/auth.service.ts";
 import {
   createInviteNotifications,
@@ -502,6 +513,96 @@ export const postLeaveRequestElect = leaveAction(zTournamentReplacementElection,
 
 /** Handle POST requests to `/api/tournament/:id/leave-request/bot`: a host gives the spot to a bot */
 export const postLeaveRequestBot = leaveAction(zTournamentLeaveRequestAction, replaceWithBot);
+
+/**
+ * Makes a handler for an organizer's change to a tournament's schedule: an
+ * authenticated POST to `/api/tournament/:id/schedule/<action>`, answered
+ * with the updated tournament (which everyone watching the lobby also gets).
+ * Changes run one at a time per tournament, so two requests can't complete
+ * the same round or record the same game at once.
+ *
+ * @param schema - The request's payload
+ * @param action - The change to make
+ */
+function scheduleAction<P extends z.ZodType>(
+  schema: P,
+  action: (
+    user: UserWithId,
+    tournamentId: string,
+    payload: z.infer<P>,
+    now: Date,
+  ) => Promise<TournamentInfo>,
+): RestAPI<TournamentInfo, { id: string }> {
+  return async (req, res) => {
+    const body = withAuth(schema).safeParse(req.body);
+    if (body.error) {
+      res.status(400).send({ error: "Poorly-formed request" });
+      return;
+    }
+
+    const user = await checkAuth(body.data.auth);
+    if (!user) {
+      res.status(403).send({ error: "Invalid credentials" });
+      return;
+    }
+
+    try {
+      await fillLineupIfDue(req.params.id, new Date());
+      const tournament = await serializeTournament(req.params.id, () =>
+        action(user, req.params.id, (body.data as { payload: z.infer<P> }).payload, new Date()),
+      );
+      sendTournamentUpdate(tournament);
+      res.send(tournament);
+    } catch (error) {
+      sendLobbyError(res, error);
+    }
+  };
+}
+
+/**
+ * Handle POST requests to `/api/tournament/:id/schedule/start`: an organizer
+ * starts the tournament's rounds, once its lineup is final.
+ */
+export const postScheduleStart = scheduleAction(zTournamentScheduleStart, startTournamentSchedule);
+
+/**
+ * Handle POST requests to `/api/tournament/:id/schedule/result`: an organizer
+ * records how a game of the current round ended.
+ */
+export const postScheduleResult = scheduleAction(zTournamentGameResultPayload, recordGameResult);
+
+/**
+ * Handle POST requests to `/api/tournament/:id/schedule/abandon`: an organizer
+ * ends a game of the current round that won't finish.
+ */
+export const postScheduleAbandon = scheduleAction(zTournamentGameAction, abandonScheduledGame);
+
+/**
+ * Handle POST requests to `/api/tournament/:id/schedule/complete-round`: an
+ * organizer completes the current round, which starts the next one (or ends
+ * the tournament).
+ */
+export const postScheduleCompleteRound = scheduleAction(
+  zTournamentRoundAction,
+  completeScheduledRound,
+);
+
+/**
+ * Handle GET requests to `/api/tournament/:id/schedule`: the tournament's
+ * rounds and standings, once it has started. Anyone can see them.
+ */
+export const getSchedule: RestAPI<TournamentScheduleInfo, { id: string }> = async (req, res) => {
+  const tournament = await getTournamentById(req.params.id);
+  if (!tournament) {
+    res.status(404).send({ error: "Tournament not found" });
+    return;
+  }
+  if (!tournament.schedule) {
+    res.status(404).send({ error: "This tournament hasn't started yet" });
+    return;
+  }
+  res.send(tournament.schedule);
+};
 
 /**
  * Handle GET requests to `/api/tournament/invite/:inviteId/tournament` by

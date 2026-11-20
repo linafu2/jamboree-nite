@@ -8,6 +8,8 @@ import type {
   OutcomeCounts,
   ParticipantStatus,
   ProfileCustomization,
+  TournamentFormat,
+  TournamentScheduledRound,
 } from "@gamenite/shared";
 
 /**
@@ -260,6 +262,10 @@ export interface FriendRequestRecord {
  *   cancelled or its spot is filled
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
+ * - `format`: how the rounds are organized; absent for tournaments that only
+ *   have the `roundRobin` and `bracket` flags (see `tournamentFormatOf`)
+ * - `rotations`: for a partial round robin, how many rotations it has
+ * - `schedule`: the tournament's rounds and results, once an organizer starts it
  */
 export interface TournamentRecord {
   tournamentName: string;
@@ -284,6 +290,41 @@ export interface TournamentRecord {
   leaveRequests?: TournamentLeaveRequestRecord[];
   editedAt?: DateISO;
   date: DateISO;
+  format?: TournamentFormat;
+  rotations?: number;
+  schedule?: TournamentScheduleRecord;
+}
+
+/**
+ * A tournament's schedule: who plays in which game of each round, and how
+ * each game ended. Contestants are identified by slot number, so a player who
+ * replaces another (or a bot that takes over) keeps the slot's games and
+ * standing.
+ * - `format`: the format it was scheduled for
+ * - `seed`: the seed it was shuffled with
+ * - `playersPerGame`: seats in each game
+ * - `slots`: who holds each slot now: a user id, or null for an AI bot
+ * - `roundRobinRounds`, `bracketRounds`: how many rounds of each kind it has
+ * - `rounds`: the rounds made so far (bracket rounds are made one at a time)
+ * - `bracketEntrants`: for a combination, the slots that advanced from the
+ *   round robin into the bracket
+ * - `startedAt`: when an organizer started it
+ * - `completedAt`: when its last round was completed
+ * - `winner`: the winning slot, once the tournament is over (null if no player
+ *   could win)
+ */
+export interface TournamentScheduleRecord {
+  format: TournamentFormat;
+  seed: number;
+  playersPerGame: number;
+  slots: (RecordId | null)[]; // References User records
+  roundRobinRounds: number;
+  bracketRounds: number;
+  rounds: TournamentScheduledRound[];
+  bracketEntrants?: number[];
+  startedAt: DateISO;
+  completedAt?: DateISO;
+  winner?: number | null;
 }
 
 /**
