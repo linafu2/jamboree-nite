@@ -14,12 +14,12 @@ import ActivityItem from "../components/ActivityItem.tsx";
 import useAsyncData from "../hooks/useAsyncData.ts";
 import useProfile from "../hooks/useProfile.ts";
 import { getHistory } from "../services/profileService.ts";
-import { gameNames } from "../util/consts.ts";
+import { gameNames, LISTED_GAMES } from "../util/consts.ts";
 
 /** How many activities are on a page */
 const PAGE_SIZE = 10;
 
-const GAMES = Object.keys(gameNames) as GameKey[];
+const GAMES = LISTED_GAMES;
 const OUTCOMES = zActivityOutcome.options;
 
 const outcomeLabels: { [key in ActivityOutcome]: string } = {
