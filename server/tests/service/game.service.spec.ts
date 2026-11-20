@@ -6,12 +6,79 @@ import {
   createGame,
   joinGame,
   runBotTurn,
+  selectGameCharacter,
   startGame,
   updateGame,
+  viewGame,
 } from "../../src/services/game.service.ts";
 import { jamboreeLogic } from "../../src/games/jamboree.ts";
 
 describe("Jamboree lobby", () => {
+  it("synchronizes unique choices, preserves them at start, and assigns distinct bot characters", async () => {
+    const host = (await getUserByUsername("user0"))!;
+    const second = (await getUserByUsername("user1"))!;
+    const watcher = (await getUserByUsername("user2"))!;
+    const config = {
+      rounds: 5,
+      boardLayoutId: "classic",
+      characterIds: ["bowser", "boo", null, null],
+      botCount: 2,
+    } as const;
+    await expect(
+      createGame(host, "jamboree", new Date(), {
+        ...config,
+        characterIds: [...config.characterIds],
+      }),
+    ).rejects.toThrow("selected by players");
+    const game = await createGame(host, "jamboree", new Date(), {
+      ...config,
+      characterIds: [null, null, null, null],
+    });
+    expect(game.boardGameLobby?.characterIds).toEqual([null, null, null, null]);
+    await joinGame(game.gameId, second);
+    await expect(selectGameCharacter(game.gameId, watcher, "boo")).rejects.toThrow(
+      "joined players",
+    );
+    const results = await Promise.allSettled([
+      selectGameCharacter(game.gameId, host, "luigi"),
+      selectGameCharacter(game.gameId, second, "luigi"),
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+    await selectGameCharacter(game.gameId, host, "bowser");
+    await selectGameCharacter(game.gameId, second, "mario");
+    expect((await viewGame(game.gameId, watcher)).boardGameLobby?.characterIds).toEqual([
+      "bowser",
+      "mario",
+      null,
+      null,
+    ]);
+    const updates = await startGame(game.gameId, host);
+    if (updates.watchers.type !== "jamboree") throw new Error("Expected Jamboree view");
+    const characters = updates.watchers.view.players.map((player) => player.characterId);
+    expect(characters.slice(0, 2)).toEqual(["bowser", "mario"]);
+    expect(new Set(characters).size).toBe(4);
+    await expect(selectGameCharacter(game.gameId, host, "boo")).rejects.toThrow("closed");
+  });
+
+  it("reserves selected characters before assigning defaults", async () => {
+    const host = (await getUserByUsername("user0"))!;
+    const second = (await getUserByUsername("user1"))!;
+    const game = await createGame(host, "jamboree", new Date(), {
+      rounds: 5,
+      boardLayoutId: "classic",
+      characterIds: [null, null, null, null],
+      botCount: 2,
+    });
+    await joinGame(game.gameId, second);
+    await selectGameCharacter(game.gameId, second, "mario");
+    const updates = await startGame(game.gameId, host);
+    if (updates.watchers.type !== "jamboree") throw new Error("Expected Jamboree view");
+    const characters = updates.watchers.view.players.map((player) => player.characterId);
+    expect(characters[1]).toBe("mario");
+    expect(new Set(characters).size).toBe(4);
+  });
+
   it("broadcasts and executes a bot's affordable backward star choice", async () => {
     const host = await getUserByUsername("user0");
     if (!host) throw new Error("Missing test host");

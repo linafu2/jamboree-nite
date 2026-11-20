@@ -9,6 +9,7 @@ import {
   withAuth,
   zGameCreatePayload,
   zGameMakeMovePayload,
+  zGameSelectCharacterPayload,
 } from "@gamenite/shared";
 import {
   type RestAPI,
@@ -24,6 +25,7 @@ import {
   getGames,
   joinGame,
   runBotTurn,
+  selectGameCharacter,
   startGame,
   updateGame,
   viewGame,
@@ -124,15 +126,30 @@ export const socketWatch: SocketAPI = (socket, io) => async (body) => {
   try {
     const { auth, payload: gameId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
-    const { isPlayer, view, players } = await viewGame(gameId, user);
-    const roomsToJoin = isPlayer ? [gameId, userRoom(gameId, user.userId)] : [gameId];
-    await socket.join(roomsToJoin);
-    socket.emit("gameWatched", { gameId, view, players });
+    await socket.join(gameId);
+    const { isPlayer, view, players, boardGameLobby } = await viewGame(gameId, user);
+    if (isPlayer) await socket.join(userRoom(gameId, user.userId));
+    socket.emit("gameWatched", { gameId, view, players, boardGameLobby });
     scheduleBotTurn(io, socket, gameId, view);
   } catch (err) {
     logSocketError(socket, err);
   }
 };
+
+export const socketSelectCharacter =
+  (socket: GameServerSocket, io: GameServer) =>
+  async (body: unknown, acknowledge?: (accepted: boolean) => void) => {
+    try {
+      const { auth, payload } = withAuth(zGameSelectCharacterPayload).parse(body);
+      const user = await enforceAuth(auth);
+      const lobby = await selectGameCharacter(payload.gameId, user, payload.characterId);
+      io.to(payload.gameId).emit("gameLobbyUpdated", { gameId: payload.gameId, lobby });
+      acknowledge?.(true);
+    } catch (error) {
+      logSocketError(socket, error);
+      acknowledge?.(false);
+    }
+  };
 
 /**
  * Broadcast view updates to appropriate users

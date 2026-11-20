@@ -1,10 +1,11 @@
 import "./GamePanel.css";
-import type { GameInfo } from "@gamenite/shared";
+import { boardGameCharacterLabels, zBoardGameCharacterId, type GameInfo } from "@gamenite/shared";
 import { BOARD_GAME_LOBBY_GAMES, gameNames } from "../util/consts.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import GameDispatch from "../games/GameDispatch.tsx";
 import useSocketsForGame from "../hooks/useSocketsForGame.ts";
 import useTimeSince from "../hooks/useTimeSince.ts";
+import { jamboreeCharacterColors } from "../games/jamboreeCharacterColors.ts";
 
 /**
  * A game panel allows viewing the status and players of a live game
@@ -22,13 +23,21 @@ export default function GamePanel({
   const { user } = useLoginContext();
   const timeSince = useTimeSince();
 
-  const { view, players, userPlayerIndex, hasWatched, joinGame, startGame } = useSocketsForGame(
-    gameId,
-    initialPlayers,
-  );
-  // Jamboree and its development dummy share the same four-seat lobby
+  const {
+    view,
+    players,
+    userPlayerIndex,
+    hasWatched,
+    joinGame,
+    startGame,
+    lobby,
+    selectCharacter,
+    selectionPending,
+    selectionError,
+  } = useSocketsForGame(gameId, initialPlayers, boardGameLobby);
   const isJamboree = BOARD_GAME_LOBBY_GAMES.includes(type);
-  const botCount = isJamboree ? (boardGameLobby?.botCount ?? 0) : 0;
+  const hasCharacterSelection = type === "jamboree";
+  const botCount = isJamboree ? (lobby?.botCount ?? 0) : 0;
   const humanSeatCount = isJamboree ? 4 - botCount : (maxPlayers ?? Number.POSITIVE_INFINITY);
   const isHost = user.username === createdBy.username;
   const isFull = players.length >= humanSeatCount;
@@ -41,7 +50,7 @@ export default function GamePanel({
         <div className="smallAndGray">Game room created {timeSince(createdAt)}</div>
         {isJamboree && !view && (
           <div className="content">
-            <p>Rounds: {boardGameLobby?.rounds ?? "Not set"}</p>
+            <p>Rounds: {lobby?.rounds ?? "Not set"}</p>
             <p role="status" aria-live="polite">
               {playersNeeded > 0
                 ? `Waiting for ${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} to join.`
@@ -54,7 +63,7 @@ export default function GamePanel({
                 return (
                   <li key={player?.username ?? `seat-${index}`}>
                     {player
-                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}`
+                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}${hasCharacterSelection ? ` — ${lobby?.characterIds[index] ? boardGameCharacterLabels[lobby.characterIds[index]] : "Character not selected"}` : ""}`
                       : index >= humanSeatCount
                         ? `Bot ${index - humanSeatCount + 1}`
                         : "Open seat"}
@@ -86,7 +95,7 @@ export default function GamePanel({
           userPlayerIndex >= 0 && !view && isJamboree && (
             <button
               className="primary narrow"
-              disabled={!isHost || players.length !== humanSeatCount}
+              disabled={!isHost || players.length !== humanSeatCount || selectionPending}
               onClick={startGame}
             >
               {!isHost ? "Host starts game" : "Start Game"}
@@ -111,6 +120,42 @@ export default function GamePanel({
             view={view}
             isHost={isHost}
           />
+        </div>
+      ) : hasCharacterSelection && lobby ? (
+        <div className="gameFrame waiting jamboreeCharacterSelection">
+          <h3>Choose your character</h3>
+          <p>
+            {userPlayerIndex < 0
+              ? "Join the game to choose a character."
+              : "Choose a character or receive an available one when the game starts."}
+          </p>
+          <div className="jamboreeCharacterGrid" role="group" aria-label="Character choices">
+            {zBoardGameCharacterId.options.map((characterId) => {
+              const selectedBy = lobby.characterIds.indexOf(characterId);
+              const selected = selectedBy === userPlayerIndex && userPlayerIndex >= 0;
+              const taken = selectedBy >= 0 && !selected;
+              return (
+                <button
+                  type="button"
+                  key={characterId}
+                  className={`jamboreeCharacterOption${selected ? " is-selected" : ""}`}
+                  aria-pressed={selected}
+                  disabled={userPlayerIndex < 0 || taken || selectionPending}
+                  onClick={() => selectCharacter(characterId)}
+                >
+                  <span
+                    className="jamboreeCharacterSwatch"
+                    style={{ backgroundColor: jamboreeCharacterColors[characterId] }}
+                    aria-hidden="true"
+                  />
+                  <span>{boardGameCharacterLabels[characterId]}</span>
+                  {taken && <small>Taken</small>}
+                  {selected && <small>Your choice</small>}
+                </button>
+              );
+            })}
+          </div>
+          {selectionError && <p role="alert">{selectionError}</p>}
         </div>
       ) : (
         <div className="gameFrame waiting content">waiting for game to begin</div>

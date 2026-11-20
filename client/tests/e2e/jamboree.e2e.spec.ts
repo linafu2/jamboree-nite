@@ -727,6 +727,20 @@ for (const noSurvivors of [false, true]) {
   });
 }
 
+test("dummy Jamboree has a four-seat lobby without character selection", async ({ page }) => {
+  await signUpUser(page, `dummy-lobby-${Math.floor(Math.random() * 1_000_000_000)}`);
+  await page.getByRole("button", { name: "Create New Game" }).click();
+  await page.getByLabel("Game selection").selectOption("jamboreeDummy");
+  await page.getByLabel("Number of bots").selectOption("3");
+  await page.getByRole("button", { name: "Create New Game" }).click();
+  await page.waitForURL(/\/game\/(?!new$)[^/]+$/);
+
+  await expect(page.getByRole("list", { name: "Lobby seats" })).toContainText("Bot 3");
+  await expect(page.getByRole("group", { name: "Character choices" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start Game" }).click();
+  await expect(page.getByRole("heading", { name: "Game round 1 of 5" })).toBeVisible();
+});
+
 test("four players join a Jamboree lobby and only the host can start", async ({ browser }) => {
   test.setTimeout(90_000);
   const usernamePrefix = `jamboree-e2e-${Math.floor(Math.random() * 1_000_000_000)}`;
@@ -758,6 +772,15 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     const lobbyStatus = pages[0].locator("p[role='status']");
     await expect(lobbyStatus).toHaveText("Waiting for 3 more players to join.");
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeDisabled();
+    await expect(
+      pages[0].getByRole("group", { name: "Character choices" }).getByRole("button"),
+    ).toHaveCount(14);
+    await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toBeDisabled();
+    await pages[0].getByRole("button", { name: /^Bowser/ }).click();
+    await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toHaveText(/Taken/);
+    await expect(pages[1].getByRole("list", { name: "Lobby seats" })).toContainText(
+      `${usernames[0]} (host) — Bowser`,
+    );
 
     for (const [index, page] of pages.slice(1).entries()) {
       await page.getByRole("button", { name: "Join Game" }).click();
@@ -773,10 +796,32 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     await expect(lobbyStatus).toHaveText("All 4 seats are filled. Waiting for the host to start.");
     await expect(pages[0].getByRole("button", { name: "Start Game" })).toBeEnabled();
     await expect(pages[1].getByRole("button", { name: "Host starts game" })).toBeDisabled();
-    await expect(pages[0].getByText("waiting for game to begin")).toBeVisible();
+    await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toBeDisabled();
+    await pages[1].getByRole("button", { name: /^Boo/ }).click();
+    await expect(pages[0].getByRole("button", { name: /^Boo/ })).toBeDisabled();
+    await pages[0].getByRole("button", { name: /^Toadette/ }).click();
+    await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toBeEnabled();
+    await pages[1].reload();
+    await pages[1].getByLabel("Username").fill(usernames[1]);
+    await pages[1].getByLabel("Password", { exact: true }).fill(`pwd-for-${usernames[1]}`);
+    await pages[1].getByRole("button", { name: "Log In", exact: true }).click();
+    await pages[1].waitForURL("/");
+    await pages[1]
+      .getByRole("listitem")
+      .filter({ hasText: "Jamboree Board Game" })
+      .first()
+      .getByRole("link", { name: /^A game of .+/ })
+      .click();
+    await expect(pages[1].getByRole("button", { name: /^Boo/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(pages[1].getByRole("button", { name: /^Toadette/ })).toBeDisabled();
 
     await pages[0].getByRole("button", { name: "Start Game" }).click();
     await Promise.all(pages.map((page) => expect(page.getByText("Round 1 of 5")).toBeVisible()));
+    await expect(pages[0].locator(".jamboreeScoreCharacter").nth(0)).toHaveText("Toadette");
+    await expect(pages[0].locator(".jamboreeScoreCharacter").nth(1)).toHaveText("Boo");
 
     await expect(pages[0].getByRole("button", { name: "Roll Dice" })).toBeEnabled();
     for (const page of pages.slice(1)) {

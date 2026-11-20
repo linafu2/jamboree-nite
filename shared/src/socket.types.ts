@@ -7,7 +7,13 @@ import {
 } from "./chat.types.ts";
 import { type NewMessagePayload } from "./message.types.ts";
 import { type WithAuth } from "./auth.types.ts";
-import { type GameMakeMovePayload, type GamePlayInfo, type TaggedGameView } from "./game.types.ts";
+import {
+  type GameMakeMovePayload,
+  type GamePlayInfo,
+  type GameSelectCharacterPayload,
+  type TaggedGameView,
+} from "./game.types.ts";
+import type { BoardGameLobbyConfig } from "./games/boardGame.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 import { type NotificationInfo } from "./notification.types.ts";
 import {
@@ -24,6 +30,10 @@ export interface ClientToServerEvents {
   chatLeave: (payload: WithAuth<string>) => void;
   chatSendMessage: (payload: WithAuth<NewMessagePayload>) => void;
   gameJoinAsPlayer: (payload: WithAuth<string>) => void;
+  gameSelectCharacter: (
+    payload: WithAuth<GameSelectCharacterPayload>,
+    acknowledge: (accepted: boolean) => void,
+  ) => void;
   gameMakeMove: (
     payload: WithAuth<GameMakeMovePayload>,
     acknowledge: (accepted: boolean) => void,
@@ -45,6 +55,7 @@ export interface ServerToClientEvents {
   chatUserJoined: (payload: ChatUserJoinedPayload) => void;
   chatUserLeft: (payload: ChatUserLeftPayload) => void;
   gamePlayersUpdated: (payload: SafeUserInfo[]) => void;
+  gameLobbyUpdated: (payload: { gameId: string; lobby: BoardGameLobbyConfig }) => void;
   gameStateUpdated: (payload: TaggedGameView & { forPlayer: boolean }) => void;
   gameWatched: (payload: GamePlayInfo) => void;
   conversationUpdated: (payload: { chatId: string }) => void;

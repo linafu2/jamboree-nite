@@ -610,6 +610,10 @@ To create a new game `example`, you need to take the following steps:
 - Four players take turns in order joined. Host chooses 5, 10, or 15 rounds.
   Each player starts with 10 coins and 0 stars on position 0 of 24 spaces on
   board loop.
+- Joined players can choose from 14 characters in the lobby; each character
+  can be selected by only one player. Choices are visible to everyone and can
+  be changed until the game starts. Any unselected human and bot seats receive
+  distinct available characters automatically at the start.
 - On a turn, the server rolls a 10-sided die. After the roll animation,
   players see both landing spaces and choose to move forward or backward by
   the rolled amount. The displayed distance to the star is the shortest route
@@ -658,9 +662,10 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 
 #### Screens
 
-- **Lobby:** Invite link, host, four player seats, character choices, round
-  selector, and an AI bot selector (0-3 bots). The host-only start button is
-  enabled when human and bot seats together fill all four places.
+- **Lobby:** Host, four player seats, and character choices. The game creation
+  screen provides a round selector and an AI bot selector (0-3 bots). The
+  host-only start button is enabled when human and bot seats together fill all
+  four places.
 - **Board:** Board is the main visual. Show round and active turn at the top,
   roll and star purchase controls in middle, and all four characters'
   coin/star totals in a persistent bottom strip.

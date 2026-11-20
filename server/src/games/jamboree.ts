@@ -31,6 +31,7 @@ import {
   type BoardGameFinale,
   type BoardGameMatchStats,
   zBoardGameAction,
+  zBoardGameCharacterId,
   zBoardGameLobbyConfig,
 } from "@gamenite/shared";
 import { GameService } from "./gameServiceManager.ts";
@@ -662,6 +663,21 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
     const spaces: BoardGameSpace[] = SPACE_KINDS.map((kind, index) => ({ index, kind }));
     const botPlayerIds = Array.from({ length: lobby.botCount }, () => `bot:${randomUUID()}`);
     const seatIds = [...playerIds, ...botPlayerIds];
+    const selected = lobby.characterIds.filter((character) => character !== null);
+    if (new Set(selected).size !== selected.length) {
+      throw new Error("Jamboree characters must be unique");
+    }
+    const used = new Set(selected);
+    const characters = lobby.characterIds.map((character, index) => {
+      if (character !== null) return character;
+      const preferred = DEFAULT_CHARACTERS[index];
+      const available = !used.has(preferred)
+        ? preferred
+        : zBoardGameCharacterId.options.find((candidate) => !used.has(candidate));
+      if (!available) throw new Error("Not enough available Jamboree characters");
+      used.add(available);
+      return available;
+    });
     return {
       phase: "turn",
       round: 1,
@@ -670,7 +686,7 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       currentPlayerIndex: 0,
       playerIds: seatIds,
       players: seatIds.map((_, index) => ({
-        characterId: lobby.characterIds[index] ?? DEFAULT_CHARACTERS[index],
+        characterId: characters[index],
         position: 0,
         coins: BOARD_GAME_STARTING_COINS,
         stars: 0,

@@ -9,7 +9,7 @@ import {
 } from "@gamenite/shared";
 import type { GameServer, GameServerSocket } from "../src/types.ts";
 import { logSocketError } from "../src/controllers/socket.controller.ts";
-import { socketMakeMove } from "../src/controllers/game.controller.ts";
+import { socketMakeMove, socketSelectCharacter } from "../src/controllers/game.controller.ts";
 import { GameRepo } from "../src/repository.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 import { createGame, joinGame, startGame } from "../src/services/game.service.ts";
@@ -41,6 +41,42 @@ afterEach(() => {
 });
 
 describe("Jamboree socket moves", () => {
+  it("broadcasts valid lobby character choices and rejects invalid or unauthorized choices", async () => {
+    const broadcasts: { room: string; event: string; payload: unknown }[] = [];
+    const io = {
+      to: (room: string) => ({
+        emit: (event: string, payload: unknown) => broadcasts.push({ room, event, payload }),
+      }),
+    } as unknown as GameServer;
+    const host = (await getUserByUsername("user0"))!;
+    const game = await createGame(host, "jamboree", new Date(), { ...lobby, botCount: 3 });
+    const select = socketSelectCharacter(socket, io);
+    const acknowledge = vi.fn();
+    await select(
+      { auth: PLAYER_CREDENTIALS[0], payload: { gameId: game.gameId, characterId: "toadette" } },
+      acknowledge,
+    );
+    expect(acknowledge).toHaveBeenLastCalledWith(true);
+    expect(broadcasts).toEqual([
+      {
+        room: game.gameId,
+        event: "gameLobbyUpdated",
+        payload: {
+          gameId: game.gameId,
+          lobby: { ...lobby, botCount: 3, characterIds: ["toadette", null, null, null] },
+        },
+      },
+    ]);
+    for (const [auth, characterId] of [
+      [PLAYER_CREDENTIALS[0], "invalid"],
+      [PLAYER_CREDENTIALS[1], "boo"],
+    ] as const) {
+      await select({ auth, payload: { gameId: game.gameId, characterId } }, acknowledge);
+      expect(acknowledge).toHaveBeenLastCalledWith(false);
+    }
+    expect(broadcasts).toHaveLength(1);
+  });
+
   it("accepts rolls in turn order and broadcasts each result to all players", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const broadcasts: { room: string; event: string; payload: unknown }[] = [];
