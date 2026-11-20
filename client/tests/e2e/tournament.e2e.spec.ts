@@ -1,9 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
-import { logInUser } from "./testUtils.ts";
+import { deleteTournaments, logInUser } from "./testUtils.ts";
 
 const host = { username: "user0", password: "pwd0000" };
 const coHost = { username: "user1", password: "pwd1111" };
 const player = { username: "user2", password: "pwd2222" };
+
+/** Tournaments made by the current test, deleted after it finishes */
+let createdTournaments: string[] = [];
+
+test.afterEach(async ({ request }) => {
+  await deleteTournaments(request, host, createdTournaments);
+  createdTournaments = [];
+});
 
 /**
  * Creates a tournament hosted by user0 with user1 as cohost, through the API
@@ -36,6 +44,7 @@ async function createTournament(page: Page, startsInMs = 7 * 24 * 60 * 60 * 1000
   });
   expect(res.ok()).toBe(true);
   const { tournamentId } = (await res.json()) as { tournamentId: string };
+  createdTournaments.push(tournamentId);
   return { tournamentId, name };
 }
 

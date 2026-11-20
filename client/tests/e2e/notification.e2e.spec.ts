@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { logInUser } from "./testUtils.ts";
+import { deleteGroup, deleteTournaments, logInUser } from "./testUtils.ts";
 
 // user0 and user2 are friends in the seed data, so they have a direct chat
 const host = { username: "user0", password: "pwd0000" };
@@ -10,6 +10,10 @@ let hostContext: BrowserContext;
 let playerContext: BrowserContext;
 let hostPage: Page;
 let playerPage: Page;
+
+/** What the current test made, deleted after it finishes */
+let createdTournaments: string[] = [];
+let createdGroups: string[] = [];
 
 /**
  * Creates a tournament hosted by user0 with user1 as cohost, through the API
@@ -38,7 +42,9 @@ async function createTournament(page: Page) {
     },
   });
   expect(res.ok()).toBe(true);
-  return { ...((await res.json()) as { tournamentId: string }), name };
+  const { tournamentId } = (await res.json()) as { tournamentId: string };
+  createdTournaments.push(tournamentId);
+  return { tournamentId, name };
 }
 
 /** Sends an invite as the host, through the API */
@@ -49,13 +55,15 @@ async function sendInvite(page: Page, tournamentId: string, audience: object) {
   expect(res.ok()).toBe(true);
 }
 
-/** Creates a group chat owned by the host, through the API */
-async function createGroup(page: Page, usernames: string[]): Promise<string> {
+/** Creates a group chat of the host and the player, through the API */
+async function createGroup(page: Page): Promise<string> {
   const res = await page.request.post("/api/group/create", {
-    data: { auth: host, payload: { name: "Notify squad", usernames } },
+    data: { auth: host, payload: { name: "Notify squad", usernames: [player.username] } },
   });
   expect(res.ok()).toBe(true);
-  return ((await res.json()) as { chatId: string }).chatId;
+  const { chatId } = (await res.json()) as { chatId: string };
+  createdGroups.push(chatId);
+  return chatId;
 }
 
 /** A user's stored notifications, through the API */
@@ -106,9 +114,16 @@ test.beforeEach(async ({ browser }) => {
   await logInPlayer();
 });
 
-test.afterEach(async () => {
+test.afterEach(async ({ request }) => {
   await hostContext.close();
   await playerContext.close();
+
+  // Deleting a tournament also deletes its invites
+  await deleteTournaments(request, host, createdTournaments);
+  for (const chatId of createdGroups) await deleteGroup(request, chatId, [player, host]);
+  await request.post("/api/notification/clear", { data: { auth: player, payload: {} } });
+  createdTournaments = [];
+  createdGroups = [];
 });
 
 test.describe("Tournament invite notifications", () => {
@@ -162,7 +177,7 @@ test.describe("Tournament invite notifications", () => {
 
   test("the panel lists notifications newest first, and each opens its chat", async () => {
     const { tournamentId } = await createTournament(hostPage);
-    const chatId = await createGroup(hostPage, [player.username]);
+    const chatId = await createGroup(hostPage);
     await sendInvite(hostPage, tournamentId, { kind: "user", username: player.username });
     await expect(bell()).toHaveAccessibleName("Open notifications (1)");
     await sendInvite(hostPage, tournamentId, { kind: "group", chatId });
