@@ -1,0 +1,61 @@
+/* The live lobby's leaderboard preview: the categories side by side, wrapping on narrow screens */
+.leaderboardCategories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.leaderboardCategory h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+/* The overall leaderboard lists more players, so it gets more room */
+.leaderboardOverall {
+  grid-column: span 2;
+}
+
+@media (max-width: 700px) {
+  .leaderboardOverall {
+    grid-column: auto;
+  }
+}
+
+.leaderboardList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 0.9rem;
+}
+
+.leaderboardList li {
+  padding-left: 0.15rem;
+}
+
+.leaderboardList li > * + * {
+  margin-left: 0.4rem;
+}
+
+/* The overall leaderboard numbers players by rank, which ties can share */
+.leaderboardOverall .leaderboardList {
+  padding-left: 0;
+  list-style: none;
+}
+
+.leaderboardRank {
+  display: inline-block;
+  min-width: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboardRank + .leaderboardName {
+  margin-left: 0;
+}
+
+.leaderboardValue {
+  white-space: nowrap;
+  color: #555;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,155 @@
+.leaderboardPage {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 60rem;
+}
+
+.leaderboardPage h1 {
+  margin: 0;
+}
+
+/* Local on the left, Global on the right; one leaderboard shows at a time */
+.leaderboardTabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 2px solid #ddd;
+}
+
+.leaderboardTab {
+  flex: 1;
+  max-width: 12rem;
+  min-height: 2.75rem;
+  margin-bottom: -2px;
+  padding-inline: 1rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+}
+
+.leaderboardTab[aria-selected="true"] {
+  border-bottom-color: var(--gray-foreground);
+  color: inherit;
+}
+
+.leaderboardTab:hover {
+  background-color: var(--gray-background);
+}
+
+.leaderboardExplain,
+.leaderboardEmpty {
+  margin: 0;
+}
+
+/* Wide tables scroll inside the card rather than widening the page */
+.leaderboardScroll {
+  overflow-x: auto;
+}
+
+.leaderboardTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.leaderboardTable th,
+.leaderboardTable td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid #e5e5e5;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.leaderboardTable thead th {
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.leaderboardTable .leaderboardNumber {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboardRank {
+  width: 3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboardTable th.leaderboardPlayer {
+  font-weight: 400;
+}
+
+/* The viewer's own row */
+.leaderboardMine {
+  background-color: #fff6d6;
+}
+
+.leaderboardMine .leaderboardRank,
+.leaderboardMine .leaderboardPlayer a {
+  font-weight: 700;
+}
+
+.leaderboardYouTag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.6rem;
+  background-color: #222;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* The viewer's row, shown under the page when it isn't on it */
+.leaderboardPinned td,
+.leaderboardPinned th {
+  border-top: 3px double #ccc;
+}
+
+.leaderboardPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.leaderboardPages button {
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: #fff;
+}
+
+.leaderboardPages button:disabled {
+  opacity: 0.5;
+}
+
+/* Hidden on screen, still read by screen readers */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On narrow screens, drop the less important columns so the table fits */
+@media (max-width: 600px) {
+  .leaderboardOptional {
+    display: none;
+  }
+
+  .leaderboardTable th,
+  .leaderboardTable td {
+    padding: 0.45rem 0.35rem;
+  }
+}

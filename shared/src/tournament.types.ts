@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { type BoardGameRoundCount, zBoardGameRoundCount } from "./games/boardGame.types.ts";
+import {
+  type BoardGameCharacterId,
+  type BoardGameRoundCount,
+  type BoardGameSpace,
+  zBoardGameRoundCount,
+} from "./games/boardGame.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
 
 /**
@@ -271,3 +276,73 @@ export const zTournamentReplacementElection = z.object({
   requestId: z.string().min(1),
   username: z.string().min(1),
 });
+
+/**
+ * One seat in a tournament game, as the live lobby's tournament preview shows it.
+ * - `user`: the player in the seat, or null for an AI bot
+ * - `characterId`: the seat's character, in games that have them
+ * - `position`: the board space the seat is on, in games with a board
+ * - `stars`, `coins`: the seat's score so far
+ * - `minigamesWon`: mini-games the seat has won or tied (games without
+ *   mini-games always have 0)
+ */
+export interface TournamentGameSeat {
+  user: SafeUserInfo | null;
+  characterId: BoardGameCharacterId | null;
+  position: number | null;
+  stars: number;
+  coins: number;
+  minigamesWon: number;
+}
+
+/**
+ * A board game being played as part of a tournament, as the live lobby's
+ * tournament preview shows it: its board, where each seat is, and the score.
+ * - `gameId`: the game
+ * - `type`: which board game it is
+ * - `round`, `totalRounds`: the game round being played, and how many there are
+ * - `done`: whether the game has finished
+ * - `spaces`: the board's spaces, or null for a game without a board
+ * - `starSpaceIndex`: the space the star is on, or null for a game without a board
+ * - `seats`: each seat, in seat order
+ */
+export interface TournamentGamePreview {
+  gameId: string;
+  type: "jamboree" | "jamboreeDummy";
+  round: number;
+  totalRounds: number;
+  done: boolean;
+  spaces: BoardGameSpace[] | null;
+  starSpaceIndex: number | null;
+  seats: TournamentGameSeat[];
+}
+
+/**
+ * One player's totals across all of a tournament's games, for its leaderboard.
+ * - `user`: the player, or null for an AI bot
+ * - `name`: the player's display name, or "Bot N" for a bot (each bot seat in
+ *   each game is its own bot, numbered in game and seat order)
+ * - `stars`, `coins`, `minigamesWon`: totals across every game they played
+ * - `gamesPlayed`: how many of the tournament's games they played in
+ * - `rank`: 1-based place overall: more stars first, then more coins; players
+ *   with equal stars and coins share a rank
+ */
+export interface TournamentStanding {
+  user: SafeUserInfo | null;
+  name: string;
+  stars: number;
+  coins: number;
+  minigamesWon: number;
+  gamesPlayed: number;
+  rank: number;
+}
+
+/**
+ * A tournament's leaderboard, built from the games played so far.
+ * - `tournamentId`: the tournament
+ * - `standings`: every player, in overall order (best first)
+ */
+export interface TournamentLeaderboard {
+  tournamentId: string;
+  standings: TournamentStanding[];
+}

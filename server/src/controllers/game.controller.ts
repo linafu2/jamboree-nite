@@ -31,6 +31,28 @@ import {
 import { z } from "zod";
 import { logSocketError } from "./socket.controller.ts";
 import { checkAuth, enforceAuth } from "../services/auth.service.ts";
+import {
+  getTournamentGameUpdate,
+  getTournamentLeaderboard,
+} from "../services/tournamentGames.service.ts";
+import { sendTournamentGameUpdate, sendTournamentLeaderboardUpdate } from "../realtime.ts";
+
+/**
+ * If a game is part of a tournament, sends its new preview and the
+ * tournament's new leaderboard to the tournament's live lobby. A failure here
+ * never fails the move that changed the game.
+ */
+async function updateTournamentPreview(gameId: string) {
+  try {
+    const update = await getTournamentGameUpdate(gameId);
+    if (!update) return;
+    sendTournamentGameUpdate(update.tournamentId, update.game);
+    sendTournamentLeaderboardUpdate(await getTournamentLeaderboard(update.tournamentId));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`Could not update the tournament preview for game ${gameId}`, err);
+  }
+}
 
 /**
  * Handle POST requests to `/api/game/create` by creating a game. The game
@@ -183,6 +205,8 @@ function scheduleBotTurn(
         if (updates) {
           sendViewUpdates(io, gameId, updates);
           scheduleBotTurn(io, socket, gameId, updates.watchers);
+          // Bot moves change a tournament game's preview and leaderboard too
+          await updateTournamentPreview(gameId);
         }
       } catch (error) {
         botTurnTimers.delete(gameId);
@@ -218,6 +242,7 @@ export const socketJoinAsPlayer: SocketAPI = (socket, io) => async (body) => {
       game.players.length === gameServices[game.type].maxPlayers
     ) {
       sendViewUpdates(io, gameId, await startGame(gameId, user));
+      await updateTournamentPreview(gameId);
     }
   } catch (err) {
     logSocketError(socket, err);
@@ -234,6 +259,7 @@ export const socketStart: SocketAPI = (socket, io) => async (body) => {
     const updates = await startGame(gameId, user);
     sendViewUpdates(io, gameId, updates);
     scheduleBotTurn(io, socket, gameId, updates.watchers);
+    await updateTournamentPreview(gameId);
   } catch (err) {
     logSocketError(socket, err);
   }
@@ -255,6 +281,7 @@ export const socketMakeMove =
       sendViewUpdates(io, gameId, viewUpdates);
       scheduleBotTurn(io, socket, gameId, viewUpdates.watchers);
       acknowledge?.(true);
+      await updateTournamentPreview(gameId);
     } catch (err) {
       logSocketError(socket, err);
       acknowledge?.(false);
