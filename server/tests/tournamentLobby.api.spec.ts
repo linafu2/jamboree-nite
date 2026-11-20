@@ -9,6 +9,7 @@ import type {
 import { app } from "../src/app.ts";
 import { setSocketServer } from "../src/realtime.ts";
 import { TournamentRepo } from "../src/repository.ts";
+import { getUserByUsername } from "../src/services/auth.service.ts";
 import { type GameServer } from "../src/types.ts";
 
 const host = { username: "user0", password: "pwd0000" };
@@ -296,5 +297,99 @@ describe("Lobby routes", () => {
     expect((await supertest(app).post(`/api/tournament/${id}/leave`).send({})).status).toBe(400);
     expect((await post(`${id}/participant`, host, { username: "user3" })).status).toBe(400);
     expect((await post("not-a-tournament/request", auth3)).status).toBe(404);
+  });
+});
+
+describe("Who can get in", () => {
+  /** Bans a player from a tournament, as kick out would */
+  async function ban(tournamentId: string, username: string) {
+    const record = await TournamentRepo.get(tournamentId);
+    const userId = (await getUserByUsername(username))!.userId;
+    await TournamentRepo.set(tournamentId, {
+      ...record,
+      participants: [
+        ...record.participants.filter((participant) => participant.userId !== userId),
+        { userId, status: "banned" },
+      ],
+    });
+  }
+
+  it("keeps a banned player out, even with an invite", async () => {
+    const id = await hostTournament(2);
+    await invite(id, "user2");
+    await ban(id, "user2");
+    const banned = { error: "You are banned from this tournament" };
+    expect((await post(`${id}/join`, auth2)).body).toEqual(banned);
+    expect((await post(`${id}/request`, auth2)).body).toEqual(banned);
+
+    // Even once the waitlist opens
+    await invite(id, "user3");
+    await invite(id, "user4");
+    await post(`${id}/join`, auth3);
+    await post(`${id}/join`, auth4);
+    expect((await post(`${id}/waitlist`, auth2)).body).toEqual(banned);
+    expect(statusOf(await load(id), "user2")).toBe("banned");
+  });
+
+  it("doesn't let the hosts join their own tournament in any way", async () => {
+    const id = await hostTournament(2);
+    const hosting = { error: "You are hosting this tournament" };
+    expect((await post(`${id}/request`, host)).body).toEqual(hosting);
+    expect((await post(`${id}/request`, coHost)).body).toEqual(hosting);
+    // Fill it, so the waitlist is open
+    await invite(id, "user2");
+    await invite(id, "user3");
+    await post(`${id}/join`, auth2);
+    await post(`${id}/join`, auth3);
+    expect((await post(`${id}/waitlist`, coHost)).body).toEqual(hosting);
+    expect((await post(`${id}/invited`, host)).body).toEqual({ hasInvite: false });
+  });
+
+  it("lets a player whose group invite no longer works ask to join instead", async () => {
+    const id = await hostTournament();
+    const group = await supertest(app)
+      .post("/api/group/create")
+      .send({ auth: host, payload: { name: "Squad", usernames: ["user2", "user3"] } });
+    const chatId = (group.body as { chatId: string }).chatId;
+    await post("invite/create", host, { tournamentId: id, audience: { kind: "group", chatId } });
+    expect(statusOf(await load(id), "user2")).toBe("invited");
+
+    // Leaving the group means the group's link no longer works for them
+    await supertest(app).post("/api/group/leave").send({ auth: auth2, payload: { chatId } });
+    expect((await post(`${id}/invited`, auth2)).body).toEqual({ hasInvite: false });
+    const res = await post(`${id}/request`, auth2);
+    expect(statusOf(res.body as TournamentInfo, "user2")).toBe("requested");
+  });
+
+  it("replaces a pending request when the player joins the waitlist", async () => {
+    const id = await hostTournament(2);
+    await post(`${id}/request`, auth5);
+    await invite(id, "user2");
+    await invite(id, "user3");
+    await post(`${id}/join`, auth2);
+    await post(`${id}/join`, auth3);
+    expect((await load(id)).hasBeenFull).toBe(true);
+
+    const res = await post(`${id}/waitlist`, auth5);
+    expect(statusOf(res.body as TournamentInfo, "user5")).toBe("waitlist");
+    expect(
+      (res.body as TournamentInfo).participants.filter(({ user }) => user.username === "user5"),
+    ).toHaveLength(1);
+  });
+
+  it("can't take a contestant out through a host decision", async () => {
+    const id = await hostTournament();
+    expect(
+      (await post(`${id}/participant`, host, { username: "nobody-here", action: "accept" })).body,
+    ).toEqual({ error: "nobody-here isn't on the waitlist or asking to join" });
+  });
+
+  it("can't be left by someone who only asked to join", async () => {
+    const id = await hostTournament();
+    await post(`${id}/request`, auth3);
+    expect((await post(`${id}/leave`, auth3)).body).toEqual({
+      error: "You aren't in this tournament",
+    });
+    expect(statusOf(await load(id), "user3")).toBe("requested");
   });
 });

@@ -23,6 +23,7 @@ async function createTournament(
   request: APIRequestContext,
   capacity = 8,
   startsInMs = 7 * 24 * 60 * 60 * 1000,
+  changes: object = {},
 ) {
   const name = `Lobby ${Math.floor(Math.random() * 1_000_000_000)}`;
   const res = await request.post("/api/tournament/create", {
@@ -42,6 +43,7 @@ async function createTournament(
         gameRoundCount: 10,
         capacity,
         date: new Date(Date.now() + startsInMs).toISOString(),
+        ...changes,
       },
     },
   });
@@ -231,5 +233,111 @@ test.describe("The tournament lobby", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, `/tournament/${tournamentId}/edit`);
     await expect(page).toHaveURL(`/tournament/${tournamentId}`, { timeout: 15_000 });
+  });
+
+  test("shows defaults for a tournament without rules or banned words", async ({
+    page,
+    request,
+  }) => {
+    const { tournamentId } = await createTournament(request, 8, undefined, {
+      rules: "",
+      bannedWords: [],
+    });
+    await openLobby(page, player, tournamentId);
+    await expect(page.getByText("Banned words: None")).toBeVisible();
+    await expect(page.getByText("No rules.")).toBeVisible();
+    await expect(page.getByText("No participants yet.")).toBeVisible();
+    await expect(card(page, "Contestants").getByText("No contestants yet.")).toBeVisible();
+    await expect(card(page, "Waitlist").getByText("Nobody is waiting.")).toBeVisible();
+  });
+
+  test("lets a player ask to join, and a host decline them", async ({ page, request }) => {
+    const { tournamentId } = await createTournament(request);
+    await openLobby(page, other, tournamentId);
+    await card(page, "Contestants").getByRole("button", { name: "Request to Join" }).click();
+    await expect(
+      card(page, "Contestants").getByText("Your request to join is waiting for a host."),
+    ).toBeVisible();
+    await expect(card(page, "Contestants").getByRole("button")).toHaveCount(0);
+    // Only hosts see requests on the side
+    await expect(card(page, "Requests to join")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Asked to join" })).toBeVisible();
+
+    const hostPage = await page.context().browser()!.newPage();
+    await openLobby(hostPage, host, tournamentId);
+    await row(hostPage, "Requests to join", other.username)
+      .getByRole("button", { name: /^Decline .*'s request$/ })
+      .click();
+    await expect(card(hostPage, "Requests to join")).toHaveCount(0);
+    await expect(hostPage.getByRole("heading", { name: "Asked to join" })).toHaveCount(0);
+    await hostPage.close();
+
+    const res = await request.post("/api/notification/list", {
+      data: { auth: other, payload: {} },
+    });
+    expect(await res.json()).toEqual([
+      expect.objectContaining({ kind: "tournamentRequestDeclined" }),
+    ]);
+  });
+
+  test("lets a host move a waitlisted player in once a spot opens", async ({ page, request }) => {
+    const { tournamentId } = await createTournament(request, 2);
+    for (const user of [player, other]) {
+      await invite(request, tournamentId, user.username);
+      await lobbyPost(request, `${tournamentId}/join`, user);
+    }
+    await lobbyPost(request, `${tournamentId}/waitlist`, third);
+    await lobbyPost(request, `${tournamentId}/leave`, player);
+
+    await openLobby(page, coHost, tournamentId);
+    const move = row(page, "Waitlist", third.username).getByRole("button", {
+      name: /^Move .* to contestants$/,
+    });
+    await expect(move).toBeEnabled();
+    await move.click();
+    await expect(row(page, "Contestants", third.username)).toBeVisible();
+    await expect(card(page, "Waitlist").getByText("Nobody is waiting.")).toBeVisible();
+  });
+
+  test("lets a waitlisted player leave the waitlist", async ({ page, request }) => {
+    const { tournamentId } = await createTournament(request, 2);
+    for (const user of [player, other]) {
+      await invite(request, tournamentId, user.username);
+      await lobbyPost(request, `${tournamentId}/join`, user);
+    }
+    await lobbyPost(request, `${tournamentId}/waitlist`, third);
+
+    await openLobby(page, third, tournamentId);
+    await card(page, "Waitlist").getByRole("button", { name: "Leave Waitlist" }).click();
+    await expect(row(page, "Waitlist", third.username)).toHaveCount(0);
+    // The waitlist stays open, so they can join it again
+    await expect(
+      card(page, "Waitlist").getByRole("button", { name: "Join Waitlist" }),
+    ).toBeVisible();
+  });
+
+  test("lets a host invite a player from the lobby", async ({ page, request }) => {
+    const { tournamentId } = await createTournament(request);
+    await openLobby(page, host, tournamentId);
+
+    await page.getByLabel("Invite by username").fill(player.username);
+    await page
+      .getByRole("region", { name: "Invite players" })
+      .getByRole("button", { name: "Invite", exact: true })
+      .first()
+      .click();
+    await expect(page.getByRole("button", { name: /^Uninvite / })).toBeVisible();
+    await page.getByRole("button", { name: "Send invites" }).click();
+    await expect(page.getByText("Invites were sent in your chats.")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // The player is listed as invited, and can now join with the link
+    await expect(page.getByRole("heading", { name: "Invited", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Uninvite / })).toHaveCount(0);
+    const res = await request.post(`/api/tournament/${tournamentId}/invited`, {
+      data: { auth: player, payload: {} },
+    });
+    expect(await res.json()).toEqual({ hasInvite: true });
   });
 });
