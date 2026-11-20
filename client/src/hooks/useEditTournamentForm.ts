@@ -42,13 +42,13 @@ export default function useEditTournamentForm(tournament: TournamentInfo) {
   };
 
   /**
-   * Deletes the tournament, once the user has confirmed, and goes back to the games page
+   * Deletes the tournament, once the user has confirmed, and goes back to the tournaments page
    */
   const handleDelete = async () => {
     setConfirmingDelete(false);
     try {
       await deleteTournament(auth, tournament.tournamentId);
-      void navigate("/games");
+      void navigate("/tournaments");
     } catch (error) {
       setErr(`${error}`);
       setNotice(null);
