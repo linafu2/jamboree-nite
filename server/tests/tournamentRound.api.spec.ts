@@ -254,6 +254,18 @@ describe("Validating a tournament's round count", () => {
 });
 
 describe("Running a tournament's schedule", () => {
+  it("won't start a tournament with neither round robin nor bracket", async () => {
+    const id = await readyTournament({ roundRobin: false, bracket: false });
+    const response = await post(`${id}/schedule/start`, host);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Choose a format before starting the tournament" });
+    expect((await TournamentRepo.get(id)).schedule).toBeUndefined();
+    // Nothing to show until it has a schedule
+    const schedule = await supertest(app).get(`/api/tournament/${id}/schedule`);
+    expect(schedule.status).toBe(404);
+    expect(schedule.body).toEqual({ error: "This tournament hasn't started yet" });
+  });
+
   it("only lets an organizer start it, once the lineup is final", async () => {
     const { tournamentId: early } = await create();
     expect((await post(`${early}/schedule/start`, host)).body).toEqual({
