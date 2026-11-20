@@ -8,12 +8,16 @@ import {
   MIN_TOURNAMENT_CAPACITY,
   type SafeUserInfo,
   type TournamentCreatePayload,
+  type TournamentInfo,
+  type ConversationSummary,
 } from "@gamenite/shared";
 import useAuth from "./useAuth.ts";
 import usePlayerSearch from "./usePlayerSearch.ts";
-import { getFriendInfo } from "../services/friendService.ts";
-import { createTournament } from "../services/tournamentService.ts";
+import { getConversations, getDirectChat, getFriendInfo } from "../services/friendService.ts";
+import { createTournament, createTournamentInvite } from "../services/tournamentService.ts";
 import { TIME_ZONES } from "../util/consts.ts";
+import useLoginContext from "./useLoginContext.ts";
+import { inviteLink } from "../util/inviteLinks.ts";
 
 /**
  * Formats a date as the value of a `datetime-local` input.
@@ -85,6 +89,7 @@ const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
  */
 export default function useNewTournamentForm() {
   const auth = useAuth();
+  const { socket } = useLoginContext();
   const coHostSearch = usePlayerSearch();
   const inviteSearch = usePlayerSearch();
 
@@ -109,6 +114,9 @@ export default function useNewTournamentForm() {
   const [rules, setRules] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [groups, setGroups] = useState<ConversationSummary[] | null>(null);
+  const [showGroups, setShowGroups] = useState(false);
+  const [invitedGroups, setInvitedGroups] = useState<ConversationSummary[]>([]);
 
   /**
    * Turns the cohost option on or off. Turning it off forgets the cohost.
@@ -193,6 +201,35 @@ export default function useNewTournamentForm() {
   };
 
   /**
+   * Shows or hides the user's group chats, loading them the first time.
+   */
+  const toggleGroups = async () => {
+    setShowGroups(!showGroups);
+    if (groups !== null) return;
+    try {
+      setGroups((await getConversations(auth)).filter(({ kind }) => kind === "group"));
+    } catch (error) {
+      setErr(`${error}`);
+    }
+  };
+
+  /**
+   * Adds a group chat to the groups that get an invite link, ignoring duplicates.
+   */
+  const inviteGroup = (group: ConversationSummary) => {
+    if (!invitedGroups.some(({ chatId }) => chatId === group.chatId)) {
+      setInvitedGroups([...invitedGroups, group]);
+    }
+  };
+
+  /**
+   * Removes a group chat from the groups that get an invite link.
+   */
+  const uninviteGroup = (chatId: string) => {
+    setInvitedGroups(invitedGroups.filter((group) => group.chatId !== chatId));
+  };
+
+  /**
    * Checks the form and builds the tournament details.
    * @returns the details, or an error message describing the first problem
    */
@@ -243,6 +280,59 @@ export default function useNewTournamentForm() {
   };
 
   /**
+   * Sends each invited player an invite link in a direct chat, and each invited group
+   * an invite link in the group chat. Players you can't message are skipped.
+   * @param tournament - The tournament that was just created
+   * @returns the names of the players and groups that couldn't be sent an invite
+   */
+  const sendInviteMessages = async (
+    tournament: TournamentInfo,
+  ): Promise<{ skippedPlayers: string[]; skippedGroups: string[] }> => {
+    const skippedPlayers: string[] = [];
+    const skippedGroups: string[] = [];
+    const name = tournament.description || "my tournament";
+
+    for (const user of invited) {
+      try {
+        const { chatId } = await getDirectChat(auth, user.username);
+        const invite = await createTournamentInvite(auth, tournament.tournamentId, {
+          kind: "user",
+          username: user.username,
+        });
+        socket.emit("chatSendMessage", {
+          auth,
+          payload: {
+            chatId,
+            text: `🏆 You're invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
+          },
+        });
+      } catch {
+        skippedPlayers.push(user.display);
+      }
+    }
+
+    for (const group of invitedGroups) {
+      try {
+        const invite = await createTournamentInvite(auth, tournament.tournamentId, {
+          kind: "group",
+          chatId: group.chatId,
+        });
+        socket.emit("chatSendMessage", {
+          auth,
+          payload: {
+            chatId: group.chatId,
+            text: `🏆 Everyone's invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
+          },
+        });
+      } catch {
+        skippedGroups.push(group.title);
+      }
+    }
+
+    return { skippedPlayers, skippedGroups };
+  };
+
+  /**
    * Handles submission of the form
    */
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -255,8 +345,21 @@ export default function useNewTournamentForm() {
     }
     try {
       const tournament = await createTournament(auth, payload);
+      const { skippedPlayers, skippedGroups } = await sendInviteMessages(tournament);
+      const sent =
+        invited.length + invitedGroups.length - skippedPlayers.length - skippedGroups.length;
+
       setErr(null);
-      setNotice(`Tournament created for ${new Date(tournament.date).toLocaleString()}`);
+      setNotice(
+        `Tournament created for ${new Date(tournament.date).toLocaleString()}.` +
+          (sent > 0 ? " Invites were sent in your chats." : "") +
+          (skippedPlayers.length > 0
+            ? ` Couldn't message ${skippedPlayers.join(", ")}, since you aren't friends. Send them an invite link from a group chat instead.`
+            : "") +
+          (skippedGroups.length > 0
+            ? ` Couldn't send an invite to ${skippedGroups.join(", ")}.`
+            : ""),
+      );
     } catch (error) {
       setErr(`${error}`);
       setNotice(null);
@@ -299,6 +402,12 @@ export default function useNewTournamentForm() {
     friends,
     showFriends,
     toggleFriends,
+    groups,
+    showGroups,
+    toggleGroups,
+    invitedGroups,
+    inviteGroup,
+    uninviteGroup,
     description,
     setDescription,
     rules,
