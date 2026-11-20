@@ -137,3 +137,5 @@ client/build
 
 # images for claude
 images/
+
+docs/

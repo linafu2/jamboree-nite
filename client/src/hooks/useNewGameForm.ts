@@ -51,9 +51,9 @@ export default function useNewGameForm() {
     setErr(null);
     try {
       const payload: GameCreatePayload =
-        gameKey === "jamboree"
+        gameKey === "jamboree" || gameKey === "jamboreeDummy"
           ? {
-              type: "jamboree",
+              type: gameKey,
               lobby: {
                 rounds,
                 boardLayoutId: "classic",

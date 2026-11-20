@@ -4,6 +4,7 @@ import type {
   BoardGameRoundCount,
   FriendRequestStatus,
   GameKey,
+  NotificationKind,
   OutcomeCounts,
   ParticipantStatus,
   ProfileCustomization,
@@ -241,6 +242,11 @@ export interface FriendRequestRecord {
  * - `roundCount`: total number of rounds
  * - `gameRoundCount`: number of board game rounds in each Jamboree game
  * - `capacity`: the most participants who can be accepted
+ * - `hasBeenFull`: set the first time the accepted participants reach
+ *   capacity, and never cleared; from then on, new players join the waitlist
+ * - `botCount`: AI bots that filled the open contestant spots when the lineup locked
+ * - `lineupFilledAt`: when the lineup was filled (waitlist moved in, then
+ *   bots); it is filled only once
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
  */
@@ -261,6 +267,9 @@ export interface TournamentRecord {
   roundCount?: number;
   gameRoundCount: BoardGameRoundCount;
   capacity: number;
+  hasBeenFull?: boolean;
+  botCount?: number;
+  lineupFilledAt?: DateISO;
   editedAt?: DateISO;
   date: DateISO;
 }
@@ -287,23 +296,29 @@ export interface TournamentInviteRecord {
  * Represents a notification in the database. Each notification belongs to
  * one user, and only that user can see or delete it.
  * - `userId`: the user the notification is for
- * - `kind`: what the notification is about
- * - `sentBy`: user id of the host or cohost who sent the invite
- * - `tournamentId`: the tournament the invite is for
+ * - `kind`: what the notification is about (see `NotificationKind`)
+ * - `sentBy`: user id of the host or cohost who caused it
+ * - `tournamentId`: the tournament it is about
+ * - `createdAt`: when the notification was made
+ *
+ * Invite notifications also have:
  * - `inviteId`: the invite that was sent
  * - `chat`: the chat the invite was sent in: the direct chat with the
  *   sender, or a group chat
- * - `createdAt`: when the notification was made
  */
-export interface NotificationRecord {
+export type NotificationRecord = {
   userId: RecordId; // References User records
-  kind: "tournamentInvite";
   sentBy: RecordId; // References User records
   tournamentId: RecordId; // References Tournament records
-  inviteId: RecordId; // References TournamentInvite records
-  chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
   createdAt: DateISO;
-}
+} & (
+  | {
+      kind: "tournamentInvite";
+      inviteId: RecordId; // References TournamentInvite records
+      chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
+    }
+  | { kind: Exclude<NotificationKind, "tournamentInvite"> }
+);
 
 /**
  * Represents a private conversation: a direct message between two friends,

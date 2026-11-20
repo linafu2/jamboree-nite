@@ -59,14 +59,14 @@ async function navigateInApp(page: Page, path: string) {
   }, path);
 }
 
-/** Logs in, opens the games page, and clicks a tournament's link */
+/** Logs in, opens the tournaments page, and clicks a tournament's link */
 async function clickTournamentLink(
   page: Page,
   user: { username: string; password: string },
   name: string,
 ) {
   await logInUser(page, user.username, user.password);
-  await navigateInApp(page, "/games");
+  await navigateInApp(page, "/tournaments");
   await page.getByRole("link", { name: `A tournament: ${name}` }).click();
 }
 
@@ -146,7 +146,7 @@ test.describe("The edit tournament page", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).not.toBeVisible();
 
-    await navigateInApp(page, "/games");
+    await navigateInApp(page, "/tournaments");
     await expect(page.getByRole("link", { name: `A tournament: ${name}` })).toBeVisible();
   });
 
@@ -157,7 +157,7 @@ test.describe("The edit tournament page", () => {
 
     await page.getByRole("button", { name: "Delete Tournament" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
-    await page.waitForURL("/games");
+    await page.waitForURL("/tournaments");
     await expect(page.getByRole("link", { name: `A tournament: ${name}` })).not.toBeVisible();
 
     const res = await page.request.get(`/api/tournament/${tournamentId}`);

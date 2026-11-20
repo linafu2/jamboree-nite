@@ -2,6 +2,7 @@ import type { SafeUserInfo, TaggedGameView } from "@gamenite/shared";
 import NimGame from "./NimGame.tsx";
 import GuessGame from "./GuessGame.tsx";
 import JamboreeGame from "./JamboreeGame.tsx";
+import JamboreeDummyGame from "./JamboreeDummyGame.tsx";
 import type { JSX } from "react";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import useAuth from "../hooks/useAuth.ts";
@@ -57,5 +58,7 @@ export default function GameDispatch({
       return <GuessGame {...{ ...childProps, view: view.view }} />;
     case "jamboree":
       return <JamboreeGame {...{ ...childProps, view: view.view, isHost }} />;
+    case "jamboreeDummy":
+      return <JamboreeDummyGame {...{ ...childProps, view: view.view }} />;
   }
 }

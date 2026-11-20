@@ -1,6 +1,6 @@
 import "./GamePanel.css";
 import type { GameInfo } from "@gamenite/shared";
-import { gameNames } from "../util/consts.ts";
+import { BOARD_GAME_LOBBY_GAMES, gameNames } from "../util/consts.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import GameDispatch from "../games/GameDispatch.tsx";
 import useSocketsForGame from "../hooks/useSocketsForGame.ts";
@@ -26,7 +26,8 @@ export default function GamePanel({
     gameId,
     initialPlayers,
   );
-  const isJamboree = type === "jamboree";
+  // Jamboree and its development dummy share the same four-seat lobby
+  const isJamboree = BOARD_GAME_LOBBY_GAMES.includes(type);
   const botCount = isJamboree ? (boardGameLobby?.botCount ?? 0) : 0;
   const humanSeatCount = isJamboree ? 4 - botCount : (maxPlayers ?? Number.POSITIVE_INFINITY);
   const isHost = user.username === createdBy.username;

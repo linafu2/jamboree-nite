@@ -9,6 +9,7 @@ import "dotenv/config";
 import { app, httpServer } from "./app.ts";
 import { resetEverythingToDefaults } from "./initRepository.ts";
 import { recordUnrecordedGames } from "./services/game.service.ts";
+import { fillDueLineups } from "./services/tournamentLineup.service.ts";
 import { createRepo, setDbInitializer } from "./keyv.ts";
 
 // If a MONGO_STR environment variable is given (or set in `server/.env`),
@@ -38,6 +39,17 @@ if (!initialized) {
 const CAUGHT_UP = await recordUnrecordedGames();
 if (CAUGHT_UP > 0)
   console.log(`Recorded ${CAUGHT_UP} finished game(s) that were missing activities`);
+
+// Tournaments lock their lineup shortly before they start, filling open spots from the
+// waitlist and then with AI bots. Check once a minute, and now in case any locked while
+// the server was down. (Loading a tournament also fills it if it is due.)
+const LINEUP_CHECK_MS = 60 * 1000;
+const checkLineups = () =>
+  fillDueLineups(new Date()).catch((error: unknown) => {
+    console.log(`ERR! couldn't fill tournament lineups: ${String(error)}`);
+  });
+await checkLineups();
+setInterval(() => void checkLineups(), LINEUP_CHECK_MS);
 
 // This if-then-else check for MODE=production helps avoid a common source of
 // pain:

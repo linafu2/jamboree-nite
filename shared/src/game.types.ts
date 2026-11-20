@@ -57,6 +57,7 @@ export const zGameCreatePayload = z.union([
   z.literal("nim"),
   z.literal("guess"),
   z.object({ type: z.literal("jamboree"), lobby: zBoardGameLobbyConfig }),
+  z.object({ type: z.literal("jamboreeDummy"), lobby: zBoardGameLobbyConfig }),
 ]);
 
 /*** INDIVIDUAL GAME TYPES ***/
@@ -66,13 +67,21 @@ export * from "./games/nim.types.ts";
 import type { GuessView } from "./games/guess.types.ts";
 export * from "./games/guess.types.ts";
 
+import type { DummyJamboreeView } from "./games/jamboreeDummy.types.ts";
+export * from "./games/jamboreeDummy.types.ts";
+
 /**
  * A GameKey selects which game is being played. There needs to be exactly one
  * key for each game. See README.md for the operations that are required to
  * add a new game.
  */
 export type GameKey = z.infer<typeof zGameKey>;
-export const zGameKey = z.union([z.literal("nim"), z.literal("guess"), z.literal("jamboree")]);
+export const zGameKey = z.union([
+  z.literal("nim"),
+  z.literal("guess"),
+  z.literal("jamboree"),
+  z.literal("jamboreeDummy"),
+]);
 
 /**
  * The TaggedGameView type allows the views for different game to be
@@ -84,4 +93,5 @@ export const zGameKey = z.union([z.literal("nim"), z.literal("guess"), z.literal
 export type TaggedGameView =
   | { type: "nim"; view: NimView }
   | { type: "guess"; view: GuessView }
-  | { type: "jamboree"; view: BoardGameView };
+  | { type: "jamboree"; view: BoardGameView }
+  | { type: "jamboreeDummy"; view: DummyJamboreeView };

@@ -26,6 +26,7 @@ import NewThread from "./pages/NewThread.tsx";
 import NewTournament from "./pages/NewTournament.tsx";
 import TournamentLobby from "./pages/TournamentLobby.tsx";
 import EditTournament from "./pages/EditTournament.tsx";
+import LiveTournamentLobby from "./pages/LiveTournamentLobby.tsx";
 import TimeContextKeeper from "./components/UpdatingTimeContext.tsx";
 import Chats from "./pages/Chats.tsx";
 import ActivityDetail from "./pages/ActivityDetail.tsx";
@@ -84,6 +85,7 @@ export default function App() {
             <Route path="/tournament/invite/:inviteId" element={<TournamentInvite />} />
             <Route path="/tournament/:tournamentId" element={<TournamentLobby />} />
             <Route path="/tournament/:tournamentId/edit" element={<EditTournament />} />
+            <Route path="/tournament/:tournamentId/live" element={<LiveTournamentLobby />} />
             <Route path="/profile/:username" element={<Profile />} />
             <Route path="/profile/:username/edit" element={<EditProfile />} />
             <Route path="/profile/:username/statistics" element={<Statistics />} />

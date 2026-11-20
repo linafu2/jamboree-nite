@@ -10,12 +10,23 @@ const MAX_TOASTS = 3;
 /**
  * What a notification says.
  */
-export function notificationText(notification: NotificationInfo): string {
-  return `${notification.sentBy.username} has sent you a tournament invite`;
+export function notificationText({ kind, sentBy, tournamentName }: NotificationInfo): string {
+  switch (kind) {
+    case "tournamentInvite":
+      return `${sentBy.username} has sent you a tournament invite`;
+    case "tournamentAccepted":
+      return `${sentBy.username} added you to ${tournamentName}`;
+    case "tournamentWaitlisted":
+      return `${sentBy.username} put you on the waitlist for ${tournamentName}`;
+    case "tournamentRemoved":
+      return `${sentBy.username} removed you from the waitlist for ${tournamentName}`;
+    case "tournamentRequestDeclined":
+      return `${sentBy.username} declined your request to join ${tournamentName}`;
+  }
 }
 
 /**
- * One notification: clicking it opens its chat, and its "x" deletes it.
+ * One notification: clicking it opens its chat or tournament, and its "x" deletes it.
  */
 function NotificationItem({
   notification,
@@ -82,11 +93,14 @@ export default function NotificationCenter() {
     };
   }, [open]);
 
-  /** Goes to a notification's chat; the notification has been seen, so delete it */
+  /**
+   * Goes to where a notification points (a chat or a tournament lobby). The
+   * notification has been seen, so delete it.
+   */
   const openNotification = (notification: NotificationInfo) => {
     dismiss(notification.notificationId);
     setOpen(false);
-    void navigate(notification.chatPath);
+    void navigate(notification.link);
   };
 
   const count = notifications.length;

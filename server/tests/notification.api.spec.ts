@@ -87,7 +87,8 @@ describe("Invite notifications", () => {
       sentBy: { username: "user0" },
       tournamentId,
       inviteId: invite.inviteId,
-      chatPath: "/chats/user0",
+      link: "/chats/user0",
+      tournamentName: "Jamboree Night",
     });
     for (const auth of [auth0, auth1, auth3, auth4]) {
       expect(await notificationsOf(auth)).toEqual([]);
@@ -117,7 +118,7 @@ describe("Invite notifications", () => {
       expect(notifications).toHaveLength(1);
       expect(notifications[0]).toMatchObject({
         sentBy: { username: "user1" },
-        chatPath: `/chats/group/${chatId}`,
+        link: `/chats/group/${chatId}`,
       });
     }
     for (const auth of [auth0, auth1, auth4]) {

@@ -13,6 +13,7 @@ import { type GameServicer } from "../games/gameServiceManager.ts";
 import { nimGameService } from "../games/nim.ts";
 import { guessGameService } from "../games/guess.ts";
 import { chooseBotDirection, jamboreeGameService } from "../games/jamboree.ts";
+import { jamboreeDummyGameService } from "../games/jamboreeDummy.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
 import { type GameRecord } from "../models.ts";
 import { ActivityRepo, GameRepo } from "../repository.ts";
@@ -23,6 +24,7 @@ export const gameServices: { [key in GameKey]: GameServicer } = {
   nim: nimGameService,
   guess: guessGameService,
   jamboree: jamboreeGameService,
+  jamboreeDummy: jamboreeDummyGameService,
 };
 
 const gameUpdateQueue = new Map<string, Promise<void>>();

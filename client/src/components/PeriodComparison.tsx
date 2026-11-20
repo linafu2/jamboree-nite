@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ComparisonQuery, GameKey, PeriodSummary } from "@gamenite/shared";
 import useAsyncData from "../hooks/useAsyncData.ts";
 import { getComparison } from "../services/profileService.ts";
-import { gameNames } from "../util/consts.ts";
+import { gameNames, LISTED_GAMES } from "../util/consts.ts";
 import {
   DAY_MS,
   formatChange,
@@ -115,7 +115,7 @@ export default function PeriodComparison({ username }: { username: string }) {
             onChange={(e) => setGame(e.target.value as GameKey | "")}
           >
             <option value="">All games</option>
-            {(Object.keys(gameNames) as GameKey[]).map((option) => (
+            {LISTED_GAMES.map((option) => (
               <option key={option} value={option}>
                 {gameNames[option]}
               </option>

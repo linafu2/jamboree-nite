@@ -62,6 +62,7 @@ export default function GroupChat({ group, onChange }: GroupChatProps) {
         <InviteToTournament
           chatId={group.chatId}
           audience={{ kind: "group", chatId: group.chatId }}
+          members={group.members}
         />
         <button className="chatHeaderButton danger" onClick={() => void handleLeave()}>
           Leave

@@ -15,10 +15,15 @@ const outcomeRank: { [key in ActivityOutcome]: number } = { win: 0, draw: 1, los
 
 /**
  * Where each game falls when sorting by game: alphabetical by the names that
- * players see (Jamboree Board Game, Nim, Number Guesser). A new game has to
- * be added here, or this does not compile.
+ * players see (Jamboree Board Game, Jamboree Dummy (dev), Nim, Number
+ * Guesser). A new game has to be added here, or this does not compile.
  */
-const gameRank: { [key in GameKey]: number } = { jamboree: 0, nim: 1, guess: 2 };
+const gameRank: { [key in GameKey]: number } = {
+  jamboree: 0,
+  jamboreeDummy: 1,
+  nim: 2,
+  guess: 3,
+};
 
 /**
  * Keeps the activities that match every filter of a history query.

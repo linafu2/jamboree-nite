@@ -1,20 +1,30 @@
 import { useState } from "react";
-import type { TournamentInfo, TournamentInviteAudience } from "@gamenite/shared";
+import type { SafeUserInfo, TournamentInfo, TournamentInviteAudience } from "@gamenite/shared";
 import useAuth from "../hooks/useAuth.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import { createTournamentInvite, tournamentList } from "../services/tournamentService.ts";
 import { inviteLink } from "../util/inviteLinks.ts";
+import {
+  ALL_MEMBERS_INVITED,
+  allMembersInvited,
+  tournamentInvitees,
+} from "../util/groupInvites.ts";
 
 /**
  * A button that invites the people in a chat to one of the player's
- * upcoming tournaments, by posting an invite link in the chat.
+ * upcoming tournaments, by posting an invite link in the chat. For a group
+ * chat, give its `members` (everyone but the user): if they are all already
+ * invited to the chosen tournament, Send invite is greyed out and clicking it
+ * explains why instead of sending.
  */
 export default function InviteToTournament({
   chatId,
   audience,
+  members,
 }: {
   chatId: string;
   audience: TournamentInviteAudience;
+  members?: SafeUserInfo[];
 }) {
   const auth = useAuth();
   const { socket } = useLoginContext();
@@ -22,6 +32,14 @@ export default function InviteToTournament({
   const [tournaments, setTournaments] = useState<TournamentInfo[] | null>(null);
   const [selected, setSelected] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [showCovered, setShowCovered] = useState(false);
+
+  const chosen = tournaments?.find(({ tournamentId }) => tournamentId === selected);
+  const covered =
+    audience.kind === "group" &&
+    members !== undefined &&
+    chosen !== undefined &&
+    allMembersInvited({ members }, tournamentInvitees(chosen));
 
   /** tournament picker */
   const handleOpen = async () => {
@@ -44,6 +62,10 @@ export default function InviteToTournament({
   };
 
   const handleSend = async () => {
+    if (covered) {
+      setShowCovered(true);
+      return;
+    }
     try {
       const invite = await createTournamentInvite(auth, selected, audience);
       const tournament = tournaments?.find(({ tournamentId }) => tournamentId === selected);
@@ -58,6 +80,8 @@ export default function InviteToTournament({
       setOpen(false);
       setSelected("");
       setMessage("Invite sent");
+      // The invitees are now listed in the tournament, so load it fresh next time
+      setTournaments(null);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't send the invite");
     }
@@ -79,7 +103,10 @@ export default function InviteToTournament({
             <>
               <select
                 value={selected}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  setSelected(e.target.value);
+                  setShowCovered(false);
+                }}
                 aria-label="Tournament to invite to"
               >
                 <option value="">Choose a tournament…</option>
@@ -92,10 +119,16 @@ export default function InviteToTournament({
               <button
                 className="chatHeaderButton primary"
                 disabled={selected === ""}
+                aria-disabled={covered || undefined}
                 onClick={() => void handleSend()}
               >
                 Send invite
               </button>
+              {covered && showCovered && (
+                <p className="smallAndGray" role="status">
+                  {ALL_MEMBERS_INVITED}
+                </p>
+              )}
             </>
           )}
         </div>

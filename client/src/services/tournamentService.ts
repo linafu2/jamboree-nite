@@ -5,6 +5,7 @@ import type {
   TournamentInfo,
   TournamentInviteAudience,
   TournamentInviteInfo,
+  TournamentParticipantDecision,
   TournamentSettings,
   UserAuth,
 } from "@gamenite/shared";
@@ -154,4 +155,74 @@ export const joinWithTournamentInvite = async (
   );
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data;
+};
+
+/**
+ * Sends a POST request for a lobby action that only needs the user's credentials
+ *
+ * @param path - The route under the tournament, such as "join"
+ * @param auth - The logged-in user's credentials
+ * @param tournamentId - The tournament's id
+ * @param payload - The data for the route
+ * @returns The updated tournament
+ * @throws with the server's reason, if the action isn't allowed
+ */
+const postLobby = async (
+  path: string,
+  auth: UserAuth,
+  tournamentId: string,
+  payload: object = {},
+): Promise<TournamentInfo> => {
+  const res = await api.post<TournamentInfo | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/${path}`,
+    { auth, payload },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/** Joins a tournament with an invite link the user was sent in a chat */
+export const joinTournament = (auth: UserAuth, tournamentId: string) =>
+  postLobby("join", auth, tournamentId);
+
+/** Asks the tournament's hosts to let the user join */
+export const requestToJoinTournament = (auth: UserAuth, tournamentId: string) =>
+  postLobby("request", auth, tournamentId);
+
+/** Joins the tournament's waitlist */
+export const joinTournamentWaitlist = (auth: UserAuth, tournamentId: string) =>
+  postLobby("waitlist", auth, tournamentId);
+
+/** Leaves the tournament, as a contestant or from the waitlist */
+export const leaveTournament = (auth: UserAuth, tournamentId: string) =>
+  postLobby("leave", auth, tournamentId);
+
+/**
+ * As the host or cohost, accepts or removes a player on the waitlist or one
+ * who asked to join
+ */
+export const decideTournamentParticipant = (
+  auth: UserAuth,
+  tournamentId: string,
+  decision: TournamentParticipantDecision,
+) => postLobby("participant", auth, tournamentId, decision);
+
+/**
+ * Sends a POST request to check whether the user has an invite link they
+ * could use right now to join a tournament
+ *
+ * @returns true if they do
+ */
+export const hasTournamentInvite = async (
+  auth: UserAuth,
+  tournamentId: string,
+): Promise<boolean> => {
+  const res = await api.post<{ hasInvite: boolean } | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/invited`,
+    { auth, payload: {} },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data.hasInvite;
 };

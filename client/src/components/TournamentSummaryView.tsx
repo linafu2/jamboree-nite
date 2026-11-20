@@ -8,8 +8,8 @@ import { tournamentLinkFor } from "../util/tournamentLinks.ts";
 /**
  * Summarizes information for a single tournament as part of a list of
  * tournaments. It looks like a game summary. The link goes to the edit page
- * for the host or cohost before the tournament starts, and to the lobby
- * otherwise.
+ * for the host or cohost until the tournament is about to begin (its lineup
+ * locks), and to the lobby otherwise.
  */
 export default function TournamentSummaryView(tournament: TournamentInfo) {
   const { tournamentName, participants, capacity, createdAt, createdBy } = tournament;
@@ -17,7 +17,9 @@ export default function TournamentSummaryView(tournament: TournamentInfo) {
   const timeSince = useTimeSince();
   const navigate = useNavigate();
   const link = tournamentLinkFor(tournament, auth.username);
-  const accepted = participants.filter(({ status }) => status === "accepted").length;
+  // AI bots fill the open spots once the lineup locks, and count as players
+  const accepted =
+    participants.filter(({ status }) => status === "accepted").length + tournament.botCount;
   return (
     <div className="gameSummary" role="listitem">
       <div className="stats" onClick={() => void navigate(link)}>
