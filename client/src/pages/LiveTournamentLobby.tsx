@@ -2,6 +2,7 @@ import "./TournamentLobby.css";
 import { useEffect, useState } from "react";
 import type { SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
 import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentPreview from "../components/TournamentPreview.tsx";
@@ -165,6 +166,11 @@ export default function LiveTournamentLobby() {
             </button>
           )}
         </section>
+
+        <FullLeaderboardButton
+          tournamentId={tournament.tournamentId}
+          tournamentName={tournament.tournamentName}
+        />
 
         <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
       </aside>

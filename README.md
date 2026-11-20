@@ -79,11 +79,11 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/game`
 
-| Endpoint  | Method | Description                           |
-| --------- | ------ | ------------------------------------- |
-| `/create` | POST   | Create new game                       |
-| `/list`   | GET    | List all games                        |
-| `/:id`    | GET    | Get information about a specific game |
+| Endpoint  | Method | Description                            |
+| --------- | ------ | -------------------------------------- |
+| `/create` | POST   | Create new game                        |
+| `/list`   | GET    | List all games except tournament games |
+| `/:id`    | GET    | Get information about a specific game  |
 
 #### `/api/thread`
 
@@ -152,6 +152,15 @@ or `desc`), `page`, and `pageSize` (at most 50). It returns the page's `items`
 along with `total`, `page`, `pageSize`, and `pageCount`; a page past the end
 returns the last page.
 
+#### `/api/leaderboard`
+
+| Endpoint | Method | Description                                                   |
+| -------- | ------ | ------------------------------------------------------------- |
+| `/`      | GET    | One page of the global leaderboard: every user, by total wins |
+
+It takes `page`, `pageSize` (at most 50, default 20), and `viewer` (a
+username, whose own row comes back as `you` even when it isn't on the page).
+
 #### `/api/friend`
 
 | Endpoint   | Method | Description                                 |
@@ -189,6 +198,7 @@ returns the last page.
 | `/invite/:inviteId/tournament` | GET    | Which tournament an invite link is for                                                 |
 | `/:id/games`                   | GET    | The tournament preview of each board game being played in the tournament               |
 | `/:id/leaderboard`             | GET    | Each player's stars, coins, and mini-game wins across the tournament's games, ranked   |
+| `/:id/leaderboard/full`        | GET    | Every player in the tournament, ranked, with achievements (`?viewer=` marks your row)  |
 
 ### Websockets
 
@@ -742,6 +752,39 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   `server/.env`.
 - On the right are the contestants (with bots, and an "asked to leave" tag),
   the waitlist, and the open spots.
+
+#### Leaderboard
+
+- The waiting room and the live lobby both have a **Full Leaderboard** button
+  under the waitlist, which opens `/tournament/:tournamentId/leaderboard`.
+- It shows one leaderboard at a time, chosen with two tabs, **Local** (left,
+  the default) and **Global** (right). The arrow keys move between the tabs,
+  and the choice and page are kept in the URL (`?view=global&page=2`).
+- **Local:** the tournament's players. Before the start, contestants (and any
+  AI bots) are ranked by their total wins across GameNite. After the start,
+  everyone in the tournament's games is ranked by stars, then coins (how
+  Jamboree ranks a game), with contestants who haven't played yet at 0. A
+  tournament that has started without any games says "No tournament results
+  yet." Bots appear as "🤖 Bot N · AI player". It updates live as the
+  tournament or its games change. Tournaments have no eliminations yet, so
+  nobody is marked eliminated.
+- **Global:** every GameNite user (never bots) ranked by total wins, 20 to a
+  page. Only Nim and Number Guesser record wins; Jamboree games don't count
+  yet. If your own row isn't on the page, it's pinned below the table.
+- **Ties:** players with equal scores share a rank (1, 1, 3). Within a tie,
+  fewer games played comes first, then alphabetical order, so the order never
+  changes between pages.
+- **Each row:** rank, the player (linking to their profile), wins, games
+  played and win rate (or the tournament's stars, coins, mini-games, and
+  games), and achievements. Your own row is highlighted and tagged "You". On
+  narrow screens the less important columns are hidden.
+- **Achievements:** the three rarest a player has unlocked (fewest users have
+  them; ties go to the most recent) show as icons, then "+N" for the rest.
+  Hovering over, focusing, or tapping an icon shows its name and description;
+  clicking an icon or "+N" opens a list of all their unlocked achievements.
+  They come in the leaderboard response, worked out for every player at once
+  from one read each of the users, activities, and achievement progress, with
+  the same code as profiles.
 
 #### Leaving After the Lineup Locks
 
