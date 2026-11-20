@@ -1,0 +1,202 @@
+# GameNite server
+
+The server is an [Express](https://expressjs.com) REST API with a
+[Socket.io](https://socket.io) server for live updates. It owns the rules and
+the data: the client never decides who won a game, which achievements are
+unlocked, or who may read a chat. Types shared with the client are in
+`../shared`.
+
+```text
+src/
+  app.ts            Routes and socket events
+  server.ts         Starts the server, chooses the database, seeds it once
+  initRepository.ts Example data (users, matches, friends, ...)
+  models.ts         The records stored in the database
+  repository.ts     One typed repository per record kind
+  controllers/      Read the request, check the user, call a service, reply
+  services/         The logic; no HTTP in here
+  games/            The rules of each game
+  realtime.ts       Lets REST controllers push live socket updates
+tests/              Vitest tests (supertest for the API)
+```
+
+Controllers stay thin: they validate the request with a `shared` schema, check
+the credentials, and call a service. The services hold the logic and are what
+most of the tests exercise.
+
+## Running the server
+
+```bash
+npm run dev -w server    # watches files; http://localhost:8000
+npm start -w server      # production mode (MODE=production), also serves client/dist
+npm run test -w server   # Vitest with coverage
+```
+
+| Environment variable | Meaning                                                                         |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `MONGO_STR`          | MongoDB connection string. Without it, data lives in memory and resets on exit. |
+| `MONGO_DB_NAME`      | Database to use inside that MongoDB. Defaults to `GameNite`.                    |
+| `PORT`               | Port to listen on. Defaults to `8000`.                                          |
+| `MODE`               | `production` serves the built client from `client/dist`.                        |
+
+Variables can be set in `server/.env`. See the root README for how the server
+is deployed.
+
+**The database is seeded only once.** The first start writes an
+`is_initialized` marker and loads the example data. A later start, even with
+newer example data in the code, does not seed again. To get a fresh seeded
+database, point `MONGO_DB_NAME` at a name that has never been used. On every
+start the server also adds activities for finished games that were not
+recorded (see below).
+
+## Sprint 2 features
+
+### Activity recording and statistics (3.3, 3.4)
+
+A finished game becomes one **activity** per player, keyed `gameId:userId`.
+Writing the same activity twice replaces it, so nothing is double counted.
+
+- `game.service.ts`: when a move finishes a game, `updateGame` saves the game
+  with a `completedAt` time and then calls `recordFinishedGame`. The game's
+  own logic reports `results`, a win, loss or draw for each player, plus
+  metrics. Nim and Number Guesser report results; Jamboree does not yet, so
+  its games are not recorded. Every activity gets a `durationSeconds` metric,
+  and Number Guesser adds `offBy`.
+- **Recording cannot lose a game.** If writing the activities fails, the move
+  still counts, the error is logged, and `recordUnrecordedGames` adds the
+  missing activities the next time the server starts. It only looks at games
+  with a `completedAt`, so the example games are left alone.
+- `activity.service.ts` stores and reads activities.
+- `statistics.service.ts` calculates statistics (totals, totals per game,
+  current and best win streak, XP) by replaying a player's activities in the
+  order they finished. They are calculated each time a profile is requested
+  and never stored, so they cannot drift out of date.
+
+### Achievements (3.6)
+
+- The six achievements are defined in `shared/src/achievement.catalog.ts`.
+- `achievement.service.ts` calculates progress. Progress for `played`, `wins`,
+  `losses`, `draws` and `bestWinStreak` comes from the player's activities.
+  Progress for `friends`, `tournamentWins` and `themeChanges` is reported by
+  the feature that owns it (accepting a friend request, changing a theme) and
+  stored.
+- An achievement unlocks the first time progress reaches its target.
+  `unlockedAt` is then fixed and is not cleared if progress later drops.
+- `customization.service.ts` works out the titles, badges and showcase items
+  an unlocked achievement allows (`eligible`), and the profile never reports a
+  customization outside of that list.
+
+### Profile and validation (3.1, 3.2)
+
+- `profile.service.ts` builds the profile page: details, statistics,
+  achievements, the five most recent activities, and `eligible`.
+- Profile updates are validated before anything is saved, and a rejected
+  update saves nothing. The rules are in the root README and in
+  `shared/README.md`. Changes to one user's profile are applied one at a time
+  so that two saves at once keep both.
+- Display names are changed through `/api/user/:username`.
+
+### Activity history, detail view, and charts (3.5)
+
+- `history.service.ts` filters, sorts and pages a player's activities for the
+  history page. A page past the end returns the last page.
+- `chart.service.ts` calculates the data behind the charts:
+  - `computeTrend`: a statistic over time. There is one point for every day or
+    week in the range, including those with no games, so gaps in play show as
+    gaps. A win rate is `null` where nothing was played. A trend never has
+    more than 120 points.
+  - `comparePeriods`: two periods side by side, with the change from A to B.
+    The periods may overlap and may have different lengths.
+  - `describeActivityMetrics`: one activity's metrics next to the player's
+    average for the same game.
+- All days and weeks are in UTC. A week starts on Monday.
+
+### Chat, messages, and read status (3.8)
+
+- A message is stored with its sender and its creation time
+  (`message.service.ts`). `chat.service.ts` adds it to its chat and decides
+  who may use a chat. Game chats are open to everyone; a private chat is only
+  for its members, and the two members of a direct chat must still be friends.
+- Live chat uses Socket.io: `chatJoin`, `chatLeave` and `chatSendMessage` from
+  the client, and `chatJoined`, `chatNewMessage`, `chatUserJoined` and
+  `chatUserLeft` back. See `shared/src/socket.types.ts`.
+- **Read status.** Each member of a private chat has a read count: how many of
+  the chat's messages they have read. The client sends `chatRead` when it
+  opens a chat; the server saves the count and sends `chatReadUpdate` to the
+  chat's members, so the sender sees "Read" without a refresh. A
+  conversation's unread number is the number of messages in it minus the
+  player's read count. The chat list shows conversations by their latest
+  message, newest first. A direct conversation with no messages yet is not
+  listed; a group always is.
+- A player sends `userSubscribe` to be told, with `conversationUpdated`, when
+  their chat list changes (a new message, or being added to or removed from a
+  group) (`realtime.ts`).
+
+### Group chats (3.10)
+
+`conversation.service.ts` and `group.controller.ts`:
+
+- Any player can create a group with a name and at least one other player. The
+  creator is the owner. A group needs at least two members.
+- Only the owner can add or remove members. The owner cannot remove themself;
+  they leave instead. A member added later starts with the existing messages
+  marked as read.
+- A member can leave. If the owner leaves, the next member becomes the owner.
+  If the last member leaves, the group is deleted.
+- A removed or departed member stops receiving the group's messages straight
+  away.
+
+### Message times and time zones (3.9)
+
+The server stores every message time as a UTC time. It does not choose a time
+zone for anyone. The client shows each time in the viewer's own time zone (see
+`client/README.md`), so the same message reads differently for two players in
+two places. Statistics, charts and history filters are the exception and use
+UTC days, so every viewer sees the same buckets.
+
+## API routes added in Sprint 2
+
+The earlier routes are listed in the root README.
+
+| Route                                   | Method | What it does                                                               |
+| --------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `/api/profile/:username/trend`          | GET    | A statistic over time, for the line chart                                  |
+| `/api/profile/:username/compare`        | GET    | Two periods compared                                                       |
+| `/api/profile/:username/activities`     | GET    | A player's most recent activities (up to 100)                              |
+| `/api/profile/:username/activities/:id` | GET    | One activity's metrics next to the player's averages                       |
+| `/api/profile/:username/history`        | GET    | One page of the activity history                                           |
+| `/api/friend/chat`                      | POST   | Open the direct chat with a friend, and how much of it the friend has read |
+| `/api/friend/chats`                     | POST   | The player's conversations, direct and group                               |
+| `/api/group/create`                     | POST   | Create a group chat                                                        |
+| `/api/group/add`                        | POST   | The owner adds a member                                                    |
+| `/api/group/remove`                     | POST   | The owner removes a member                                                 |
+| `/api/group/leave`                      | POST   | Leave a group                                                              |
+
+A request that is not shaped correctly gets 400, wrong credentials get 403,
+and an unknown username or user gets 404.
+
+## Tests
+
+| Area                    | Tests                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activity recording      | `service/activityRecording.spec.ts`                                                                                                               |
+| Statistics              | `service/statistics.service.spec.ts`                                                                                                              |
+| Achievements            | `service/achievement.service.spec.ts`, `service/customization.service.spec.ts`                                                                    |
+| One game updates it all | `service/matchIntegration.spec.ts` plays real games and checks statistics, achievements and eligible items together                               |
+| Profile and validation  | `profile.api.spec.ts`, `profileValidation.api.spec.ts`, `service/profile.service.spec.ts`                                                         |
+| History                 | `history.api.spec.ts`, `service/history.service.spec.ts`                                                                                          |
+| Charts                  | `chart.api.spec.ts`, `service/chart.service.spec.ts`, `service/chartEdgeCases.spec.ts`, `service/chartIntegration.spec.ts`, `chartFormat.spec.ts` |
+| Chat and messages       | `chat.api.spec.ts`, `chat.controller.spec.ts`, `service/chat.service.spec.ts`                                                                     |
+| Group chats             | `group.api.spec.ts`, `service/group.service.spec.ts`, `service/conversation.service.spec.ts`                                                      |
+| Time formatting         | `formatTime.spec.ts`                                                                                                                              |
+
+The tests reset the database to the example data before each test, so they do
+not depend on each other.
+
+## Known limitations
+
+- Jamboree games and tournaments do not produce activities yet, so they do not
+  count toward statistics or achievements.
+- Display names are not checked for uniqueness when they are changed.
+- Read status is a count per member, so the server does not record when a
+  message was delivered or read.

@@ -1,0 +1,41 @@
+.confirmDialog {
+  /* reset.css zeroes every margin, which undoes the browser's centering of modals */
+  margin: auto;
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.75rem;
+}
+
+.confirmDialog::backdrop {
+  background-color: rgb(0 0 0 / 40%);
+}
+
+.confirmDialog p {
+  margin: 0 0 1.25rem;
+  font-size: 1.1rem;
+}
+
+.confirmDialog .confirmButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.confirmDialog button {
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: #fff;
+}
+
+.confirmDialog button.danger {
+  border-color: #b00;
+  color: #fff;
+  background-color: #c00;
+}
+
+.confirmDialog button.danger:hover {
+  background-color: #a00;
+}

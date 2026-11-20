@@ -32,6 +32,7 @@ async function idOf(username: string): Promise<string> {
 /** Creates a tournament hosted by user0, with user1 as cohost */
 async function hostTournament(changes: Partial<TournamentCreatePayload> = {}) {
   const payload: TournamentCreatePayload = {
+    tournamentName: "Jamboree Night",
     description: "Weekly Jamboree",
     rules: "",
     coHost: "user1",
@@ -41,6 +42,7 @@ async function hostTournament(changes: Partial<TournamentCreatePayload> = {}) {
     bannedWords: [],
     kickOut: false,
     roundCount: 3,
+    gameRoundCount: 10,
     capacity: 8,
     date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     ...changes,

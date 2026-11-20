@@ -7,6 +7,8 @@ import useMarkChatRead from "../hooks/useMarkChatRead.ts";
 import NewGroupForm from "../components/NewGroupForm.tsx";
 import GroupChat from "../components/GroupChats.tsx";
 import useMessageTime from "../hooks/useMessageTime.ts";
+import InviteToTournament from "../components/InviteToTournament.tsx";
+import { findInviteId } from "../util/inviteLinks.ts";
 
 /**
  * The open conversation on the right side of the chats page.
@@ -25,6 +27,7 @@ function OpenChat({ username }: { username: string }) {
         <Link to={`/profile/${username}`} className="openChatName">
           {username}
         </Link>
+        {chatId && <InviteToTournament chatId={chatId} audience={{ kind: "user", username }} />}
       </div>
       {error && <p className="chatError">{error}</p>}
       {!error && !chatId && <p className="chatPlaceholder">Loading...</p>}
@@ -61,12 +64,14 @@ export default function Chats() {
       <aside className="conversationList" aria-label="Conversations">
         <div className="conversationListHeader">
           <h2>Chats</h2>
-          <Link to="/friends" className="newChatLink">
-            + New Chat
-          </Link>
-          <Link to="/chats/new-group" className="newChatLink">
-            + New Group
-          </Link>
+          <div className="newChatLinks">
+            <Link to="/friends" className="newChatLink">
+              + New Chat
+            </Link>
+            <Link to="/chats/new-group" className="newChatLink">
+              + New Group
+            </Link>
+          </div>
         </div>
 
         {error && <p className="chatError">{error}</p>}
@@ -128,7 +133,11 @@ export default function Chats() {
                       {unread > 0 && <span className="unreadDot" aria-label={`${unread} unread`} />}
                     </div>
                     <div className="conversationPreview">
-                      {lastMessage ? `${prefix}${lastMessage.text}` : "No messages yet"}
+                      {!lastMessage
+                        ? "No messages yet"
+                        : findInviteId(lastMessage.text)
+                          ? `${prefix}🏆 Tournament invite`
+                          : `${prefix}${lastMessage.text}`}
                     </div>
                   </div>
                 </NavLink>
