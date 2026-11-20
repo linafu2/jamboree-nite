@@ -231,7 +231,8 @@
   background-color: var(--chat-accent);
 }
 
-.chatHeaderButton.primary:disabled {
+.chatHeaderButton.primary:disabled,
+.chatHeaderButton.primary[aria-disabled="true"] {
   border-color: oklch(0.75 0 0);
   background-color: oklch(0.75 0 0);
   cursor: not-allowed;

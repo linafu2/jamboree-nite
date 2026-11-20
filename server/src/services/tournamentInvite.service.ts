@@ -6,7 +6,14 @@ import {
 } from "@gamenite/shared";
 import { getUserByUsername } from "./auth.service.ts";
 import { getChatMemberIds } from "./chat.service.ts";
-import { isOrganizer, populateTournamentInfo } from "./tournament.service.ts";
+import {
+  acceptedCount,
+  hasBeenFull,
+  isOrganizer,
+  lineupLockedReason,
+  populateTournamentInfo,
+  withFullFlag,
+} from "./tournament.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
 import { type TournamentInviteRecord, type TournamentRecord } from "../models.ts";
@@ -55,6 +62,9 @@ export async function createTournamentInvite(
   if (!isOrganizer(tournament, user.userId)) {
     throw new Error("Only the host or cohost can make invite links");
   }
+  // Nobody new can join once the lineup has locked, so there's nothing to invite them to
+  const locked = lineupLockedReason(tournament, createdAt);
+  if (locked) throw new Error(locked);
 
   let stored: TournamentInviteRecord["audience"];
   if (audience.kind === "user") {
@@ -62,11 +72,34 @@ export async function createTournamentInvite(
     if (!invitee) throw new Error(`No user ${audience.username}`);
     if (invitee.userId === tournament.host) throw new Error("The host cannot be invited");
     stored = { kind: "user", userId: invitee.userId };
+    // List the player as invited in the lobby, as inviting them when creating the tournament does
+    if (!tournament.participants.some(({ userId }) => userId === invitee.userId)) {
+      await TournamentRepo.set(tournamentId, {
+        ...tournament,
+        participants: [...tournament.participants, { userId: invitee.userId, status: "invited" }],
+      });
+    }
   } else {
-    if ((await getChatMemberIds(audience.chatId)) === null) {
+    const members = await getChatMemberIds(audience.chatId);
+    if (members === null) {
       throw new Error("Invite links can only be sent to group chats");
     }
     stored = { kind: "group", chatId: audience.chatId };
+    // List the group's members as invited too (but not the hosts, or anyone
+    // already listed), so the lobby shows who has been invited
+    const listed = new Set(tournament.participants.map(({ userId }) => userId));
+    const newlyInvited = [...new Set(members)].filter(
+      (userId) => !isOrganizer(tournament, userId) && !listed.has(userId),
+    );
+    if (newlyInvited.length > 0) {
+      await TournamentRepo.set(tournamentId, {
+        ...tournament,
+        participants: [
+          ...tournament.participants,
+          ...newlyInvited.map((userId) => ({ userId, status: "invited" as const })),
+        ],
+      });
+    }
   }
 
   const inviteId = await TournamentInviteRepo.add({
@@ -99,9 +132,8 @@ async function validateInvite(
   if (!invite) throw new Error("Invite link not found");
   const tournament = await TournamentRepo.find(invite.tournamentId);
   if (!tournament) throw new Error("Tournament not found");
-  if (new Date(tournament.date).getTime() <= now.getTime()) {
-    throw new Error("This tournament has already started");
-  }
+  const locked = lineupLockedReason(tournament, now);
+  if (locked) throw new Error(locked);
 
   if (invite.audience.kind === "user") {
     if (invite.audience.userId !== user.userId) throw new Error("This invite link isn't for you");
@@ -142,8 +174,38 @@ export async function checkTournamentInvite(
 }
 
 /**
+ * Finds an invite link that the user could use right now to join a
+ * tournament: one sent to them, or to a group chat they are in.
+ *
+ * @param user - The user who wants to join
+ * @param tournamentId - Ostensible tournament id
+ * @param now - The current time
+ * @returns the id of a usable invite, or null if they have none
+ */
+export async function findUsableInvite(
+  user: UserWithId,
+  tournamentId: string,
+  now: Date,
+): Promise<string | null> {
+  const inviteIds = await TournamentInviteRepo.getAllKeys();
+  const invites = await TournamentInviteRepo.getMany(inviteIds);
+  for (const [i, inviteId] of inviteIds.entries()) {
+    if (invites[i].tournamentId !== tournamentId) continue;
+    try {
+      await validateInvite(inviteId, user, now);
+      return inviteId;
+    } catch {
+      // This invite doesn't work for them; try the next one
+    }
+  }
+  return null;
+}
+
+/**
  * Uses an invite link to join a tournament. The user is accepted if the
- * tournament has room, and waitlisted if it is at capacity. Either way, the
+ * tournament has room and has never been full, and waitlisted otherwise
+ * (once a tournament has been full, hosts fill open spots from the
+ * waitlist). Either way, the
  * link stops working for them: a link for one user stops working entirely,
  * and a group link keeps working for the other members.
  *
@@ -160,15 +222,17 @@ export async function joinWithTournamentInvite(
 ): Promise<TournamentInfo> {
   const { invite, tournament } = await validateInvite(inviteId, user, now);
 
-  const accepted = tournament.participants.filter(({ status }) => status === "accepted").length;
-  const status: ParticipantStatus = accepted < tournament.capacity ? "accepted" : "waitlist";
+  const status: ParticipantStatus =
+    !hasBeenFull(tournament) && acceptedCount(tournament) < tournament.capacity
+      ? "accepted"
+      : "waitlist";
   // Players invited by username already have an entry, which is replaced
   const others = tournament.participants.filter(({ userId }) => userId !== user.userId);
 
-  await TournamentRepo.set(invite.tournamentId, {
-    ...tournament,
-    participants: [...others, { userId: user.userId, status }],
-  });
+  await TournamentRepo.set(
+    invite.tournamentId,
+    withFullFlag({ ...tournament, participants: [...others, { userId: user.userId, status }] }),
+  );
   await TournamentInviteRepo.set(inviteId, {
     ...invite,
     redeemedBy: [...invite.redeemedBy, user.userId],

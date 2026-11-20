@@ -1,4 +1,4 @@
-import { type NotificationInfo } from "@gamenite/shared";
+import { type NotificationInfo, type NotificationKind } from "@gamenite/shared";
 import { getChatMemberIds } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
@@ -17,17 +17,29 @@ async function populateNotificationInfo(
   notification: NotificationRecord,
 ): Promise<NotificationInfo> {
   const sentBy = await populateSafeUserInfo(notification.sentBy);
-  return {
+  const tournament = await TournamentRepo.find(notification.tournamentId);
+  const shared = {
     notificationId,
-    kind: notification.kind,
     sentBy,
     tournamentId: notification.tournamentId,
+    tournamentName: tournament?.tournamentName ?? "a tournament",
+    createdAt: new Date(notification.createdAt),
+  };
+  if (notification.kind !== "tournamentInvite") {
+    return {
+      ...shared,
+      kind: notification.kind,
+      link: `/tournament/${notification.tournamentId}`,
+    };
+  }
+  return {
+    ...shared,
+    kind: notification.kind,
     inviteId: notification.inviteId,
-    chatPath:
+    link:
       notification.chat.kind === "group"
         ? `/chats/group/${notification.chat.chatId}`
         : `/chats/${sentBy.username}`,
-    createdAt: new Date(notification.createdAt),
   };
 }
 
@@ -52,7 +64,7 @@ export async function createInviteNotifications(
   const organizers = new Set([sender.userId, tournament.host, tournament.coHost]);
 
   let recipients: string[];
-  let chat: NotificationRecord["chat"];
+  let chat: Extract<NotificationRecord, { kind: "tournamentInvite" }>["chat"];
   if (invite.audience.kind === "user") {
     recipients = [invite.audience.userId];
     chat = { kind: "direct" };
@@ -78,6 +90,35 @@ export async function createInviteNotifications(
         return { userId, notification: await populateNotificationInfo(notificationId, record) };
       }),
   );
+}
+
+/**
+ * Makes a notification telling a player what a host decided about them in a
+ * tournament's lobby, such as moving them off the waitlist.
+ *
+ * @param senderId - User id of the host or cohost who decided
+ * @param userId - The player the decision was about
+ * @param kind - What was decided (any kind except `tournamentInvite`)
+ * @param tournamentId - Valid tournament id
+ * @param createdAt - When it was decided
+ * @returns the player's user id and their new notification
+ */
+export async function createTournamentNotification(
+  senderId: string,
+  userId: string,
+  kind: Exclude<NotificationKind, "tournamentInvite">,
+  tournamentId: string,
+  createdAt: Date,
+): Promise<{ userId: string; notification: NotificationInfo }> {
+  const record: NotificationRecord = {
+    userId,
+    kind,
+    sentBy: senderId,
+    tournamentId,
+    createdAt: createdAt.toISOString(),
+  };
+  const notificationId = await NotificationRepo.add(record);
+  return { userId, notification: await populateNotificationInfo(notificationId, record) };
 }
 
 /**

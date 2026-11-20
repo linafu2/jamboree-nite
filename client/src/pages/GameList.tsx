@@ -29,23 +29,6 @@ export default function GameList() {
             </div>
           )}
         </>
-        <h2>All tournaments</h2>
-        <div>
-          <button className="primary narrow" onClick={() => navigate("/tournament/new")}>
-            Host Tournament
-          </button>
-        </div>
-        <>
-          {"message" in tournamentList ? (
-            tournamentList.message
-          ) : (
-            <div className="dottedList">
-              {tournamentList.map((tournament) => (
-                <TournamentSummaryView {...tournament} key={tournament.tournamentId} />
-              ))}
-            </div>
-          )}
-        </>
       </div>
     </div>
   );

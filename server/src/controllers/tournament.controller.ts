@@ -5,6 +5,7 @@ import {
   zTournamentCreatePayload,
   zTournamentInviteAction,
   zTournamentInviteCreatePayload,
+  zTournamentParticipantDecision,
   zTournamentSettings,
 } from "@gamenite/shared";
 import { z } from "zod";
@@ -21,8 +22,20 @@ import {
   joinWithTournamentInvite,
 } from "../services/tournamentInvite.service.ts";
 import { checkAuth } from "../services/auth.service.ts";
-import { createInviteNotifications } from "../services/notification.service.ts";
+import {
+  createInviteNotifications,
+  createTournamentNotification,
+} from "../services/notification.service.ts";
+import {
+  decideParticipant,
+  hasUsableInvite,
+  joinTournament,
+  joinWaitlist,
+  leaveTournament,
+  requestToJoin,
+} from "../services/tournamentLobby.service.ts";
 import { sendNotifications } from "../realtime.ts";
+import { fillDueLineups, fillLineupIfDue } from "../services/tournamentLineup.service.ts";
 import { type RestAPI, type UserWithId } from "../types.ts";
 
 /**
@@ -70,6 +83,7 @@ export const postCreate: RestAPI<TournamentInfo> = async (req, res) => {
  * tournament info object.
  */
 export const getById: RestAPI<TournamentInfo, { id: string }> = async (req, res) => {
+  await fillLineupIfDue(req.params.id, new Date());
   const tournament = await getTournamentById(req.params.id);
   if (!tournament) {
     res.status(404).send({ error: "Tournament not found" });
@@ -145,6 +159,7 @@ export const postByIdDelete: RestAPI<{ tournamentId: string }, { id: string }> =
  * all tournaments, sorted in reverse chronological order by creation.
  */
 export const getList: RestAPI<TournamentInfo[]> = async (req, res) => {
+  await fillDueLineups(new Date());
   res.send(await getTournaments());
 };
 
@@ -223,4 +238,130 @@ export const postInviteJoin: RestAPI<TournamentInfo> = async (req, res) => {
   } catch (error) {
     res.status(400).send({ error: error instanceof Error ? error.message : "Request failed" });
   }
+};
+
+/**
+ * Sends a 404 for a missing tournament and a 400 with the reason for any
+ * other failure of a lobby action.
+ */
+function sendLobbyError<R>(res: Parameters<RestAPI<R>>[1], error: unknown) {
+  const message = error instanceof Error ? error.message : "Request failed";
+  res.status(message === "Tournament not found" ? 404 : 400).send({ error: message });
+}
+
+/**
+ * Makes a handler for a player's lobby action: an authenticated POST to
+ * `/api/tournament/:id/<action>` with an empty payload, answered with the
+ * updated tournament.
+ *
+ * @param action - What to do for the user in the tournament
+ */
+function lobbyAction(
+  action: (user: UserWithId, tournamentId: string, now: Date) => Promise<TournamentInfo>,
+): RestAPI<TournamentInfo, { id: string }> {
+  return async (req, res) => {
+    const body = withAuth(z.object({})).safeParse(req.body);
+    if (body.error) {
+      res.status(400).send({ error: "Poorly-formed request" });
+      return;
+    }
+
+    const user = await checkAuth(body.data.auth);
+    if (!user) {
+      res.status(403).send({ error: "Invalid credentials" });
+      return;
+    }
+
+    try {
+      await fillLineupIfDue(req.params.id, new Date());
+      res.send(await action(user, req.params.id, new Date()));
+    } catch (error) {
+      sendLobbyError(res, error);
+    }
+  };
+}
+
+/** Handle POST requests to `/api/tournament/:id/join`: join with an invite link from a chat */
+export const postByIdJoin = lobbyAction(joinTournament);
+
+/** Handle POST requests to `/api/tournament/:id/request`: ask the hosts to let you join */
+export const postByIdRequest = lobbyAction(requestToJoin);
+
+/** Handle POST requests to `/api/tournament/:id/waitlist`: join the waitlist */
+export const postByIdWaitlist = lobbyAction(joinWaitlist);
+
+/** Handle POST requests to `/api/tournament/:id/leave`: leave as a contestant or from the waitlist */
+export const postByIdLeave = lobbyAction(leaveTournament);
+
+/**
+ * Handle POST requests to `/api/tournament/:id/invited` by saying whether the
+ * user has an invite link they could use right now to join.
+ */
+export const postByIdInvited: RestAPI<{ hasInvite: boolean }, { id: string }> = async (
+  req,
+  res,
+) => {
+  const body = withAuth(z.object({})).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  await fillLineupIfDue(req.params.id, new Date());
+  res.send({ hasInvite: await hasUsableInvite(user, req.params.id, new Date()) });
+};
+
+/**
+ * Handle POST requests to `/api/tournament/:id/participant`: a host or cohost
+ * accepts or removes a player on the waitlist, or accepts or turns down a
+ * request to join. The player is notified. Only allowed before the
+ * tournament starts.
+ */
+export const postByIdParticipant: RestAPI<TournamentInfo, { id: string }> = async (req, res) => {
+  const body = withAuth(zTournamentParticipantDecision).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  let decided: Awaited<ReturnType<typeof decideParticipant>>;
+  try {
+    await fillLineupIfDue(req.params.id, new Date());
+    decided = await decideParticipant(user, req.params.id, body.data.payload, new Date());
+  } catch (error) {
+    sendLobbyError(res, error);
+    return;
+  }
+
+  // The decision is already saved, so a problem notifying the player is only logged
+  try {
+    const { playerId, notify } = decided;
+    if (notify !== "tournamentInvite") {
+      sendNotifications([
+        await createTournamentNotification(
+          user.userId,
+          playerId,
+          notify,
+          req.params.id,
+          new Date(),
+        ),
+      ]);
+    }
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.log(`ERR! couldn't send lobby notification: ${String(error)}`);
+  }
+  res.send(decided.tournament);
 };

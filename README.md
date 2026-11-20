@@ -165,16 +165,22 @@ returns the last page.
 
 #### `/api/tournament`
 
-| Endpoint         | Method | Description                                                        |
-| ---------------- | ------ | ------------------------------------------------------------------ |
-| `/create`        | POST   | Create a new tournament hosted by the user                         |
-| `/invite/create` | POST   | Host or cohost creates an invite link for one user or a group chat |
-| `/invite/check`  | POST   | Check whether an invite link works for the user, and get the event |
-| `/invite/join`   | POST   | Use an invite link to join, or join the waitlist if at capacity    |
-| `/list`          | GET    | List all tournaments, newest first                                 |
-| `/:id`           | GET    | Get information about a specific tournament                        |
-| `/:id/edit`      | POST   | Host or cohost changes the settings, before the tournament starts  |
-| `/:id/delete`    | POST   | Host or cohost deletes the tournament and its invite links         |
+| Endpoint           | Method | Description                                                        |
+| ------------------ | ------ | ------------------------------------------------------------------ |
+| `/create`          | POST   | Create a new tournament hosted by the user                         |
+| `/invite/create`   | POST   | Host or cohost creates an invite link for one user or a group chat |
+| `/invite/check`    | POST   | Check whether an invite link works for the user, and get the event |
+| `/invite/join`     | POST   | Use an invite link to join, or join the waitlist if at capacity    |
+| `/list`            | GET    | List all tournaments, newest first                                 |
+| `/:id`             | GET    | Get information about a specific tournament                        |
+| `/:id/edit`        | POST   | Host or cohost changes the settings, before the lineup locks       |
+| `/:id/delete`      | POST   | Host or cohost deletes the tournament and its invite links         |
+| `/:id/join`        | POST   | Join with an unused invite link from a direct or group chat        |
+| `/:id/request`     | POST   | Ask the hosts to let you join, without an invite                   |
+| `/:id/waitlist`    | POST   | Join the waitlist, once the tournament has been full               |
+| `/:id/leave`       | POST   | Leave as a contestant or from the waitlist                         |
+| `/:id/invited`     | POST   | Check whether you have an invite link you could use right now      |
+| `/:id/participant` | POST   | Host or cohost accepts or removes a waitlisted player or a request |
 
 ### Websockets
 
@@ -467,6 +473,9 @@ erDiagram
         number roundCount "can be null; 1 to 10"
         number gameRoundCount "board game rounds per game; 5, 10, or 15"
         number capacity "most accepted participants; 2 to 100"
+        boolean hasBeenFull "set once contestants first reach capacity; never cleared"
+        number botCount "AI bots that filled open spots when the lineup locked"
+        Date lineupFilledAt "can be null; when the lineup was filled"
         Date editedAt "can be null"
         Date date "when the tournament is hosted"
     }
@@ -476,7 +485,7 @@ erDiagram
     Tournament ||--o{ User: "Tournament.participants"
 
     ParticipantStatus {
-        enum status "invited, accepted, banned, or waitlist"
+        enum status "invited, accepted, banned, waitlist, or requested"
     }
     Tournament ||--o{ ParticipantStatus: "Tournament.participants"
 
@@ -610,37 +619,76 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 #### Rules
 
 - Built on top of the Jamboree Board Game: tournament matches are Jamboree
-  games, played between the tournament's accepted participants.
+  games, played between the tournament's contestants.
 - Any logged-in player can host a tournament, and must give it a name. They
   can optionally add one cohost. The host and cohost share organizing powers,
-  such as making invite links; the host can't be the cohost or invite
-  themself.
+  such as inviting players and deciding who gets in; the host can't be the
+  cohost or invite themself.
 - The host sets the tournament's date and time (with a time zone), which must
-  be in the future. Once that time arrives, invite links stop working.
+  be in the future.
 - The host sets the format: round robin (every player plays every other in the
   first half), bracket (the top two players progress each round in the second
   half), or both, and a number of rounds from 1 to 10.
-- Capacity is the most players who can be accepted, from 2 to 100. Players who
-  join after that are put on the waitlist.
+- Capacity is the most contestants (accepted players), from 2 to 100.
 - The host also picks how many board game rounds each Jamboree game in the
   tournament lasts: 5, 10, or 15.
-- The games page lists every tournament, newest first, as "A tournament:
-  [name]". For the host or cohost, before the tournament starts, the link goes
-  to the edit page, `/tournament/:tournamentId/edit`; for everyone else, and
-  for the host and cohost once it has started, it goes to the lobby,
-  `/tournament/:tournamentId`, which shows the tournament's details and
-  participants.
+- The Tournaments page lists every tournament, newest first, as "A tournament:
+  [name]". For the host or cohost, until the lineup locks, the link goes to
+  the edit page, `/tournament/:tournamentId/edit`; for everyone else, and for
+  the host and cohost once the lineup has locked, it goes to the lobby,
+  `/tournament/:tournamentId`. Opening the edit page after the lineup has
+  locked goes to the lobby instead.
 - On the edit page, the host or cohost can change every setting except the
   cohost and invited players: name, description, rules, format, rounds, board
-  game rounds per game, capacity (not below the number of accepted players),
-  banned words, and date and time (which must stay in the future). They can
-  also delete the tournament, after confirming "Are you sure you want to
-  delete [name]?"; this also deletes its invite links.
+  game rounds per game, capacity (not below the number of contestants), banned
+  words, and date and time (which must stay in the future). They can also
+  delete the tournament, after confirming "Are you sure you want to delete
+  [name]?"; this also deletes its invite links.
 - The host can list banned words for tournament chat, with a limit from 1 to
   1000 uses. If kick out is turned on, a limit is required, and a player who
   reaches it is banned from the tournament.
-- Each participant has a status: `invited`, `accepted`, `waitlist`, or
-  `banned`.
+- Each participant has a status: `invited` (sent an invite they haven't used),
+  `accepted` (a contestant), `waitlist`, `requested` (asked to join without an
+  invite), or `banned`.
+
+#### Lobby
+
+- The lobby shows the tournament's name; "Hosted by [host's name]" (and "with
+  [cohost's name]" if there is a cohost); when it starts; its description; its
+  details (format, rounds, board game rounds per game, players including AI
+  bots, banned words, and the banned word limit); its rules; and its
+  participants, grouped by status.
+- The host and cohost also get the same invite tools as the host-a-tournament
+  form (search by username, friends, and group chats), which send invite links
+  right away.
+- Beside the details are the contestants and the waitlist, with the buttons
+  for getting in and out. The host and cohost never see these buttons.
+- **Contestants:** a contestant can **Leave Tournament**. A player with an
+  invite link they haven't used, from a direct or group chat, can **Join
+  Tournament**. Anyone else can **Request to Join**; the host or cohost then
+  accepts the request (✓), which makes them a contestant, or puts them on the
+  waitlist if the contestants are full, or declines it (✗).
+- **Waitlist:** once the contestants have reached capacity, the waitlist opens
+  and stays open, even if someone leaves later: from then on, new players can
+  only **Join Waitlist** (an invite or a request no longer gets them in
+  directly), and anyone waiting can **Leave Waitlist**. The host or cohost
+  moves waitlisted players in with ✓ (only while there is room) or removes
+  them with ✗. Nobody is moved up automatically when a contestant leaves.
+- A player is notified whenever the host or cohost accepts, waitlists,
+  removes, or declines them.
+- **The lineup locks 15 minutes before the start**
+  (`TOURNAMENT_LINEUP_LOCK_MINUTES` in `shared/src/tournament.types.ts`). Then
+  the open contestant spots are filled, once: first by moving waitlisted
+  players in, in the order they joined the waitlist (they are notified), then
+  with AI bots for any spots still open. After that nobody can join, leave, or
+  be moved in or out, no invites can be sent or used, and the tournament can't
+  be edited. The lobby says "This tournament is about to begin, so the lineup
+  is final." The server fills locked lineups once a minute, and whenever a
+  tournament is loaded.
+- Once the tournament starts, the lobby says "This tournament has started."
+  with a **View Live Lobby** button, which goes to
+  `/tournament/:tournamentId/live`. The live lobby is a placeholder for now:
+  it lists the contestants and bots.
 
 #### Invite Links
 
@@ -649,8 +697,18 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 - A link for one player only works for that player. A group link works for
   whoever is a member of the group chat when the link is used, so players who
   join the chat later can use it and players who left cannot.
-- Using a link accepts the player if there is room and waitlists them
-  otherwise. Either way, the link stops working for that player; a group link
-  keeps working for the other members.
-- A link doesn't work if the tournament has started, if the player is the
-  host, is banned, or has already joined (accepted or waitlisted).
+- Sending an invite lists the players it was sent to as `invited`: the one
+  player, or every member of the group chat except the host and cohost.
+- Using a link makes the player a contestant if there is room and the
+  tournament has never been full, and puts them on the waitlist otherwise.
+  Either way, the link stops working for that player; a group link keeps
+  working for the other members.
+- A link doesn't work once the lineup has locked, or if the player is the
+  host, is banned, or has already joined (as a contestant or on the waitlist).
+- Wherever group chats can be invited (the host-a-tournament form, the lobby,
+  and the 🏆 Invite button in a group chat), a group whose members are all
+  already invited is greyed out: each member is invited on their own, is in
+  another group already chosen (such as a different group chat with the same
+  members), is already listed in the tournament, or is the host or cohost.
+  Clicking it invites nobody and shows "All members of this group have been
+  invited."

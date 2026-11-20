@@ -104,6 +104,26 @@
   cursor: not-allowed;
 }
 
+/* A button that looks disabled but can still be clicked, to explain why it does nothing */
+.pillButton[aria-disabled="true"] {
+  color: var(--gray-foreground);
+  background-color: #e9e9e9;
+  cursor: not-allowed;
+}
+
+.pillButton[aria-disabled="true"]:hover {
+  background-color: #e9e9e9;
+}
+
+/* A group's invite button, with room for a note under it */
+.groupInviteAction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  text-align: right;
+}
+
 /* Search results, banned words, and invited players */
 .playerResults {
   display: flex;

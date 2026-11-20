@@ -1,24 +1,20 @@
 import { type SubmitEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  type ConversationSummary,
-  type SafeUserInfo,
-  type TournamentCreatePayload,
-  type TournamentInfo,
-} from "@gamenite/shared";
+import { type SafeUserInfo, type TournamentCreatePayload } from "@gamenite/shared";
 import useAuth from "./useAuth.ts";
+import useInvitePicker from "./useInvitePicker.ts";
 import useLoginContext from "./useLoginContext.ts";
 import usePlayerSearch from "./usePlayerSearch.ts";
 import useTournamentSettings from "./useTournamentSettings.ts";
-import { getConversations, getDirectChat, getFriendInfo } from "../services/friendService.ts";
-import { createTournament, createTournamentInvite } from "../services/tournamentService.ts";
-import { inviteLink } from "../util/inviteLinks.ts";
+import { createTournament } from "../services/tournamentService.ts";
+import { sendTournamentInvites } from "../util/sendTournamentInvites.ts";
 
 /**
  * Custom hook to manage tournament creation form logic
  * @throws if outside a LoginContext
  * @returns an object containing the settings form (see `useTournamentSettings`),
- * the cohost and invite values and searches, and the form handlers
+ * the cohost value and search, who to invite (`picker`, see `useInvitePicker`),
+ * and the form handlers
  */
 export default function useNewTournamentForm() {
   const auth = useAuth();
@@ -26,18 +22,14 @@ export default function useNewTournamentForm() {
   const { socket } = useLoginContext();
   const settings = useTournamentSettings();
   const coHostSearch = usePlayerSearch();
-  const inviteSearch = usePlayerSearch();
-
   const [hasCoHost, setHasCoHost] = useState(false);
   const [coHost, setCoHost] = useState<SafeUserInfo | null>(null);
-  const [invited, setInvited] = useState<SafeUserInfo[]>([]);
-  const [friends, setFriends] = useState<SafeUserInfo[] | null>(null);
-  const [showFriends, setShowFriends] = useState(false);
+  // The cohost doesn't need an invite, so a group of just them counts as invited
+  const picker = useInvitePicker(coHost ? [coHost.username] : []);
+
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [groups, setGroups] = useState<ConversationSummary[] | null>(null);
-  const [showGroups, setShowGroups] = useState(false);
-  const [invitedGroups, setInvitedGroups] = useState<ConversationSummary[]>([]);
+  const { invited, invitedGroups } = picker;
 
   /**
    * Turns the cohost option on or off. Turning it off forgets the cohost.
@@ -64,77 +56,6 @@ export default function useNewTournamentForm() {
   };
 
   /**
-   * Adds a player to the invited players, ignoring the host and duplicates.
-   */
-  const invite = (user: SafeUserInfo) => {
-    if (user.username === auth.username) {
-      setErr("You don't need to invite yourself");
-      return;
-    }
-    if (!invited.some(({ username }) => username === user.username)) {
-      setInvited([...invited, user]);
-    }
-    setErr(null);
-  };
-
-  const uninvite = (username: string) => {
-    setInvited(invited.filter((user) => user.username !== username));
-  };
-
-  /**
-   * Invites the player whose username is in the invite box, if there is one.
-   */
-  const inviteByUsername = async () => {
-    const [user] = await inviteSearch.search();
-    if (user) {
-      invite(user);
-      inviteSearch.clear();
-    }
-  };
-
-  /**
-   * Shows or hides the user's friends, loading them the first time.
-   */
-  const toggleFriends = async () => {
-    setShowFriends(!showFriends);
-    if (friends !== null) return;
-    try {
-      setFriends((await getFriendInfo(auth)).friends);
-    } catch (error) {
-      setErr(`${error}`);
-    }
-  };
-
-  /**
-   * Shows or hides the user's group chats, loading them the first time.
-   */
-  const toggleGroups = async () => {
-    setShowGroups(!showGroups);
-    if (groups !== null) return;
-    try {
-      setGroups((await getConversations(auth)).filter(({ kind }) => kind === "group"));
-    } catch (error) {
-      setErr(`${error}`);
-    }
-  };
-
-  /**
-   * Adds a group chat to the groups that get an invite link, ignoring duplicates.
-   */
-  const inviteGroup = (group: ConversationSummary) => {
-    if (!invitedGroups.some(({ chatId }) => chatId === group.chatId)) {
-      setInvitedGroups([...invitedGroups, group]);
-    }
-  };
-
-  /**
-   * Removes a group chat from the groups that get an invite link.
-   */
-  const uninviteGroup = (chatId: string) => {
-    setInvitedGroups(invitedGroups.filter((group) => group.chatId !== chatId));
-  };
-
-  /**
    * Checks the form and builds the tournament details.
    * @returns the details, or an error message describing the first problem
    */
@@ -147,59 +68,6 @@ export default function useNewTournamentForm() {
       ...(coHost ? { coHost: coHost.username } : {}),
       invited: invited.map(({ username }) => username),
     };
-  };
-
-  /**
-   * Sends each invited player an invite link in a direct chat, and each invited group
-   * an invite link in the group chat. Players you can't message are skipped.
-   * @param tournament - The tournament that was just created
-   * @returns the names of the players and groups that couldn't be sent an invite
-   */
-  const sendInviteMessages = async (
-    tournament: TournamentInfo,
-  ): Promise<{ skippedPlayers: string[]; skippedGroups: string[] }> => {
-    const skippedPlayers: string[] = [];
-    const skippedGroups: string[] = [];
-    const name = tournament.description || "my tournament";
-
-    for (const user of invited) {
-      try {
-        const { chatId } = await getDirectChat(auth, user.username);
-        const invite = await createTournamentInvite(auth, tournament.tournamentId, {
-          kind: "user",
-          username: user.username,
-        });
-        socket.emit("chatSendMessage", {
-          auth,
-          payload: {
-            chatId,
-            text: `🏆 You're invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
-          },
-        });
-      } catch {
-        skippedPlayers.push(user.display);
-      }
-    }
-
-    for (const group of invitedGroups) {
-      try {
-        const invite = await createTournamentInvite(auth, tournament.tournamentId, {
-          kind: "group",
-          chatId: group.chatId,
-        });
-        socket.emit("chatSendMessage", {
-          auth,
-          payload: {
-            chatId: group.chatId,
-            text: `🏆 Everyone's invited to ${name}! ${inviteLink(window.location.origin, invite.inviteId)}`,
-          },
-        });
-      } catch {
-        skippedGroups.push(group.title);
-      }
-    }
-
-    return { skippedPlayers, skippedGroups };
   };
 
   /**
@@ -216,7 +84,13 @@ export default function useNewTournamentForm() {
     }
     try {
       const tournament = await createTournament(auth, payload);
-      const { skippedPlayers, skippedGroups } = await sendInviteMessages(tournament);
+      const { skippedPlayers, skippedGroups } = await sendTournamentInvites(
+        auth,
+        socket,
+        tournament,
+        invited,
+        invitedGroups,
+      );
       setErr(null);
 
       if (skippedPlayers.length === 0 && skippedGroups.length === 0) {
@@ -244,25 +118,12 @@ export default function useNewTournamentForm() {
   return {
     settings,
     coHostSearch,
-    inviteSearch,
+    picker,
     hasCoHost,
     handleHasCoHost,
     coHost,
     setCoHost,
     chooseCoHost,
-    invited,
-    invite,
-    uninvite,
-    inviteByUsername,
-    friends,
-    showFriends,
-    toggleFriends,
-    groups,
-    showGroups,
-    toggleGroups,
-    invitedGroups,
-    inviteGroup,
-    uninviteGroup,
     err,
     notice,
     handleSubmit,
