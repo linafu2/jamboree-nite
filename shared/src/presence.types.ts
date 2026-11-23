@@ -29,10 +29,7 @@ export interface PresenceInfo {
  */
 export function presenceStatus(presence: PresenceInfo, now: Date): PresenceStatus {
   if (!presence.connected) return "offline";
-  if (
-    presence.lastActiveAt &&
-    now.getTime() - presence.lastActiveAt.getTime() < IDLE_AFTER_MS
-  ) {
+  if (presence.lastActiveAt && now.getTime() - presence.lastActiveAt.getTime() < IDLE_AFTER_MS) {
     return "online";
   }
   return "idle";

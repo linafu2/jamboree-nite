@@ -6,7 +6,6 @@ import PresenceStatus from "../components/PresenceStatus.tsx";
 import type { PresenceInfo, SafeUserInfo } from "@gamenite/shared";
 import "./Friends.css";
 
-
 type Tab = "friends" | "incoming" | "outgoing";
 
 /**
