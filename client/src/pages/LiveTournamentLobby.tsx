@@ -2,6 +2,7 @@ import "./TournamentLobby.css";
 import { useEffect, useState } from "react";
 import type { SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
 import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
 import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
@@ -94,6 +95,9 @@ export default function LiveTournamentLobby() {
           )}
         </p>
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
+        <div>
+          <AwardCeremonyLink tournamentId={id} tournamentName={tournament.tournamentName} />
+        </div>
 
         <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
         <LeaderboardPreview tournamentId={id} />
