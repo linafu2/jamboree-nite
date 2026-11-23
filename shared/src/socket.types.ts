@@ -44,6 +44,8 @@ export interface ClientToServerEvents {
   chatRead: (payload: WithAuth<string>) => void;
   tournamentWatch: (payload: WithAuth<string>) => void;
   tournamentUnwatch: (payload: WithAuth<string>) => void;
+  presenceActive: (payload: WithAuth<null>) => void;
+  presenceLeave: (payload: WithAuth<null>) => void;
 }
 
 /**

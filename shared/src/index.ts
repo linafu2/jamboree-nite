@@ -25,3 +25,4 @@ export * from "./user.types.ts";
 export * from "./friends.types.ts";
 export * from "./conversation.types.ts";
 export * from "./notification.types.ts";
+export * from "./presence.types.ts";

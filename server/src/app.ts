@@ -16,6 +16,8 @@ import * as group from "./controllers/group.controller.ts";
 import * as notification from "./controllers/notification.controller.ts";
 import { type GameServer } from "./types.ts";
 import { setSocketServer } from "./realtime.ts";
+import * as presence from "./controllers/presence.controller.ts";
+import { removeSocket } from "./services/presence.service.ts";
 
 export const app = express();
 export const httpServer = http.createServer(app);
@@ -110,7 +112,8 @@ app.use(
         .post("/revoke", friend.postRevoke)
         .post("/remove", friend.postRemove)
         .post("/chat", friend.postChat)
-        .post("/chats", friend.postChats),
+        .post("/chats", friend.postChats)
+        .post("/presence", presence.postFriendPresence),
     )
     .use(
       "/group",
@@ -137,6 +140,7 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log(`CONN [${socketId}] disconnected`);
+    removeSocket(socketId);
   });
 
   socket.on("chatJoin", chat.socketJoin(socket, io));
@@ -153,6 +157,9 @@ io.on("connection", (socket) => {
 
   socket.on("tournamentWatch", tournament.socketWatch(socket, io));
   socket.on("tournamentUnwatch", tournament.socketUnwatch(socket, io));
+
+  socket.on("presenceActive", presence.socketActive(socket, io));
+  socket.on("presenceLeave", presence.socketLeave(socket, io));
 
   socket.onAny((name, payload) => {
     const zPayload = z.object({ auth: z.object({ username: z.string() }), payload: z.any() });
