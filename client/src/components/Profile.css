@@ -152,3 +152,26 @@ button.primary:disabled {
   background-color: oklch(0.75 0 0);
   cursor: not-allowed;
 }
+
+/* The showcase: the achievements a player has chosen to feature */
+.showcaseGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.showcaseTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--profile-tint, var(--gray-background));
+  text-align: center;
+}
+
+.showcaseIcon {
+  font-size: 2rem;
+}

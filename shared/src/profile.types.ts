@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACHIEVEMENT_CATALOG } from "./achievement.catalog.ts";
 import { type AchievementStatus, type EligibleCustomization } from "./achievement.types.ts";
 import { type ActivityInfo } from "./activity.types.ts";
 import { type StatisticsInfo } from "./statistics.types.ts";
@@ -6,7 +7,8 @@ import { type SafeUserInfo } from "./user.types.ts";
 
 export const MAX_BIO_LENGTH = 300;
 export const MAX_AVATAR_URL_LENGTH = 2048;
-export const MAX_SHOWCASED_ACHIEVEMENTS = 5;
+/** The most achievements a profile can feature in its showcase, so it stays a short list of highlights */
+export const MAX_SHOWCASED_ACHIEVEMENTS = 3;
 
 /**
  * The profile themes a player can choose from. Having no theme is the default look.
@@ -182,10 +184,29 @@ export const zDecorations = z
   });
 
 /**
+ * The achievements to feature in the showcase, as they will be saved: each is an achievement
+ * that exists, a repeated one is dropped, and there are at most `MAX_SHOWCASED_ACHIEVEMENTS`.
+ * The order is the order they are shown in. The empty list removes the showcase. Whether the
+ * player has unlocked them is checked by the server, since it depends on their progress.
+ */
+export const zShowcase = z
+  .array(z.string())
+  .transform((ids) => [...new Set(ids)])
+  .refine(
+    (ids) => ids.every((id) => ACHIEVEMENT_CATALOG.some((achievement) => achievement.id === id)),
+    {
+      message: "Unknown achievement",
+    },
+  )
+  .refine((ids) => ids.length <= MAX_SHOWCASED_ACHIEVEMENTS, {
+    message: `Choose at most ${MAX_SHOWCASED_ACHIEVEMENTS} achievements to showcase`,
+  });
+
+/**
  * Represents allowed updates to a profile. Absent fields are left unchanged,
  * a `null` avatar removes the avatar, a `null` theme goes back to the default
  * theme, and a `null` banner removes the banner. `decorations` replaces the whole list
- * of decorations. Fields that are not listed are rejected, so a misspelled
+ * of decorations, and `showcase` replaces the whole showcase, in the order given. Fields that are not listed are rejected, so a misspelled
  * field is an error instead of being ignored. The display name is changed
  * with `UserUpdateRequest`.
  */
@@ -196,6 +217,7 @@ export const zProfileUpdateRequest = z.strictObject({
   theme: z.enum(PROFILE_THEMES, { error: "Unknown theme" }).nullable().optional(),
   banner: z.enum(PROFILE_BANNERS, { error: "Unknown banner" }).nullable().optional(),
   decorations: zDecorations.optional(),
+  showcase: zShowcase.optional(),
 });
 
 /**

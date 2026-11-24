@@ -259,6 +259,8 @@
   /* Cards */
   & .profileHeader,
   & .statTile,
+  & .showcaseTile,
+  & .showcaseChoice,
   & .detailCard,
   & .activityHeader {
     border: var(--profile-border);
@@ -388,6 +390,12 @@
   & .optionCard.chosen {
     border-color: var(--profile-accent);
     box-shadow: var(--profile-shadow);
+  }
+
+  & .showcaseChoice.chosen {
+    border-color: var(--profile-accent);
+    outline: 2px solid var(--profile-accent);
+    outline-offset: -2px;
   }
 }
 

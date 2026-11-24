@@ -60,6 +60,11 @@ each of which has an empty state for a player with no activity:
   the outcome, the game, linked opponents, and how long ago it finished (hover
   for the exact date), and a link to the full history.
 
+Between the header and the statistics, `AchievementShowcase` shows the
+achievements the player chose to feature, as tiles in the order they chose,
+each with its icon, description, and when it was unlocked. It shows nothing if
+the player has not chosen any.
+
 The profile page picks up the player's chosen theme (`neon`, `kawaii`,
 `sketchbook`, `arcade`, `cottagecore`, or `academia`) through a
 `data-profile-theme` attribute and the CSS in `components/ProfileThemes.css`.
@@ -76,6 +81,15 @@ the pending changes, and nothing is saved until the form is submitted.
 (a bio of at most 300 characters) and shows the server's error if it rejects
 an update. Changing the display name or password signs the user out, so they
 sign in again with the new details.
+
+The **Showcase** section (`ShowcasePicker.tsx`) lists every achievement. The
+unlocked ones are checkboxes, up to three of which can be on at once. The
+locked ones are disabled, with a padlock and what they need, including the
+player's progress, such as "Locked. Complete 25 matches. (11/25)". The chosen
+ones also appear in an "Order on your profile" list with buttons to move each
+up or down, and the order is saved along with the choice. The preview beside
+the form shows the showcase as it will look, and a different order counts as
+an unsaved change.
 
 The **Appearance** section (`AppearancePicker.tsx`) shows every option at once
 as a card with a picture and a description: seven themes (Default, and six

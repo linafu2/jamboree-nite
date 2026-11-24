@@ -170,7 +170,9 @@ remove it), `theme` (one of `neon`, `kawaii`, `sketchbook`, `arcade`,
 `stars`, `waves`, `pines`, `dunes`, `synthwave`, `clouds`, or `null` for
 none), and `decorations` (a list of `confetti`, `sparkles`, `snowfall`,
 `bubbles`, `hearts`, and `petals`; the list replaces the old one, and an empty
-list removes them all). Display name and password are still changed through
+list removes them all), and `showcase` (a list of achievement ids to feature,
+in order; the list replaces the old one, and an empty list removes the
+showcase). Display name and password are still changed through
 `/api/user/:username`.
 
 Profile updates are checked before anything is saved, and a rejected update
@@ -190,8 +192,11 @@ saves nothing:
   achievement, such as "The Confetti decoration is locked. Unlock it with the
   First Win achievement." The 400 is checked after the credentials, and a
   rejected update saves nothing.
-- Fields other than `bio`, `avatar`, `theme`, `banner`, and `decorations` are
-  rejected.
+- The showcase has at most 3 achievements. Each has to exist ("Unknown
+  achievement") and has to be unlocked ("You haven't unlocked the Veteran
+  achievement yet."), a repeated one counts once, and the order is kept.
+- Fields other than `bio`, `avatar`, `theme`, `banner`, `decorations`, and
+  `showcase` are rejected.
 - The response is 400 with an `error` that names the rule that was broken (for
   example, "Bios can be at most 300 characters"), or "Poorly-formed request"
   for a request of the wrong shape, and 403 for wrong credentials or another
@@ -492,6 +497,18 @@ Design decisions:
   locked with what unlocks them. Confetti comes with First Win, Sparkles with
   Hot Streak, Snowfall with Veteran, Hearts with Social Butterfly, Bubbles
   with Winner, and Petals with Customizer. Changing the banner or decorations
+  does not count toward Customizer.
+- **Achievement showcase.** A player picks up to 3 of their unlocked
+  achievements to feature, in an order they choose, in the Showcase section of
+  Edit Profile. The picker lists all six achievements, with the locked ones
+  disabled and showing what they need and how far along the player is (for
+  example "Locked. Complete 25 matches. (11/25)"), and shows the chosen ones
+  in an ordered list with buttons to move them up and down. The profile page
+  shows the showcase as tiles between the header and the statistics, each with
+  the achievement's icon, name, description, and when it was unlocked, and
+  shows nothing if the showcase is empty. The full Achievements section with
+  progress is still below it. The server refuses a locked achievement, and the
+  profile never shows a saved one that is not unlocked. Changing the showcase
   does not count toward Customizer.
 - **Themes are whole aesthetics.** A theme restyles everything inside the
   themed part of the page (the profile, statistics, history, and activity

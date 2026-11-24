@@ -4,11 +4,13 @@ import { useNavigate } from "react-router-dom";
 import {
   ACHIEVEMENT_CATALOG,
   MAX_BIO_LENGTH,
+  MAX_SHOWCASED_ACHIEVEMENTS,
   PROFILE_BANNER_OPTIONS,
   PROFILE_DECORATION_OPTIONS,
   PROFILE_THEME_OPTIONS,
   bioLength,
   normalizeBio,
+  type AchievementStatus,
   type EligibleCustomization,
   type ProfileDetails,
   type ProfileTheme,
@@ -16,6 +18,8 @@ import {
 import useEditProfileForm from "../hooks/useEditProfileForm.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import ProfileHeader from "./ProfileHeader.tsx";
+import AchievementShowcase from "./AchievementShowcase.tsx";
+import ShowcasePicker from "./ShowcasePicker.tsx";
 import { ChoiceGroup, DecorationGroup, type DecorationChoice } from "./AppearancePicker.tsx";
 
 /**
@@ -26,9 +30,11 @@ import { ChoiceGroup, DecorationGroup, type DecorationChoice } from "./Appearanc
 export default function EditProfileForm({
   details,
   eligible,
+  achievements,
 }: {
   details: ProfileDetails;
   eligible: EligibleCustomization;
+  achievements: AchievementStatus[];
 }) {
   const { user } = useLoginContext();
   const navigate = useNavigate();
@@ -126,6 +132,17 @@ export default function EditProfileForm({
             onChange={form.setDecorations}
           />
           <hr />
+          <h3>Showcase</h3>
+          <div className="smallAndGray">
+            Pick up to {MAX_SHOWCASED_ACHIEVEMENTS} unlocked achievements to feature at the top of
+            your profile.
+          </div>
+          <ShowcasePicker
+            achievements={achievements}
+            chosen={form.showcase}
+            onChange={form.setShowcase}
+          />
+          <hr />
           <label htmlFor="edit-password">New password</label>
           <div className="inlineRow">
             <input
@@ -170,6 +187,7 @@ export default function EditProfileForm({
             banner={form.banner}
             decorations={form.decorations}
           />
+          <AchievementShowcase achievements={achievements} chosen={form.showcase} />
           <h4>Unsaved changes</h4>
           {hasChanges ? (
             <ul>

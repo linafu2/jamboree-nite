@@ -7,6 +7,7 @@ import {
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import {
   findLockedDecoration,
+  findLockedShowcase,
   getProfileDetails,
   getProfileInfo,
   updateProfile,
@@ -427,5 +428,98 @@ describe("Finding a decoration that has not been unlocked", () => {
 
   it("throws for a player who does not exist", async () => {
     await expect(findLockedDecoration("nobody", ["confetti"])).rejects.toThrow("No user nobody");
+  });
+});
+
+describe("Saving a profile's achievement showcase", () => {
+  it("stores the showcase in the order it was chosen", async () => {
+    const details = await updateProfile("user0", { showcase: ["social-butterfly", "first-win"] });
+    expect(details.customization.showcase).toStrictEqual(["social-butterfly", "first-win"]);
+    expect(await ProfileRepo.get(await idOf("user0"))).toMatchObject({
+      customization: { showcase: ["social-butterfly", "first-win"] },
+    });
+  });
+
+  it("replaces the whole showcase, and removes it with an empty list", async () => {
+    await updateProfile("user0", { showcase: ["first-win", "hot-streak"] });
+    expect(
+      (await updateProfile("user0", { showcase: ["hot-streak"] })).customization.showcase,
+    ).toStrictEqual(["hot-streak"]);
+    expect((await updateProfile("user0", { showcase: [] })).customization.showcase).toStrictEqual(
+      [],
+    );
+  });
+
+  it("keeps the showcase when other things change, and the other way around", async () => {
+    await updateProfile("user0", { showcase: ["first-win"], bio: "first" });
+    const afterBio = await updateProfile("user0", { bio: "second", theme: "neon" });
+    expect(afterBio.customization).toMatchObject({ showcase: ["first-win"], theme: "neon" });
+
+    const afterShowcase = await updateProfile("user0", { showcase: ["hot-streak"] });
+    expect(afterShowcase).toMatchObject({
+      bio: "second",
+      customization: { showcase: ["hot-streak"], theme: "neon" },
+    });
+  });
+
+  it("shows the showcase on the profile page, in order, with only what is unlocked", async () => {
+    // user0 has unlocked First Win, Hot Streak, and Social Butterfly, but not Veteran
+    await ProfileRepo.set(await idOf("user0"), {
+      bio: "",
+      customization: {
+        badges: [],
+        decorations: [],
+        showcase: ["hot-streak", "veteran", "first-win"],
+      },
+    });
+    const profile = await getProfileInfo("user0");
+    expect(profile?.details.customization.showcase).toStrictEqual(["hot-streak", "first-win"]);
+  });
+
+  it("does not count a showcase change toward Customizer", async () => {
+    const userId = await idOf("user0");
+    await updateProfile("user0", { showcase: ["first-win"] });
+    const customizer = (await getRecordedProgress(userId)).find(
+      ({ achievementId }) => achievementId === "customizer",
+    );
+    expect(customizer?.progress ?? 0).toBe(0);
+  });
+
+  it("keeps both changes when a showcase and a banner are saved at the same time", async () => {
+    await Promise.all([
+      updateProfile("user0", { showcase: ["first-win", "hot-streak"] }),
+      updateProfile("user0", { banner: "dunes" }),
+    ]);
+    expect((await getProfileDetails(await idOf("user0"))).customization).toMatchObject({
+      showcase: ["first-win", "hot-streak"],
+      banner: "dunes",
+    });
+  });
+});
+
+describe("Finding a showcase achievement that has not been unlocked", () => {
+  it("finds nothing when there is nothing to check", async () => {
+    expect(await findLockedShowcase("user3", [])).toBeNull();
+  });
+
+  it("finds every achievement locked for a player who has none", async () => {
+    for (const id of ["first-win", "hot-streak", "veteran", "social-butterfly", "winner"]) {
+      expect(await findLockedShowcase("user3", [id]), id).toBe(id);
+    }
+  });
+
+  it("finds the first locked one in a list, and none once they are all unlocked", async () => {
+    expect(await findLockedShowcase("user0", ["first-win", "social-butterfly"])).toBeNull();
+    expect(await findLockedShowcase("user0", ["first-win", "winner", "veteran"])).toBe("winner");
+  });
+
+  it("unlocks an achievement for the showcase as soon as it is unlocked", async () => {
+    expect(await findLockedShowcase("user3", ["customizer"])).toBe("customizer");
+    await updateProfile("user3", { theme: "kawaii" });
+    expect(await findLockedShowcase("user3", ["customizer"])).toBeNull();
+  });
+
+  it("throws for a player who does not exist", async () => {
+    await expect(findLockedShowcase("nobody", ["first-win"])).rejects.toThrow("No user nobody");
   });
 });

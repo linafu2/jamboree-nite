@@ -36,10 +36,11 @@ function knownBanner(id: string | undefined): ProfileBanner | "" {
  * Nothing is saved until the form is submitted, and `discard` throws the draft away.
  * @param saved - the profile details as they are currently saved
  * @returns an object containing
- *  - Draft values `display`, `bio`, `avatar`, `theme`, `banner`, `decorations`, `password`,
- *    and `confirm` (`theme` is "" for the default theme and `banner` is "" for no banner)
+ *  - Draft values `display`, `bio`, `avatar`, `theme`, `banner`, `decorations`, `showcase`,
+ *    `password`, and `confirm` (`theme` is "" for the default theme, `banner` is "" for no
+ *    banner, and `showcase` is the ids of the featured achievements, in order)
  *  - Setters `setDisplay`, `setBio`, `setAvatar`, `setTheme`, `setBanner`, `setDecorations`,
- *    `setPassword`, and `setConfirm`
+ *    `setShowcase`, `setPassword`, and `setConfirm`
  *  - `changes`, the names of the fields that differ from what is saved
  *  - Possibly-null error message `err`
  *  - `discard`, which resets the draft to what is saved
@@ -53,12 +54,14 @@ export default function useEditProfileForm(saved: ProfileDetails) {
   const savedTheme = saved.customization.theme ?? "";
   const savedBanner = knownBanner(saved.customization.banner);
   const savedDecorations = knownDecorations(saved.customization.decorations);
+  const savedShowcase = saved.customization.showcase;
   const [display, setDisplay] = useState(user.display);
   const [bio, setBio] = useState(saved.bio);
   const [avatar, setAvatar] = useState(savedAvatar);
   const [theme, setTheme] = useState(savedTheme);
   const [banner, setBanner] = useState<ProfileBanner | "">(savedBanner);
   const [decorations, setDecorations] = useState<ProfileDecoration[]>(savedDecorations);
+  const [showcase, setShowcase] = useState<string[]>(savedShowcase);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [err, setErr] = useState<null | string>(null);
@@ -71,6 +74,10 @@ export default function useEditProfileForm(saved: ProfileDetails) {
   const decorationsChanged =
     decorations.length !== savedDecorations.length ||
     decorations.some((decoration) => !savedDecorations.includes(decoration));
+  // The order of the showcase is part of what is saved, so a different order is a change
+  const showcaseChanged =
+    showcase.length !== savedShowcase.length ||
+    showcase.some((id, index) => id !== savedShowcase[index]);
   const passwordChanged = password !== "" || confirm !== "";
   const changes = [
     ...(displayChanged ? ["Display name"] : []),
@@ -79,6 +86,7 @@ export default function useEditProfileForm(saved: ProfileDetails) {
     ...(themeChanged ? ["Theme"] : []),
     ...(bannerChanged ? ["Banner"] : []),
     ...(decorationsChanged ? ["Decorations"] : []),
+    ...(showcaseChanged ? ["Showcase"] : []),
     ...(passwordChanged ? ["Password"] : []),
   ];
 
@@ -92,6 +100,7 @@ export default function useEditProfileForm(saved: ProfileDetails) {
     setTheme(savedTheme);
     setBanner(savedBanner);
     setDecorations(savedDecorations);
+    setShowcase(savedShowcase);
     setPassword("");
     setConfirm("");
     setErr(null);
@@ -124,6 +133,7 @@ export default function useEditProfileForm(saved: ProfileDetails) {
     if (themeChanged) profileUpdates.theme = theme === "" ? null : (theme as ProfileTheme);
     if (bannerChanged) profileUpdates.banner = banner === "" ? null : banner;
     if (decorationsChanged) profileUpdates.decorations = knownDecorations(decorations);
+    if (showcaseChanged) profileUpdates.showcase = showcase;
 
     const checked = zProfileUpdateRequest.safeParse(profileUpdates);
     if (!checked.success) {
@@ -176,6 +186,8 @@ export default function useEditProfileForm(saved: ProfileDetails) {
     setBanner,
     decorations,
     setDecorations,
+    showcase,
+    setShowcase,
     password,
     setPassword,
     confirm,

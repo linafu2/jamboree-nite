@@ -102,6 +102,11 @@ Writing the same activity twice replaces it, so nothing is double counted.
   a locked one with a 400 that names the achievement (`findLockedDecoration`),
   and the profile page never shows a saved one that is not unlocked. Only a
   theme change counts toward the Customizer achievement.
+- The achievement showcase is a list of achievement ids, saved in order, that
+  replaces the old one. The controller refuses an achievement that is not
+  unlocked with a 400 that names it (`findLockedShowcase`), and the profile
+  page never shows a saved one that is not unlocked. Changing it does not
+  count toward Customizer.
 - Display names are changed through `/api/user/:username`.
 
 ### Activity history, detail view, and charts (3.5)

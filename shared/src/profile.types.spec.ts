@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_BIO_LENGTH,
   MAX_PROFILE_DECORATIONS,
+  MAX_SHOWCASED_ACHIEVEMENTS,
+  ACHIEVEMENT_CATALOG,
   PROFILE_BANNERS,
   PROFILE_DECORATIONS,
   PROFILE_THEMES,
@@ -175,5 +177,63 @@ describe("zProfileUpdateRequest appearance fields", () => {
     expect(decoration.success || describeProfileUpdateError(decoration.error)).toBe(
       "Unknown decoration",
     );
+  });
+});
+
+describe("zProfileUpdateRequest showcase", () => {
+  const ids = ACHIEVEMENT_CATALOG.map(({ id }) => id);
+
+  it("accepts any achievements in the catalog, in any order, and the empty list", () => {
+    expect(zProfileUpdateRequest.safeParse({ showcase: [] })).toMatchObject({ success: true });
+    for (const id of ids) {
+      expect(zProfileUpdateRequest.safeParse({ showcase: [id] }), id).toMatchObject({
+        success: true,
+      });
+    }
+    const some = ["hot-streak", "first-win", "customizer"];
+    expect(zProfileUpdateRequest.safeParse({ showcase: some })).toMatchObject({
+      success: true,
+      data: { showcase: some },
+    });
+  });
+
+  it("keeps the order that was chosen", () => {
+    const result = zProfileUpdateRequest.safeParse({ showcase: ["winner", "first-win"] });
+    expect(result).toMatchObject({ success: true, data: { showcase: ["winner", "first-win"] } });
+  });
+
+  it("rejects achievements that do not exist, and values that are not a list", () => {
+    for (const showcase of [["legend"], ["first-win", ""], "first-win", null, [3], ["First Win"]]) {
+      expect(zProfileUpdateRequest.safeParse({ showcase }), JSON.stringify(showcase)).toMatchObject(
+        { success: false },
+      );
+    }
+    const result = zProfileUpdateRequest.safeParse({ showcase: ["legend"] });
+    expect(result.success || describeProfileUpdateError(result.error)).toBe("Unknown achievement");
+  });
+
+  it("drops an achievement that is listed twice instead of counting it twice", () => {
+    expect(
+      zProfileUpdateRequest.safeParse({ showcase: ["first-win", "winner", "first-win"] }),
+    ).toMatchObject({ success: true, data: { showcase: ["first-win", "winner"] } });
+  });
+
+  it("rejects more achievements than the limit, and says why", () => {
+    const tooMany = ids.slice(0, MAX_SHOWCASED_ACHIEVEMENTS + 1);
+    const result = zProfileUpdateRequest.safeParse({ showcase: tooMany });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(describeProfileUpdateError(result.error)).toBe(
+        `Choose at most ${MAX_SHOWCASED_ACHIEVEMENTS} achievements to showcase`,
+      );
+    }
+    expect(
+      zProfileUpdateRequest.safeParse({ showcase: ids.slice(0, MAX_SHOWCASED_ACHIEVEMENTS) }),
+    ).toMatchObject({ success: true });
+  });
+
+  it("has a limit smaller than the catalog, so a showcase has to be chosen", () => {
+    expect(MAX_SHOWCASED_ACHIEVEMENTS).toBe(3);
+    expect(ids.length).toBeGreaterThan(MAX_SHOWCASED_ACHIEVEMENTS);
   });
 });

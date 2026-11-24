@@ -70,6 +70,10 @@ an optional reward) plus a per-player progress record.
   and never reused. Adding an achievement means adding one definition there.
   `achievement.catalog.spec.ts` checks that the ids are unique and every
   definition is valid.
+- `zShowcase` checks the achievements chosen for the showcase: each must be in
+  the catalog, a repeated one counts once, the order is kept, and at most
+  `MAX_SHOWCASED_ACHIEVEMENTS` (3) are allowed. Whether they are unlocked is
+  checked by the server.
 - `EligibleCustomization` lists the titles, badges, showcase items and
   decorations a player has unlocked. An achievement's `reward` can give a
   `title`, a `badge`, and a `decoration`.

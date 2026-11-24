@@ -4,6 +4,7 @@ import useProfile from "../hooks/useProfile.ts";
 import ProfileHeader from "../components/ProfileHeader.tsx";
 import StatisticsSummary from "../components/StatisticsSummary.tsx";
 import AchievementSummary from "../components/AchievementSummary.tsx";
+import AchievementShowcase from "../components/AchievementShowcase.tsx";
 import TournamentBadges from "../components/TournamentBadges.tsx";
 import { useProfileTournamentBadges } from "../hooks/useAwardCeremony.ts";
 import RecentActivityList from "../components/RecentActivityList.tsx";
@@ -46,6 +47,10 @@ export default function Profile() {
           </div>
         )}
       </ProfileHeader>
+      <AchievementShowcase
+        achievements={profile.achievements}
+        chosen={profile.details.customization.showcase}
+      />
       <hr />
       <StatisticsSummary username={profile.user.username} statistics={profile.statistics} />
       <hr />
