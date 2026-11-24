@@ -10,7 +10,6 @@ import {
   removeSocket,
 } from "../services/presence.service.ts";
 
-
 /**
  * Handle a socket message saying the user is active on this page
  */

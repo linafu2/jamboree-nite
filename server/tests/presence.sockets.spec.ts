@@ -42,7 +42,10 @@ describe("presenceActive", () => {
   });
 
   it("ignores messages with bad credentials, and logs the error", async () => {
-    await socketActive(page("bad-tab"), io)({
+    await socketActive(
+      page("bad-tab"),
+      io,
+    )({
       auth: { ...auth1, password: "wrong" },
       payload: null,
     });
