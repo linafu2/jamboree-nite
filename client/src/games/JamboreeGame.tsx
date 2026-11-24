@@ -68,6 +68,7 @@ function MovingMarker({
         className="jamboreePlayerMarker"
         src={jamboreeCharacterImages[player.characterId]}
         alt=""
+        data-player-number={move.playerIndex + 1}
         style={{ backgroundColor: jamboreeCharacterColors[player.characterId] }}
       />
     </div>
@@ -499,6 +500,7 @@ export default function JamboreeGame({
                       className="jamboreePlayerMarker"
                       src={jamboreeCharacterImages[view.players[index].characterId]}
                       alt=""
+                      data-player-number={index + 1}
                       style={{
                         backgroundColor: jamboreeCharacterColors[view.players[index].characterId],
                       }}
@@ -538,6 +540,7 @@ export default function JamboreeGame({
                 className="jamboreePlayerMarker"
                 src={jamboreeCharacterImages[boardPlayer.characterId]}
                 alt=""
+                data-player-number={index + 1}
                 style={{ backgroundColor: jamboreeCharacterColors[boardPlayer.characterId] }}
                 aria-hidden="true"
               />

@@ -960,6 +960,7 @@ test("the host can add bots that take server-controlled turns", async ({ browser
       ).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Start Game" })).toBeEnabled();
+    await page.getByRole("button", { name: "Mario" }).click();
     await page.getByRole("button", { name: "Start Game" }).click();
     await expect(page.getByText("Round 1 of 5")).toBeVisible();
     const board = page.getByRole("grid", { name: "24-space board" });
@@ -1014,7 +1015,9 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     expect(Math.abs((await boardCard.boundingBox())!.width - boardCardWidth)).toBeLessThan(1);
     for (let index = 0; index < 4; index += 1) {
       const card = boardScores.locator(".jamboreeScore").nth(index);
-      await expect(card.locator(".jamboreePlayerMarker")).toHaveText(String(index + 1));
+      await expect(
+        card.locator(`.jamboreePlayerMarker[data-player-number="${index + 1}"]`),
+      ).toBeVisible();
       await expect(card.locator(".jamboreeCoinIcon")).toBeVisible();
       await expect(card.locator(".jamboreeStarIcon")).toBeVisible();
       await expect(card.locator(".jamboreeScoreCharacter")).toBeVisible();
