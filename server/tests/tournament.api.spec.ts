@@ -209,7 +209,8 @@ describe("POST /api/tournament/:id/edit", () => {
       bannedWords: ["finals"],
       bannedWordLimit: 5,
       kickOut: false,
-      roundCount: 2,
+      // A bracket for 4 players is just its final
+      roundCount: 1,
       gameRoundCount: 15,
       capacity: 4,
       date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),

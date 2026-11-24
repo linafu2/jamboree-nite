@@ -1,0 +1,120 @@
+/* The live lobby's tournament preview: one card per game, side by side when there is room */
+.tournamentPreview {
+  min-height: 20rem;
+}
+
+.previewGames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+}
+
+.previewGame {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 0.6rem;
+  background-color: white;
+}
+
+.previewGame h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* The board's 24 spaces run around the edge of an 8 x 6 grid */
+.previewBoard {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 0.2rem;
+  aspect-ratio: 8 / 6;
+  padding: 0.35rem;
+  border: 1px solid #7eaf89;
+  border-radius: 0.5rem;
+  background-color: #b6dfba;
+}
+
+.previewSpace {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  border-radius: 0.25rem;
+}
+
+.previewSpace-blue {
+  background-color: #287db1;
+}
+
+.previewSpace-red {
+  background-color: #d75c4d;
+}
+
+.previewStar {
+  position: absolute;
+  top: -0.35rem;
+  right: -0.2rem;
+  color: #f2c230;
+  font-size: 0.8rem;
+  text-shadow: 0 0 2px #5a4300;
+}
+
+.previewToken {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 0.95rem;
+  aspect-ratio: 1;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  color: white;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.previewSeats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.previewSeats li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.previewSeats .previewToken {
+  width: 1.2rem;
+  font-size: 0.7rem;
+}
+
+.previewSeatName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewSeatScore {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}

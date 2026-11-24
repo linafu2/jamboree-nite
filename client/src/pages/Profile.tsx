@@ -4,6 +4,9 @@ import useProfile from "../hooks/useProfile.ts";
 import ProfileHeader from "../components/ProfileHeader.tsx";
 import StatisticsSummary from "../components/StatisticsSummary.tsx";
 import AchievementSummary from "../components/AchievementSummary.tsx";
+import AchievementShowcase from "../components/AchievementShowcase.tsx";
+import TournamentBadges from "../components/TournamentBadges.tsx";
+import { useProfileTournamentBadges } from "../hooks/useAwardCeremony.ts";
 import RecentActivityList from "../components/RecentActivityList.tsx";
 
 /**
@@ -19,6 +22,7 @@ export default function Profile() {
   // non-nullish assertion is okay here given that Profile is only called in a
   // route with `:username` on the path
   const profile = useProfile(username!);
+  const tournamentBadges = useProfileTournamentBadges(username!);
   if ("message" in profile) return <div className="content">{profile.message}</div>;
 
   return (
@@ -29,6 +33,8 @@ export default function Profile() {
         bio={profile.details.bio}
         avatar={profile.details.avatar}
         createdAt={profile.user.createdAt}
+        banner={profile.details.customization.banner}
+        decorations={profile.details.customization.decorations}
       >
         {user.username === profile.user.username && (
           <div>
@@ -41,10 +47,16 @@ export default function Profile() {
           </div>
         )}
       </ProfileHeader>
+      <AchievementShowcase
+        achievements={profile.achievements}
+        chosen={profile.details.customization.showcase}
+      />
       <hr />
       <StatisticsSummary username={profile.user.username} statistics={profile.statistics} />
       <hr />
-      <AchievementSummary achievements={profile.achievements} />
+      <AchievementSummary achievements={profile.achievements}>
+        <TournamentBadges badges={tournamentBadges} />
+      </AchievementSummary>
       <hr />
       <RecentActivityList username={profile.user.username} activities={profile.recentActivity} />
     </div>

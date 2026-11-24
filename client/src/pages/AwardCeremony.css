@@ -1,0 +1,296 @@
+/* The award ceremony at the end of a tournament */
+.ceremony {
+  --ceremony-gold: oklch(0.82 0.14 85);
+  --ceremony-silver: oklch(0.82 0.01 250);
+  --ceremony-bronze: oklch(0.7 0.1 55);
+  --ceremony-mine: oklch(0.95 0.05 140);
+  --ceremony-mine-border: oklch(0.55 0.12 140);
+  max-width: 900px;
+}
+
+.ceremonyHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ceremonyMyBadges {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--ceremony-mine-border);
+  border-radius: 0.5rem;
+  background-color: var(--ceremony-mine);
+}
+
+/* The winner */
+.ceremonyWinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem 1rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(oklch(0.97 0.05 90), oklch(0.92 0.08 85));
+  text-align: center;
+}
+
+.ceremonyTrophy {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.ceremonyWinnerName {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+/* The podium: second, first, third from left to right on wide screens */
+.ceremonyPodium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ceremonyStep {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 12rem;
+  text-align: center;
+}
+
+.ceremonyStep1 {
+  order: 2;
+}
+
+.ceremonyStep2 {
+  order: 1;
+}
+
+.ceremonyStep3 {
+  order: 3;
+}
+
+.ceremonyMedal {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.ceremonyStepName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ceremonyStepBlock {
+  display: grid;
+  place-items: start center;
+  align-self: stretch;
+  padding-top: 0.4rem;
+  border-radius: 0.4rem 0.4rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.ceremonyStep1 .ceremonyStepBlock {
+  height: 6rem;
+  background-color: var(--ceremony-gold);
+}
+
+.ceremonyStep2 .ceremonyStepBlock {
+  height: 4.5rem;
+  background-color: var(--ceremony-silver);
+}
+
+.ceremonyStep3 .ceremonyStepBlock {
+  height: 3.25rem;
+  background-color: var(--ceremony-bronze);
+}
+
+/* Standings */
+.ceremonyTableWrap {
+  overflow-x: auto;
+}
+
+.ceremonyStandings {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ceremonyStandings th,
+.ceremonyStandings td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px dashed black;
+  text-align: left;
+}
+
+.ceremonyStandings thead th {
+  font-size: 0.8rem;
+  color: var(--gray-foreground);
+}
+
+.ceremonyStandings tbody th {
+  font-weight: normal;
+}
+
+.ceremonyTop {
+  font-weight: 600;
+}
+
+.ceremonyTop1 td:first-child {
+  box-shadow: inset 4px 0 var(--ceremony-gold);
+}
+
+.ceremonyTop2 td:first-child {
+  box-shadow: inset 4px 0 var(--ceremony-silver);
+}
+
+.ceremonyTop3 td:first-child {
+  box-shadow: inset 4px 0 var(--ceremony-bronze);
+}
+
+.ceremonyMine {
+  background-color: var(--ceremony-mine);
+}
+
+.ceremonyYou {
+  font-weight: 600;
+}
+
+.ceremonyBotTag {
+  padding: 0.05rem 0.4rem;
+  border-radius: 1rem;
+  background-color: var(--gray-background);
+  border: 1px solid #ccc;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--gray-foreground);
+}
+
+/* Badges */
+.ceremonyBadges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ceremonyBadge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 0.6rem;
+  background-color: white;
+}
+
+.ceremonyBadgeMine {
+  border: 2px solid var(--ceremony-mine-border);
+  background-color: var(--ceremony-mine);
+}
+
+.ceremonyBadgeIcon {
+  flex-shrink: 0;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.ceremonyBadgeKind {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gray-foreground);
+}
+
+.ceremonyAdded {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ceremony-mine-border);
+}
+
+/* Narrow screens: the podium becomes a list, first place on top */
+@media (max-width: 600px) {
+  .ceremonyPodium {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ceremonyStep {
+    flex-direction: row;
+    gap: 0.6rem;
+    max-width: none;
+    text-align: left;
+  }
+
+  .ceremonyStep1,
+  .ceremonyStep2,
+  .ceremonyStep3 {
+    order: 0;
+  }
+
+  .ceremonyStepBlock {
+    display: none;
+  }
+}
+
+/*
+ * The opening animation: the winner appears, the podium rises, then the
+ * badges. Everything is visible without it; it only runs while the page has
+ * `ceremonyAnimating`, which Skip removes, and never with reduced motion.
+ */
+@keyframes ceremonyAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes ceremonyRise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.ceremonyAnimating .ceremonyWinner {
+  animation: ceremonyAppear 500ms ease-out backwards;
+}
+
+.ceremonyAnimating .ceremonyStep {
+  animation: ceremonyRise 450ms ease-out backwards;
+}
+
+.ceremonyAnimating .ceremonyStep3 {
+  animation-delay: 500ms;
+}
+
+.ceremonyAnimating .ceremonyStep2 {
+  animation-delay: 800ms;
+}
+
+.ceremonyAnimating .ceremonyStep1 {
+  animation-delay: 1100ms;
+}
+
+.ceremonyAnimating .ceremonyBadge {
+  animation: ceremonyAppear 400ms ease-out 1500ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceremonyAnimating .ceremonyWinner,
+  .ceremonyAnimating .ceremonyStep,
+  .ceremonyAnimating .ceremonyBadge {
+    animation: none;
+  }
+}

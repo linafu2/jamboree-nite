@@ -2,7 +2,11 @@ import "./TournamentLobby.css";
 import { useEffect, useState } from "react";
 import type { SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useParams } from "react-router-dom";
+import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
+import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
+import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
+import TournamentPreview from "../components/TournamentPreview.tsx";
 import useAuth from "../hooks/useAuth.ts";
 import useTournamentUpdates from "../hooks/useTournamentUpdates.ts";
 import { getTournamentById, leaveTournament } from "../services/tournamentService.ts";
@@ -23,10 +27,12 @@ function PlayerLink({ user }: { user: SafeUserInfo }) {
  * `/tournament/:tournamentId/live`. Once a tournament starts, its waiting room
  * sends everyone here.
  *
- * It shows the tournament's name, hosts, and contestants (AI bots included,
- * labelled as bots), and lets contestants ask to leave, waitlisted players say
- * they'd like an open spot, and the hosts elect replacements. Everything on it
- * updates live.
+ * On the left are the tournament's name and hosts, and the tournament
+ * preview: a live map of each board game being played, with where each
+ * contestant is, and under it the leaderboard preview. On the right are the contestants (AI bots included,
+ * labelled as bots) and the waitlist, where contestants can ask to leave,
+ * waitlisted players say they'd like an open spot, and the hosts elect
+ * replacements. Everything on it updates live.
  *
  * This is a first version, to expand once tournaments run their games.
  */
@@ -89,7 +95,15 @@ export default function LiveTournamentLobby() {
           )}
         </p>
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
+        <div>
+          <AwardCeremonyLink tournamentId={id} tournamentName={tournament.tournamentName} />
+        </div>
 
+        <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
+        <LeaderboardPreview tournamentId={id} />
+      </div>
+
+      <aside className="lobbySide" aria-label="Contestants and waitlist">
         <section className="lobbyCard" aria-labelledby="live-contestants-heading">
           <h2 id="live-contestants-heading">
             Contestants{" "}
@@ -120,10 +134,6 @@ export default function LiveTournamentLobby() {
             </ul>
           )}
         </section>
-      </div>
-
-      <aside className="lobbySide" aria-label="Leaving and replacements">
-        <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
 
         <section className="lobbyCard" aria-labelledby="live-waitlist-heading">
           <h2 id="live-waitlist-heading">Waitlist</h2>
@@ -160,6 +170,13 @@ export default function LiveTournamentLobby() {
             </button>
           )}
         </section>
+
+        <FullLeaderboardButton
+          tournamentId={tournament.tournamentId}
+          tournamentName={tournament.tournamentName}
+        />
+
+        <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
       </aside>
     </div>
   );

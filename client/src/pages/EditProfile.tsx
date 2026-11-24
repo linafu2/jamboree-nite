@@ -16,5 +16,11 @@ export default function EditProfile() {
     return <div className="content">You can only edit your own profile.</div>;
   }
   if ("message" in profile) return <div className="content">{profile.message}</div>;
-  return <EditProfileForm details={profile.details} />;
+  return (
+    <EditProfileForm
+      details={profile.details}
+      eligible={profile.eligible}
+      achievements={profile.achievements}
+    />
+  );
 }

@@ -56,7 +56,7 @@ describe("POST /api/profile/:username validation", () => {
         { avatar: "https://me:pw@example.com/a.png" },
         "The avatar link can't contain a username or password",
       ],
-      [{ theme: "neon" }, "Unknown theme"],
+      [{ theme: "plaid" }, "Unknown theme"],
       [{ bio: 5 }, "Poorly-formed request"],
       [4, "Poorly-formed request"],
     ];
@@ -84,13 +84,13 @@ describe("POST /api/profile/:username validation", () => {
   });
 
   it("saves nothing when any part of an update is rejected", async () => {
-    await save({ bio: "before", theme: "ocean" });
-    response = await save({ bio: "after", theme: "neon" });
+    await save({ bio: "before", theme: "neon" });
+    response = await save({ bio: "after", theme: "plaid" });
     expect(response.status).toBe(400);
 
     const { details } = await profile();
     expect(details.bio).toBe("before");
-    expect(details.customization.theme).toBe("ocean");
+    expect(details.customization.theme).toBe("neon");
   });
 
   it("removes whitespace around an avatar link", async () => {
@@ -105,14 +105,14 @@ describe("POST /api/profile/:username saved at the same time", () => {
     const responses = await Promise.all([
       save({ bio: "new bio" }),
       save({ avatar: "https://example.com/a.png" }),
-      save({ theme: "sunset" }),
+      save({ theme: "sketchbook" }),
     ]);
     expect(responses.map(({ status }) => status)).toStrictEqual([200, 200, 200]);
 
     const { details } = await profile();
     expect(details.bio).toBe("new bio");
     expect(details.avatar).toBe("https://example.com/a.png");
-    expect(details.customization.theme).toBe("sunset");
+    expect(details.customization.theme).toBe("sketchbook");
   });
 });
 

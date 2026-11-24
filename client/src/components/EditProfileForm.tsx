@@ -2,27 +2,55 @@ import "./Profile.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ACHIEVEMENT_CATALOG,
   MAX_BIO_LENGTH,
-  PROFILE_THEMES,
+  MAX_SHOWCASED_ACHIEVEMENTS,
+  PROFILE_BANNER_OPTIONS,
+  PROFILE_DECORATION_OPTIONS,
+  PROFILE_THEME_OPTIONS,
   bioLength,
   normalizeBio,
+  type AchievementStatus,
+  type EligibleCustomization,
   type ProfileDetails,
+  type ProfileTheme,
 } from "@gamenite/shared";
 import useEditProfileForm from "../hooks/useEditProfileForm.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import ProfileHeader from "./ProfileHeader.tsx";
+import AchievementShowcase from "./AchievementShowcase.tsx";
+import ShowcasePicker from "./ShowcasePicker.tsx";
+import { ChoiceGroup, DecorationGroup, type DecorationChoice } from "./AppearancePicker.tsx";
 
 /**
- * A form for editing the logged-in user's display name, bio, avatar, and
- * password. Next to the form is a preview of the profile header as it will
- * look after saving, and a list of the fields that have been changed.
+ * A form for editing the logged-in user's display name, bio, avatar, appearance (theme,
+ * banner, and decorations), and password. Next to the form is a preview of the profile
+ * header as it will look after saving, and a list of the fields that have been changed.
  */
-export default function EditProfileForm({ details }: { details: ProfileDetails }) {
+export default function EditProfileForm({
+  details,
+  eligible,
+  achievements,
+}: {
+  details: ProfileDetails;
+  eligible: EligibleCustomization;
+  achievements: AchievementStatus[];
+}) {
   const { user } = useLoginContext();
   const navigate = useNavigate();
   const [showPass, setShowPass] = useState(false);
   const form = useEditProfileForm(details);
   const hasChanges = form.changes.length > 0;
+
+  // Each decoration is the reward of an achievement, so it says which one unlocks it
+  const decorationChoices: DecorationChoice[] = PROFILE_DECORATION_OPTIONS.map((option) => {
+    const achievement = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.decoration === option.id);
+    return {
+      ...option,
+      unlocked: eligible.decorations.includes(option.id),
+      unlockedBy: achievement && `${achievement.name}: ${achievement.description}`,
+    };
+  });
 
   return (
     <form className="content spacedSection" onSubmit={form.handleSubmit}>
@@ -58,20 +86,62 @@ export default function EditProfileForm({ details }: { details: ProfileDetails }
             onChange={(e) => form.setAvatar(e.target.value)}
           />
           <div className="smallAndGray">Leave blank to use your initial instead.</div>
-          <label htmlFor="edit-theme">Profile theme</label>
-          <select
-            id="edit-theme"
-            className="notTooWide"
-            value={form.theme}
-            onChange={(e) => form.setTheme(e.target.value)}
-          >
-            <option value="">Default</option>
-            {PROFILE_THEMES.map((theme) => (
-              <option key={theme} value={theme}>
-                {theme[0].toUpperCase() + theme.slice(1)}
-              </option>
-            ))}
-          </select>
+          <hr />
+          <h3>Appearance</h3>
+          <div className="smallAndGray">
+            Every option is shown here. Your choices appear in the preview as you pick them.
+          </div>
+          <ChoiceGroup
+            legend="Profile theme"
+            value={form.theme as ProfileTheme | ""}
+            noneName="Default"
+            noneDescription="The standard look"
+            options={PROFILE_THEME_OPTIONS}
+            onChange={form.setTheme}
+            preview={(id) => (
+              <span
+                className="optionPreview themeSwatch"
+                data-profile-theme={id || undefined}
+                aria-hidden="true"
+              >
+                Aa
+                <span className="swatchDot" />
+                <span className="swatchDot" />
+              </span>
+            )}
+          />
+          <ChoiceGroup
+            legend="Profile banner"
+            value={form.banner}
+            noneName="No banner"
+            noneDescription="Just your name and bio"
+            options={PROFILE_BANNER_OPTIONS}
+            onChange={form.setBanner}
+            preview={(id) =>
+              id === "" ? (
+                <span className="optionPreview noneSwatch" aria-hidden="true" />
+              ) : (
+                <span className="optionPreview" data-profile-banner={id} aria-hidden="true" />
+              )
+            }
+          />
+          <DecorationGroup
+            legend="Decorations"
+            chosen={form.decorations}
+            options={decorationChoices}
+            onChange={form.setDecorations}
+          />
+          <hr />
+          <h3>Showcase</h3>
+          <div className="smallAndGray">
+            Pick up to {MAX_SHOWCASED_ACHIEVEMENTS} unlocked achievements to feature at the top of
+            your profile.
+          </div>
+          <ShowcasePicker
+            achievements={achievements}
+            chosen={form.showcase}
+            onChange={form.setShowcase}
+          />
           <hr />
           <label htmlFor="edit-password">New password</label>
           <div className="inlineRow">
@@ -114,7 +184,10 @@ export default function EditProfileForm({ details }: { details: ProfileDetails }
             bio={form.bio}
             avatar={form.avatar.trim() || null}
             createdAt={user.createdAt}
+            banner={form.banner}
+            decorations={form.decorations}
           />
+          <AchievementShowcase achievements={achievements} chosen={form.showcase} />
           <h4>Unsaved changes</h4>
           {hasChanges ? (
             <ul>

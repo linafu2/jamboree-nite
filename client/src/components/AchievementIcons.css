@@ -1,0 +1,118 @@
+/* A leaderboard row's achievements: a few icons, then "+N" */
+.achievementIcons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.achievementIcon {
+  position: relative;
+  display: inline-flex;
+}
+
+.achievementIconButton,
+.achievementMore {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.35rem;
+  border: 1px solid #ddd;
+  border-radius: 1rem;
+  background-color: white;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.achievementMore {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.achievementIconButton:hover,
+.achievementMore:hover {
+  border-color: var(--gray-foreground);
+}
+
+.achievementTip {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% + 0.4rem);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.4rem;
+  color: white;
+  background-color: #222;
+  font-size: 0.8rem;
+  text-align: left;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.achievementTip[hidden] {
+  display: none;
+}
+
+/* The list of all of a player's achievements */
+.achievementsDialog {
+  /* reset.css zeroes every margin, which undoes the browser's centering of modals */
+  margin: auto;
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.75rem;
+}
+
+.achievementsDialog::backdrop {
+  background-color: rgb(0 0 0 / 40%);
+}
+
+.achievementsDialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.achievementsDialogList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievementsDialogList li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.achievementsDialogIcon {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.achievementsDialogMeta {
+  display: block;
+}
+
+.achievementsDialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.achievementsDialogButtons button {
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: #fff;
+}

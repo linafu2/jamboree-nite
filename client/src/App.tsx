@@ -27,10 +27,12 @@ import NewTournament from "./pages/NewTournament.tsx";
 import TournamentLobby from "./pages/TournamentLobby.tsx";
 import EditTournament from "./pages/EditTournament.tsx";
 import LiveTournamentLobby from "./pages/LiveTournamentLobby.tsx";
+import Leaderboard from "./pages/Leaderboard.tsx";
 import TimeContextKeeper from "./components/UpdatingTimeContext.tsx";
 import Chats from "./pages/Chats.tsx";
 import ActivityDetail from "./pages/ActivityDetail.tsx";
 import TournamentInvite from "./pages/TournamentInvite.tsx";
+import AwardCeremony from "./pages/AwardCeremony.tsx";
 
 /** If `true`, all incoming socket messages will be logged */
 const DEBUG_SOCKETS = false;
@@ -86,6 +88,8 @@ export default function App() {
             <Route path="/tournament/:tournamentId" element={<TournamentLobby />} />
             <Route path="/tournament/:tournamentId/edit" element={<EditTournament />} />
             <Route path="/tournament/:tournamentId/live" element={<LiveTournamentLobby />} />
+            <Route path="/tournament/:tournamentId/leaderboard" element={<Leaderboard />} />
+            <Route path="/tournament/:tournamentId/ceremony" element={<AwardCeremony />} />
             <Route path="/profile/:username" element={<Profile />} />
             <Route path="/profile/:username/edit" element={<EditProfile />} />
             <Route path="/profile/:username/statistics" element={<Statistics />} />
