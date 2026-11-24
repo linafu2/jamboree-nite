@@ -378,3 +378,86 @@
     opacity: 0.8;
   }
 }
+
+/* ----- The achievement showcase picker ----- */
+
+.showcaseChoices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+
+.showcaseChoice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "box name"
+    ". info";
+  align-items: center;
+  column-gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 2px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--gray-background);
+}
+
+.showcaseChoice input {
+  grid-area: box;
+}
+
+.showcaseChoice label {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.showcaseChoice .smallAndGray {
+  grid-area: info;
+}
+
+.showcaseChoice .showcaseIcon {
+  font-size: 1.4rem;
+}
+
+.showcaseChoice.chosen {
+  border-color: var(--profile-accent, oklch(0.55 0.1 260));
+  box-shadow: 0 0 0 1px var(--profile-accent, oklch(0.55 0.1 260));
+}
+
+.showcaseChoice.locked {
+  opacity: 0.7;
+}
+
+.showcaseChoice.locked label {
+  cursor: not-allowed;
+}
+
+.showcaseOrder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  padding-left: 1.5rem;
+}
+
+.showcaseOrder li {
+  padding-left: 0.25rem;
+}
+
+.showcaseOrder li > span:first-child {
+  display: inline-block;
+  min-width: 9rem;
+}
+
+.showcaseMoves {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.showcaseMoves button {
+  min-height: 1.75rem;
+  padding-inline: 0.6rem;
+}

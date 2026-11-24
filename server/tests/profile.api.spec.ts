@@ -575,3 +575,111 @@ describe("Decorations have to be unlocked", () => {
     expect(response.body.details.customization.decorations).toStrictEqual([]);
   });
 });
+
+describe("The achievement showcase", () => {
+  // user0 has unlocked First Win, Hot Streak, and Social Butterfly. user3 has unlocked nothing
+  const post = (payload: object, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should save the chosen achievements in order and show them on the profile", async () => {
+    response = await post({ showcase: ["social-butterfly", "first-win", "hot-streak"] });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.showcase).toStrictEqual([
+      "social-butterfly",
+      "first-win",
+      "hot-streak",
+    ]);
+
+    // Anyone who looks at the profile sees the same showcase
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.customization.showcase).toStrictEqual([
+      "social-butterfly",
+      "first-win",
+      "hot-streak",
+    ]);
+  });
+
+  it("should change the order, shorten the showcase, and clear it", async () => {
+    await post({ showcase: ["first-win", "hot-streak"] });
+
+    response = await post({ showcase: ["hot-streak", "first-win"] });
+    expect(response.body.customization.showcase).toStrictEqual(["hot-streak", "first-win"]);
+
+    response = await post({ showcase: ["first-win"] });
+    expect(response.body.customization.showcase).toStrictEqual(["first-win"]);
+
+    response = await post({ showcase: [] });
+    expect(response.body.customization.showcase).toStrictEqual([]);
+  });
+
+  it("should keep the showcase when something else is saved", async () => {
+    await post({ showcase: ["first-win"] });
+    response = await post({ bio: "A new bio", banner: "stars" });
+    expect(response.body).toMatchObject({
+      bio: "A new bio",
+      customization: { showcase: ["first-win"], banner: "stars" },
+    });
+  });
+
+  it("should refuse an achievement that is still locked, and name it", async () => {
+    response = await post({ showcase: ["veteran"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("You haven't unlocked the Veteran achievement yet.");
+
+    response = await post({ showcase: ["first-win"] }, auth3);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("You haven't unlocked the First Win achievement yet.");
+  });
+
+  it("should refuse the whole update when only one of the achievements is locked", async () => {
+    response = await post({ bio: "Should not stick", showcase: ["first-win", "winner"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain("Winner achievement");
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.customization.showcase).toStrictEqual([]);
+  });
+
+  it("should return 400, and say why, for achievements that do not exist or too many", async () => {
+    response = await post({ showcase: ["legend"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown achievement");
+
+    response = await post({ showcase: ["first-win", "hot-streak", "social-butterfly", "winner"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Choose at most 3 achievements to showcase");
+
+    for (const payload of [{ showcase: "first-win" }, { showcase: null }, { showcase: [3] }]) {
+      response = await post(payload);
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it("should not let a player change someone else's showcase", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth3, payload: { showcase: [] } });
+    expect(response.status).toBe(403);
+  });
+
+  it("should unlock an achievement for the showcase as soon as it is earned", async () => {
+    response = await post({ showcase: ["customizer"] }, auth3);
+    expect(response.status).toBe(400);
+
+    await post({ theme: "neon" }, auth3);
+    response = await post({ showcase: ["customizer"] }, auth3);
+    expect(response.status).toBe(200);
+    expect(response.body.customization.showcase).toStrictEqual(["customizer"]);
+  });
+
+  it("should not show a saved achievement that is not unlocked", async () => {
+    await ProfileRepo.set((await getUserByUsername("user3"))!.userId, {
+      bio: "",
+      customization: { badges: [], decorations: [], showcase: ["first-win", "winner"] },
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization.showcase).toStrictEqual([]);
+  });
+});
