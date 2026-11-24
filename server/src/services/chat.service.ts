@@ -4,6 +4,7 @@ import { type UserWithId } from "../types.ts";
 import type { ChatRecord, RecordId } from "../models.ts";
 import { ChatRepo } from "../repository.ts";
 import { areFriends } from "./friend.service.ts";
+import { withLock } from "../lock.ts";
 
 /**
  * Expand a stored chat
@@ -94,13 +95,16 @@ export async function addMessageToChat(
   user: UserWithId,
   messageId: RecordId,
 ): Promise<ChatInfo> {
-  const chat = await ChatRepo.find(chatId);
-  if (!chat) throw new Error(`user ${user.username} sent to invalid chat id`);
-  const newChat: ChatRecord = {
-    ...chat,
-    messages: [...chat.messages, messageId],
-  };
-  await ChatRepo.set(chatId, newChat);
+  // One message at a time, so two players sending at once can't drop each other's message
+  await withLock(`chat:${chatId}`, async () => {
+    const chat = await ChatRepo.find(chatId);
+    if (!chat) throw new Error(`user ${user.username} sent to invalid chat id`);
+    const newChat: ChatRecord = {
+      ...chat,
+      messages: [...chat.messages, messageId],
+    };
+    await ChatRepo.set(chatId, newChat);
+  });
   return populateChatInfo(chatId);
 }
 
