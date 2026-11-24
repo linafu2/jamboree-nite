@@ -1,0 +1,358 @@
+@import "./ProfileThemes.css";
+
+/* Profile appearance: the pickers on the edit page, and the banners and decorations that
+   they choose. A banner or decoration is an element with a data-profile-banner attribute
+   or a decoration class, so the pickers' previews look exactly like the real thing. */
+
+/* ----- The pickers ----- */
+
+.optionGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+}
+
+.optionGroup legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.optionCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 2px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--gray-background);
+  cursor: pointer;
+}
+
+.optionCard.chosen {
+  border-color: var(--profile-accent, oklch(0.55 0.1 260));
+  box-shadow: 0 0 0 1px var(--profile-accent, oklch(0.55 0.1 260));
+}
+
+.optionCard.unavailable {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.optionCard:focus-within {
+  outline: 3px solid oklch(0.6 0.15 250);
+  outline-offset: 2px;
+}
+
+/* The real radio button or checkbox covers the whole card, so the card is one big target
+   that the keyboard and screen readers can still reach */
+.optionCard input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+}
+
+.optionName {
+  font-weight: 600;
+}
+
+.optionPreview {
+  display: block;
+  height: 3rem;
+  border-radius: 0.35rem;
+}
+
+/* A theme card shows a sample of the theme: its own background, font, and colors */
+.themeSwatch {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.6rem;
+  overflow: hidden;
+  border-left: 0.6rem solid var(--profile-accent, oklch(0.7 0 0));
+  background-color: var(--profile-tint, oklch(0.97 0 0));
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.swatchDot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background-color: var(--profile-accent, oklch(0.7 0 0));
+}
+
+.swatchDot + .swatchDot {
+  background-color: var(--profile-accent-2, var(--profile-accent, oklch(0.8 0 0)));
+}
+
+.noneSwatch {
+  border: 1px dashed var(--gray-foreground);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 0.5rem,
+    var(--gray-foreground) 0.5rem calc(0.5rem + 1px)
+  );
+}
+
+.iconPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  border: 1px solid var(--gray-foreground);
+}
+
+/* ----- Banners ----- */
+
+[data-profile-banner="stars"] {
+  background-color: oklch(0.2 0.07 270);
+  background-image:
+    radial-gradient(circle, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle, oklch(0.92 0.1 95) 0 1px, transparent 1.5px),
+    linear-gradient(180deg, oklch(0.18 0.07 270), oklch(0.32 0.12 285));
+  background-size:
+    37px 37px,
+    61px 61px,
+    100% 100%;
+  background-position:
+    0 0,
+    19px 23px,
+    0 0;
+}
+
+[data-profile-banner="waves"] {
+  background-color: oklch(0.55 0.12 235);
+  background-image: repeating-radial-gradient(
+    circle at 50% 180%,
+    oklch(0.7 0.11 225) 0 0.7rem,
+    oklch(0.55 0.12 235) 0.7rem 1.4rem
+  );
+}
+
+[data-profile-banner="pines"] {
+  background-color: oklch(0.4 0.09 155);
+  background-image:
+    linear-gradient(135deg, oklch(0.32 0.08 160) 25%, transparent 25%),
+    linear-gradient(225deg, oklch(0.32 0.08 160) 25%, transparent 25%),
+    linear-gradient(315deg, oklch(0.5 0.1 150) 25%, transparent 25%),
+    linear-gradient(45deg, oklch(0.5 0.1 150) 25%, transparent 25%);
+  background-size: 2rem 2rem;
+}
+
+[data-profile-banner="dunes"] {
+  background-color: oklch(0.86 0.09 85);
+  background-image:
+    radial-gradient(ellipse at 25% 125%, oklch(0.72 0.12 70) 0 45%, transparent 46%),
+    radial-gradient(ellipse at 75% 135%, oklch(0.65 0.12 60) 0 48%, transparent 49%),
+    linear-gradient(180deg, oklch(0.93 0.07 90), oklch(0.82 0.1 80));
+}
+
+[data-profile-banner="synthwave"] {
+  background-color: #1a0b3b;
+  background-image:
+    radial-gradient(circle at 50% 100%, #ffe45e 0 20%, #ff4fa3 21% 38%, transparent 39%),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 0.6rem,
+      rgb(34 230 255 / 0.55) 0.6rem calc(0.6rem + 1px)
+    ),
+    linear-gradient(180deg, #1a0b3b, #5a1a7a 65%, #ff4fa3);
+}
+
+[data-profile-banner="clouds"] {
+  background-color: #cfe9ff;
+  background-image:
+    radial-gradient(circle at 18% 72%, #fff 0 0.8rem, transparent 0.85rem),
+    radial-gradient(circle at 25% 60%, #fff 0 1.1rem, transparent 1.15rem),
+    radial-gradient(circle at 33% 74%, #fff 0 0.9rem, transparent 0.95rem),
+    radial-gradient(circle at 68% 62%, #fff 0 0.7rem, transparent 0.75rem),
+    radial-gradient(circle at 75% 50%, #fff 0 1rem, transparent 1.05rem),
+    radial-gradient(circle at 83% 64%, #fff 0 0.8rem, transparent 0.85rem),
+    linear-gradient(180deg, #bfe0ff, #ffd9ec);
+}
+
+.profileBanner {
+  height: 5rem;
+}
+
+/* ----- Decorations ----- */
+
+.profileDecorations {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.decorationLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.decorationLayer > span {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  animation-delay: calc(var(--i) * -0.45s);
+  animation-iteration-count: infinite;
+}
+
+.decoration-confetti > span {
+  width: 0.45rem;
+  height: 0.8rem;
+  background-color: hsl(calc(var(--i) * 47) 85% 55%);
+  animation: confettiFall 4.5s linear infinite;
+}
+
+.decoration-sparkles > span::before {
+  content: "✦";
+  color: oklch(0.85 0.15 90);
+  text-shadow: 0 0 6px oklch(0.95 0.12 90);
+}
+
+.decoration-sparkles > span {
+  animation: twinkle 2.2s ease-in-out infinite;
+}
+
+.decoration-snowfall > span::before {
+  content: "❄";
+  color: oklch(0.95 0.02 230);
+  text-shadow: 0 0 3px oklch(0.6 0.08 240);
+}
+
+.decoration-snowfall > span {
+  animation: snowFall 7s linear infinite;
+}
+
+.decoration-bubbles > span {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid oklch(1 0 0 / 0.8);
+  border-radius: 50%;
+  background-color: oklch(1 0 0 / 0.25);
+  animation: bubbleRise 6s ease-in infinite;
+}
+
+.decoration-hearts > span::before {
+  content: "♥";
+  color: oklch(0.7 0.2 0);
+  text-shadow: 0 0 6px oklch(0.9 0.1 0);
+}
+
+.decoration-hearts > span {
+  animation: heartFloat 7s ease-in infinite;
+}
+
+.decoration-petals > span {
+  width: 0.6rem;
+  height: 0.4rem;
+  border-radius: 100% 0 100% 0;
+  background: linear-gradient(135deg, #ffd1e6, #ff9ac8);
+  animation: petalFall 8s linear infinite;
+}
+
+@keyframes heartFloat {
+  from {
+    top: 105%;
+    opacity: 0.95;
+    transform: translateX(0) scale(0.8);
+  }
+  50% {
+    transform: translateX(0.7rem) scale(1.1);
+  }
+  to {
+    top: -10%;
+    opacity: 0;
+    transform: translateX(-0.4rem) scale(0.9);
+  }
+}
+
+@keyframes petalFall {
+  from {
+    top: -10%;
+    transform: translateX(0) rotate(0deg);
+  }
+  50% {
+    transform: translateX(1rem) rotate(200deg);
+  }
+  to {
+    top: 105%;
+    transform: translateX(-0.5rem) rotate(420deg);
+  }
+}
+
+@keyframes confettiFall {
+  from {
+    top: -10%;
+    transform: rotate(0deg);
+  }
+  to {
+    top: 105%;
+    transform: rotate(540deg);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes snowFall {
+  from {
+    top: -10%;
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(0.6rem);
+  }
+  to {
+    top: 105%;
+    transform: translateX(0);
+  }
+}
+
+@keyframes bubbleRise {
+  from {
+    top: 105%;
+    opacity: 0.9;
+  }
+  to {
+    top: -10%;
+    opacity: 0;
+  }
+}
+
+/* Nothing moves for players who ask their device for less motion: the decorations are
+   still there, but still */
+@media (prefers-reduced-motion: reduce) {
+  .decorationLayer > span {
+    animation: none;
+    opacity: 0.8;
+  }
+}

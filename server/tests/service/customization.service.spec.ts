@@ -65,7 +65,7 @@ describe("limitToEligible", () => {
     title: "Veteran",
     badges: ["trophy", "flame", "butterfly"],
     showcase: ["hot-streak", "first-win"],
-    theme: "ocean",
+    theme: "neon",
     banner: "stars",
     decorations: ["confetti"],
   };
@@ -88,7 +88,7 @@ describe("limitToEligible", () => {
     expect(limited).toStrictEqual({
       badges: [],
       showcase: ["first-win"],
-      theme: "ocean",
+      theme: "neon",
       banner: "stars",
       decorations: ["confetti"],
     });
@@ -97,6 +97,6 @@ describe("limitToEligible", () => {
 
   it("does not change the theme, banner, or decorations", () => {
     const limited = limitToEligible(chosen, { titles: [], badges: [], showcase: [] });
-    expect(limited).toMatchObject({ theme: "ocean", banner: "stars", decorations: ["confetti"] });
+    expect(limited).toMatchObject({ theme: "neon", banner: "stars", decorations: ["confetti"] });
   });
 });

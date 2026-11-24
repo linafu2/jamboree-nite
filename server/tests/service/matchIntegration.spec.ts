@@ -119,7 +119,7 @@ describe("A profile only shows the customization a player is eligible for", () =
         title: "Veteran",
         badges: ["flame", "trophy"],
         showcase: ["first-win", "hot-streak"],
-        theme: "ocean",
+        theme: "neon",
         decorations: [],
       },
     });
@@ -132,7 +132,7 @@ describe("A profile only shows the customization a player is eligible for", () =
     expect(details.customization).toStrictEqual({
       badges: [],
       showcase: [],
-      theme: "ocean",
+      theme: "neon",
       decorations: [],
     });
     expect(eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });

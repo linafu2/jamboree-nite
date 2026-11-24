@@ -60,19 +60,47 @@ each of which has an empty state for a player with no activity:
   the outcome, the game, linked opponents, and how long ago it finished (hover
   for the exact date), and a link to the full history.
 
-The profile page picks up the player's chosen theme (`ocean`, `forest`,
-`sunset`, or `midnight`) through a `data-profile-theme` attribute and the CSS
-variables in `components/Profile.css`.
+The profile page picks up the player's chosen theme (`neon`, `kawaii`,
+`sketchbook`, `arcade`, `cottagecore`, or `academia`) through a
+`data-profile-theme` attribute and the CSS in `components/ProfileThemes.css`.
+`ProfileHeader` also draws the chosen banner as a strip across the top, and
+the chosen decorations over the header. A banner or decoration that this
+version of the app does not know is left out rather than breaking the page.
 
 ### Edit profile (3.2)
 
 `EditProfile.tsx`, `EditProfileForm.tsx` and `useEditProfileForm.ts` edit a
-**draft**: a preview lists the pending changes and shows the chosen theme, and
-nothing is saved until the form is submitted. **Discard** resets the draft.
-The form applies the same limits as the server (a bio of at most 300
-characters) and shows the server's error if it rejects an update. Changing the
-display name or password signs the user out, so they sign in again with the
-new details.
+**draft**: a preview shows the chosen theme, banner, and decorations and lists
+the pending changes, and nothing is saved until the form is submitted.
+**Discard** resets the draft. The form applies the same limits as the server
+(a bio of at most 300 characters) and shows the server's error if it rejects
+an update. Changing the display name or password signs the user out, so they
+sign in again with the new details.
+
+The **Appearance** section (`AppearancePicker.tsx`) shows every option at once
+as a card with a picture and a description: seven themes (Default, and six
+aesthetics: **Neon**, **Kawaii**, **Sketchbook**, **Arcade**, **Cottagecore**,
+and **Dark Academia**), seven banners (no banner, **Star banner**, **Waves**,
+**Pines**, **Dunes**, **Synthwave**, **Clouds**), and six decorations
+(**Confetti**, **Sparkles**, **Snowfall**, **Bubbles**, **Hearts**,
+**Petals**). A theme's card shows a sample of it in its own font, background,
+and colors. Themes and banners are radio buttons, so one can be chosen at a
+time. Decorations are checkboxes, with at most three on at once; when three
+are on, the others are disabled until one is turned off. Each card is one
+large target that can also be used from the keyboard, and the preview beside
+the form changes as soon as a choice is made. The pictures on the cards use
+the same styles as the real banners (`components/Appearance.css`), so what you
+pick is what you get. Decorations are animated, and are drawn still when the
+device asks for reduced motion.
+
+A theme (`ProfileThemes.css`) restyles everything inside the themed part of
+the page through a set of variables: the font, page background, surfaces,
+borders, glow, buttons, form fields, progress bars, avatar frame, and charts.
+The navigation and header around the page keep their usual look. Each theme
+also has a little extra of its own, such as Neon's flickering heading,
+Kawaii's hearts before section headings, Sketchbook's highlighter and crooked
+tiles, Arcade's blinking cursor, Cottagecore's leaf ornaments and italic
+headings, and Dark Academia's gold rules and hedera leaves.
 
 ### Statistics page: charts and comparisons (3.5)
 

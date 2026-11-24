@@ -23,19 +23,19 @@ describe("Saving a profile", () => {
     await updateProfile("user3", {
       bio: "hello",
       avatar: "https://example.com/a.png",
-      theme: "ocean",
+      theme: "neon",
     });
 
     expect(await ProfileRepo.get(userId)).toStrictEqual({
       bio: "hello",
       avatar: "https://example.com/a.png",
-      customization: { ...defaultCustomization, theme: "ocean" },
+      customization: { ...defaultCustomization, theme: "neon" },
     });
   });
 
   it("does not store an avatar or theme that was removed", async () => {
     const userId = await idOf("user3");
-    await updateProfile("user3", { avatar: "https://example.com/a.png", theme: "forest" });
+    await updateProfile("user3", { avatar: "https://example.com/a.png", theme: "kawaii" });
     await updateProfile("user3", { avatar: null, theme: null });
 
     expect(await ProfileRepo.get(userId)).toStrictEqual({
@@ -45,12 +45,12 @@ describe("Saving a profile", () => {
   });
 
   it("keeps what was saved when the profile is read again", async () => {
-    await updateProfile("user3", { bio: "kept", theme: "sunset" });
+    await updateProfile("user3", { bio: "kept", theme: "sketchbook" });
 
     const profile = await getProfileInfo("user3");
     expect(profile?.details).toStrictEqual({
       bio: "kept",
-      customization: { ...defaultCustomization, theme: "sunset" },
+      customization: { ...defaultCustomization, theme: "sketchbook" },
     });
   });
 });
@@ -60,13 +60,13 @@ describe("Saving a profile twice at once", () => {
     await Promise.all([
       updateProfile("user3", { bio: "new bio" }),
       updateProfile("user3", { avatar: "https://example.com/a.png" }),
-      updateProfile("user3", { theme: "midnight" }),
+      updateProfile("user3", { theme: "arcade" }),
     ]);
 
     expect(await getProfileDetails(await idOf("user3"))).toStrictEqual({
       bio: "new bio",
       avatar: "https://example.com/a.png",
-      customization: { ...defaultCustomization, theme: "midnight" },
+      customization: { ...defaultCustomization, theme: "arcade" },
     });
   });
 
@@ -83,8 +83,8 @@ describe("Saving a profile twice at once", () => {
   it("counts a theme change once, even if it is asked for twice at the same time", async () => {
     const userId = await idOf("user3");
     await Promise.all([
-      updateProfile("user3", { theme: "ocean" }),
-      updateProfile("user3", { theme: "ocean" }),
+      updateProfile("user3", { theme: "neon" }),
+      updateProfile("user3", { theme: "neon" }),
     ]);
 
     const customizer = (await getRecordedProgress(userId)).find(
@@ -167,13 +167,13 @@ describe("Reading a stored profile that is damaged", () => {
     await ProfileRepo.set(userId, {
       bio: "fine",
       avatar: "https://example.com/a.png",
-      customization: { ...defaultCustomization, theme: "forest", title: "Champ" },
+      customization: { ...defaultCustomization, theme: "kawaii", title: "Champ" },
     });
 
     expect(await getProfileDetails(userId)).toStrictEqual({
       bio: "fine",
       avatar: "https://example.com/a.png",
-      customization: { ...defaultCustomization, theme: "forest", title: "Champ" },
+      customization: { ...defaultCustomization, theme: "kawaii", title: "Champ" },
     });
   });
 
@@ -183,5 +183,202 @@ describe("Reading a stored profile that is damaged", () => {
     const profile = await getProfileInfo("user3");
     expect(profile?.details.customization).toStrictEqual(defaultCustomization);
     expect(profile?.statistics.overall.played).toBe(0);
+  });
+});
+
+describe("Saving a profile's banner and decorations", () => {
+  it("stores the banner and decorations, in the order they were chosen", async () => {
+    const userId = await idOf("user3");
+    await updateProfile("user3", { banner: "stars", decorations: ["sparkles", "confetti"] });
+
+    expect(await ProfileRepo.get(userId)).toStrictEqual({
+      bio: "",
+      customization: {
+        ...defaultCustomization,
+        banner: "stars",
+        decorations: ["sparkles", "confetti"],
+      },
+    });
+  });
+
+  it("does not store a banner that was removed, and removes every decoration with an empty list", async () => {
+    const userId = await idOf("user3");
+    await updateProfile("user3", { banner: "waves", decorations: ["snowfall"] });
+    await updateProfile("user3", { banner: null, decorations: [] });
+
+    expect(await ProfileRepo.get(userId)).toStrictEqual({
+      bio: "",
+      customization: defaultCustomization,
+    });
+  });
+
+  it("replaces the whole list of decorations rather than adding to it", async () => {
+    await updateProfile("user3", { decorations: ["confetti", "sparkles"] });
+    const details = await updateProfile("user3", { decorations: ["bubbles"] });
+
+    expect(details.customization.decorations).toStrictEqual(["bubbles"]);
+  });
+
+  it("keeps the banner and decorations when other things change, and the other way around", async () => {
+    await updateProfile("user3", {
+      theme: "kawaii",
+      banner: "pines",
+      decorations: ["snowfall"],
+      bio: "first",
+    });
+
+    const afterBio = await updateProfile("user3", { bio: "second" });
+    expect(afterBio.customization).toStrictEqual({
+      ...defaultCustomization,
+      theme: "kawaii",
+      banner: "pines",
+      decorations: ["snowfall"],
+    });
+
+    const afterBanner = await updateProfile("user3", { banner: "dunes" });
+    expect(afterBanner).toStrictEqual({
+      bio: "second",
+      customization: {
+        ...defaultCustomization,
+        theme: "kawaii",
+        banner: "dunes",
+        decorations: ["snowfall"],
+      },
+    });
+  });
+
+  it("shows the banner and decorations on the profile page", async () => {
+    await updateProfile("user3", { banner: "stars", decorations: ["confetti"] });
+
+    const profile = await getProfileInfo("user3");
+    expect(profile?.details.customization).toMatchObject({
+      banner: "stars",
+      decorations: ["confetti"],
+    });
+  });
+
+  it("does not count a banner or decoration change toward Customizer, only a theme change", async () => {
+    const userId = await idOf("user3");
+    await updateProfile("user3", { banner: "stars", decorations: ["confetti", "sparkles"] });
+    const progress = async () =>
+      (await getRecordedProgress(userId)).find(
+        ({ achievementId }) => achievementId === "customizer",
+      )?.progress;
+    expect(await progress()).toBeUndefined();
+
+    await updateProfile("user3", { theme: "neon", banner: "waves" });
+    expect(await progress()).toBe(1);
+  });
+
+  it("keeps both changes when a banner and decorations are saved at the same time", async () => {
+    await Promise.all([
+      updateProfile("user3", { banner: "dunes" }),
+      updateProfile("user3", { decorations: ["bubbles", "sparkles"] }),
+    ]);
+
+    expect((await getProfileDetails(await idOf("user3"))).customization).toStrictEqual({
+      ...defaultCustomization,
+      banner: "dunes",
+      decorations: ["bubbles", "sparkles"],
+    });
+  });
+
+  it("does not remove them when an unlocked-items filter is applied to the profile page", async () => {
+    // Banners and decorations are open to everyone, unlike titles and badges
+    await updateProfile("user4", { banner: "stars", decorations: ["confetti"] });
+
+    const profile = await getProfileInfo("user4");
+    expect(profile?.eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });
+    expect(profile?.details.customization.banner).toBe("stars");
+    expect(profile?.details.customization.decorations).toStrictEqual(["confetti"]);
+  });
+});
+
+describe("Saving an aesthetic appearance", () => {
+  it("stores an aesthetic theme with a matching banner and decorations", async () => {
+    const details = await updateProfile("user3", {
+      theme: "kawaii",
+      banner: "clouds",
+      decorations: ["hearts", "petals"],
+    });
+
+    expect(details.customization).toStrictEqual({
+      ...defaultCustomization,
+      theme: "kawaii",
+      banner: "clouds",
+      decorations: ["hearts", "petals"],
+    });
+  });
+
+  it("counts a change to an aesthetic theme toward Customizer, like any theme", async () => {
+    const userId = await idOf("user3");
+    await updateProfile("user3", { theme: "neon" });
+    await updateProfile("user3", { theme: "arcade" });
+
+    const customizer = (await getRecordedProgress(userId)).find(
+      ({ achievementId }) => achievementId === "customizer",
+    );
+    expect(customizer?.progress).toBe(2);
+  });
+});
+
+describe("A profile saved with a theme that is no longer offered", () => {
+  it("reads as having no theme, and keeps everything else", async () => {
+    const userId = await idOf("user3");
+    await ProfileRepo.set(userId, {
+      bio: "from before",
+      customization: { ...defaultCustomization, theme: "ocean", banner: "stars" },
+    });
+
+    expect(await getProfileDetails(userId)).toStrictEqual({
+      bio: "from before",
+      customization: { ...defaultCustomization, banner: "stars" },
+    });
+    expect((await getProfileInfo("user3"))?.details.customization.theme).toBeUndefined();
+  });
+
+  it("lets the player pick a new theme, which counts toward Customizer", async () => {
+    const userId = await idOf("user3");
+    await ProfileRepo.set(userId, {
+      bio: "",
+      customization: { ...defaultCustomization, theme: "midnight" },
+    });
+
+    const details = await updateProfile("user3", { theme: "cottagecore" });
+    expect(details.customization.theme).toBe("cottagecore");
+    const customizer = (await getRecordedProgress(userId)).find(
+      ({ achievementId }) => achievementId === "customizer",
+    );
+    expect(customizer?.progress).toBe(1);
+  });
+
+  it("drops the old theme the next time the profile is saved", async () => {
+    const userId = await idOf("user3");
+    await ProfileRepo.set(userId, {
+      bio: "",
+      customization: { ...defaultCustomization, theme: "forest" },
+    });
+
+    await updateProfile("user3", { bio: "new bio" });
+    expect(await ProfileRepo.get(userId)).toStrictEqual({
+      bio: "new bio",
+      customization: defaultCustomization,
+    });
+  });
+});
+
+describe("Saving each of the themes", () => {
+  it("accepts every theme this version offers", async () => {
+    for (const theme of [
+      "neon",
+      "kawaii",
+      "sketchbook",
+      "arcade",
+      "cottagecore",
+      "academia",
+    ] as const) {
+      const details = await updateProfile("user3", { theme });
+      expect(details.customization.theme, theme).toBe(theme);
+    }
   });
 });

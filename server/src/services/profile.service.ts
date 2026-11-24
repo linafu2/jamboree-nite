@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  PROFILE_THEMES,
   zAvatarUrl,
   zProfileCustomization,
   type ProfileDetails,
@@ -36,7 +37,8 @@ const zStoredProfile = z.object({
 /**
  * Retrieves a user's bio, avatar, and customization. A user who has never
  * edited their profile has an empty bio, no avatar, and default customization.
- * Damaged parts of a stored profile read as their defaults.
+ * Damaged parts of a stored profile read as their defaults, and so does a theme that is no
+ * longer offered (this version of the app has fewer themes than an older one did).
  *
  * @param userId - Valid user id
  * @returns the profile details
@@ -45,6 +47,9 @@ export async function getProfileDetails(userId: string): Promise<ProfileDetails>
   const record = await ProfileRepo.find(userId);
   if (!record) return { bio: "", customization: zProfileCustomization.parse({}) };
   const { bio, avatar, customization } = zStoredProfile.parse(record);
+  if (customization.theme !== undefined && !PROFILE_THEMES.some((t) => t === customization.theme)) {
+    delete customization.theme;
+  }
   return { bio, ...(avatar === undefined ? {} : { avatar }), customization };
 }
 
@@ -106,18 +111,20 @@ export async function getProfileInfo(username: string): Promise<ProfileInfo | nu
 }
 
 /**
- * Updates a user's bio, avatar, and theme. Changing the theme counts toward
- * the Customizer achievement, which unlocks the first time it happens.
+ * Updates a user's bio, avatar, and appearance (theme, banner, and decorations). Changing
+ * the theme counts toward the Customizer achievement, which unlocks the first time it
+ * happens. Changing the banner or the decorations does not.
  *
  * @param username - A valid username
  * @param updates - The fields to change; absent fields are kept, a null avatar
- * removes the avatar, and a null theme goes back to the default theme
+ * removes the avatar, a null theme goes back to the default theme, a null banner removes
+ * the banner, and the decorations replace the whole list of decorations
  * @returns the updated profile details
  * @throws if the username does not exist
  */
 export async function updateProfile(
   username: string,
-  { bio, avatar, theme }: ProfileUpdateRequest,
+  { bio, avatar, theme, banner, decorations }: ProfileUpdateRequest,
 ): Promise<ProfileDetails> {
   const user = await getUserByUsername(username);
   if (!user) throw new Error(`No user ${username}`);
@@ -126,9 +133,13 @@ export async function updateProfile(
     const details = await getProfileDetails(user.userId);
     const newAvatar = avatar === undefined ? details.avatar : (avatar ?? undefined);
     const newTheme = theme === undefined ? details.customization.theme : (theme ?? undefined);
+    const newBanner = banner === undefined ? details.customization.banner : (banner ?? undefined);
     const customization = { ...details.customization };
     if (newTheme === undefined) delete customization.theme;
     else customization.theme = newTheme;
+    if (newBanner === undefined) delete customization.banner;
+    else customization.banner = newBanner;
+    if (decorations !== undefined) customization.decorations = decorations;
 
     await ProfileRepo.set(user.userId, {
       bio: bio ?? details.bio,

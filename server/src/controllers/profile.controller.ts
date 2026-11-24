@@ -43,7 +43,8 @@ export const getByUsername: RestAPI<ProfileInfo, { username: string }> = async (
 };
 
 /**
- * Updates a user's bio, avatar, and theme. A rejected update says which rule it broke
+ * Updates a user's bio, avatar, theme, banner, and decorations. A rejected update says which
+ * rule it broke
  * @param req A request containing the user's credentials and the updates
  * @param res The response, either returning the updated details or an error
  */

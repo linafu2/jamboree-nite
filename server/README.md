@@ -94,6 +94,10 @@ Writing the same activity twice replaces it, so nothing is double counted.
   update saves nothing. The rules are in the root README and in
   `shared/README.md`. Changes to one user's profile are applied one at a time
   so that two saves at once keep both.
+- A profile's appearance is its theme, banner, and decorations. Saving
+  replaces the whole list of decorations, keeps what is not mentioned, and
+  removes the banner or theme when given `null`. They are open to every
+  player. Only a theme change counts toward the Customizer achievement.
 - Display names are changed through `/api/user/:username`.
 
 ### Activity history, detail view, and charts (3.5)

@@ -233,7 +233,7 @@ describe("POST /api/profile/:username", () => {
       { avatar: "javascript:alert(1)" },
       { avatar: "not a link" },
       { avatar: 3 },
-      { theme: "neon" },
+      { theme: "plaid" },
       { theme: 3 },
     ];
     for (const payload of bad) {
@@ -313,17 +313,17 @@ describe("POST /api/profile/:username", () => {
   it("should set a theme, keep it when other things change, and go back to the default with null", async () => {
     response = await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "ocean" } });
+      .send({ auth: auth3, payload: { theme: "neon" } });
     expect(response.status).toBe(200);
-    expect(response.body.customization.theme).toBe("ocean");
+    expect(response.body.customization.theme).toBe("neon");
 
     response = await supertest(app)
       .post("/api/profile/user3")
       .send({ auth: auth3, payload: { bio: "Hello" } });
-    expect(response.body).toMatchObject({ bio: "Hello", customization: { theme: "ocean" } });
+    expect(response.body).toMatchObject({ bio: "Hello", customization: { theme: "neon" } });
 
     response = await supertest(app).get("/api/profile/user3");
-    expect(response.body.details.customization.theme).toBe("ocean");
+    expect(response.body.details.customization.theme).toBe("neon");
 
     response = await supertest(app)
       .post("/api/profile/user3")
@@ -341,7 +341,7 @@ describe("POST /api/profile/:username", () => {
 
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "forest" } });
+      .send({ auth: auth3, payload: { theme: "kawaii" } });
 
     response = await supertest(app).get("/api/profile/user3");
     const customizer = progressById(response.body as ProfileInfo)["customizer"];
@@ -353,13 +353,13 @@ describe("POST /api/profile/:username", () => {
   it("should unlock Customizer only once, keeping the first unlock time", async () => {
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "forest" } });
+      .send({ auth: auth3, payload: { theme: "kawaii" } });
     response = await supertest(app).get("/api/profile/user3");
     const first = progressById(response.body as ProfileInfo)["customizer"].unlockedAt;
 
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "sunset" } });
+      .send({ auth: auth3, payload: { theme: "sketchbook" } });
     response = await supertest(app).get("/api/profile/user3");
     expect(progressById(response.body as ProfileInfo)["customizer"]).toMatchObject({
       progress: 2,
@@ -379,11 +379,11 @@ describe("POST /api/profile/:username", () => {
     await theme({ theme: null });
     expect(await customizerProgress()).toBe(0);
 
-    await theme({ theme: "midnight" });
+    await theme({ theme: "arcade" });
     expect(await customizerProgress()).toBe(1);
 
     // Neither is saving the same theme again, or editing other things
-    await theme({ theme: "midnight", bio: "Same theme" });
+    await theme({ theme: "arcade", bio: "Same theme" });
     await theme({ bio: "Only the bio", avatar: "https://example.com/a.png" });
     expect(await customizerProgress()).toBe(1);
   });
@@ -400,5 +400,94 @@ describe("POST /api/profile/:username", () => {
     response = await supertest(app).get("/api/profile/user0");
     expect(response.body.user.display).toBe("Sir Games");
     expect(response.body.details.bio).toBe("Still here");
+  });
+});
+
+describe("POST /api/profile/:username appearance", () => {
+  const post = (payload: object, auth = auth3) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should set a theme, banner, and decorations in one request, and show them on the profile", async () => {
+    response = await post({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "bubbles"],
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.customization).toMatchObject({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "bubbles"],
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization).toMatchObject({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "bubbles"],
+    });
+  });
+
+  it("should keep each part when another changes, and remove one with null or an empty list", async () => {
+    await post({ theme: "neon", banner: "waves", decorations: ["snowfall"] });
+
+    response = await post({ banner: null });
+    expect(response.body.customization.banner).toBeUndefined();
+    expect(response.body.customization).toMatchObject({
+      theme: "neon",
+      decorations: ["snowfall"],
+    });
+
+    response = await post({ decorations: [] });
+    expect(response.body.customization.decorations).toStrictEqual([]);
+    expect(response.body.customization.theme).toBe("neon");
+  });
+
+  it("should return 400, and say why, for choices that do not exist", async () => {
+    response = await post({ banner: "rainbow" });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown banner");
+
+    response = await post({ decorations: ["fireworks"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown decoration");
+
+    response = await post({ decorations: ["confetti", "sparkles", "snowfall", "bubbles"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Choose at most 3 decorations");
+
+    for (const payload of [{ banner: 3 }, { decorations: "confetti" }, { decorations: null }]) {
+      response = await post(payload);
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it("should save nothing when part of the update is rejected", async () => {
+    response = await post({ bio: "Should not stick", banner: "stars", decorations: ["nope"] });
+    expect(response.status).toBe(400);
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.bio).toBe("");
+    expect(response.body.details.customization.banner).toBeUndefined();
+  });
+
+  it("should not let a player change someone else's appearance", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth3, payload: { banner: "stars" } });
+    expect(response.status).toBe(403);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.customization.banner).toBeUndefined();
+  });
+
+  it("should not unlock Customizer for a banner or decorations, only for a theme", async () => {
+    await post({ banner: "pines", decorations: ["sparkles"] });
+    response = await supertest(app).get("/api/profile/user3");
+    expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(0);
+
+    await post({ theme: "kawaii" });
+    response = await supertest(app).get("/api/profile/user3");
+    expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(1);
   });
 });

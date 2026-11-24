@@ -39,11 +39,18 @@ user before they submit.
 - An avatar link is an `http://` or `https://` URL of at most
   `MAX_AVATAR_URL_LENGTH` (2048) characters, with no username or password in
   it.
-- The theme is one of `PROFILE_THEMES`: `ocean`, `forest`, `sunset`,
-  `midnight`.
+- The theme is one of `PROFILE_THEMES` (`neon`, `kawaii`, `sketchbook`,
+  `arcade`, `cottagecore`, `academia`). Each is a whole aesthetic, not only a
+  set of colors. The banner is one of `PROFILE_BANNERS` (`stars`, `waves`,
+  `pines`, `dunes`, `synthwave`, `clouds`). Decorations are chosen from
+  `PROFILE_DECORATIONS` (`confetti`, `sparkles`, `snowfall`, `bubbles`,
+  `hearts`, `petals`): a repeated one counts once, and at most
+  `MAX_PROFILE_DECORATIONS` (3) can be chosen. `appearance.catalog.ts` gives
+  each option the name and description shown in the picker.
 - `zProfileUpdateRequest` is a strict object, so any field besides `bio`,
-  `avatar`, and `theme` is rejected. `describeProfileUpdateError` turns a
-  validation failure into the message shown to the user.
+  `avatar`, `theme`, `banner`, and `decorations` is rejected.
+  `describeProfileUpdateError` turns a validation failure into the message
+  shown to the user.
 - A display name belongs to `SafeUserInfo` (`user.types.ts`), not to the
   profile.
 

@@ -8,9 +8,38 @@ export const MAX_BIO_LENGTH = 300;
 export const MAX_AVATAR_URL_LENGTH = 2048;
 export const MAX_SHOWCASED_ACHIEVEMENTS = 5;
 
-/** The profile themes a player can choose from. Having no theme is the default look. */
-export const PROFILE_THEMES = ["ocean", "forest", "sunset", "midnight"] as const;
+/**
+ * The profile themes a player can choose from. Having no theme is the default look.
+ * Each one is a whole aesthetic: it changes the profile's fonts, surfaces, borders, glow,
+ * buttons, and charts, not only its colors.
+ */
+export const PROFILE_THEMES = [
+  "neon",
+  "kawaii",
+  "sketchbook",
+  "arcade",
+  "cottagecore",
+  "academia",
+] as const;
 export type ProfileTheme = (typeof PROFILE_THEMES)[number];
+
+/** The banners a player can choose from. Having no banner is the default look. */
+export const PROFILE_BANNERS = ["stars", "waves", "pines", "dunes", "synthwave", "clouds"] as const;
+export type ProfileBanner = (typeof PROFILE_BANNERS)[number];
+
+/** The decorative elements a player can show on their profile. Having none is the default look. */
+export const PROFILE_DECORATIONS = [
+  "confetti",
+  "sparkles",
+  "snowfall",
+  "bubbles",
+  "hearts",
+  "petals",
+] as const;
+export type ProfileDecoration = (typeof PROFILE_DECORATIONS)[number];
+
+/** The most decorations a profile can show at once, so a profile never gets too busy */
+export const MAX_PROFILE_DECORATIONS = 3;
 
 /**
  * Which items a player has chosen to show on their profile. Each item has to
@@ -138,9 +167,22 @@ export const zAvatarUrl = z
   });
 
 /**
+ * The decorations to show, as they will be saved: each one is a known decoration, a
+ * repeated one is dropped, and there are at most `MAX_PROFILE_DECORATIONS`. The empty
+ * list removes every decoration.
+ */
+export const zDecorations = z
+  .array(z.enum(PROFILE_DECORATIONS, { error: "Unknown decoration" }))
+  .transform((decorations) => [...new Set(decorations)])
+  .refine((decorations) => decorations.length <= MAX_PROFILE_DECORATIONS, {
+    message: `Choose at most ${MAX_PROFILE_DECORATIONS} decorations`,
+  });
+
+/**
  * Represents allowed updates to a profile. Absent fields are left unchanged,
- * a `null` avatar removes the avatar, and a `null` theme goes back to the
- * default theme. Fields that are not listed are rejected, so a misspelled
+ * a `null` avatar removes the avatar, a `null` theme goes back to the default
+ * theme, and a `null` banner removes the banner. `decorations` replaces the whole list
+ * of decorations. Fields that are not listed are rejected, so a misspelled
  * field is an error instead of being ignored. The display name is changed
  * with `UserUpdateRequest`.
  */
@@ -149,6 +191,8 @@ export const zProfileUpdateRequest = z.strictObject({
   bio: zBio.optional(),
   avatar: zAvatarUrl.nullable().optional(),
   theme: z.enum(PROFILE_THEMES, { error: "Unknown theme" }).nullable().optional(),
+  banner: z.enum(PROFILE_BANNERS, { error: "Unknown banner" }).nullable().optional(),
+  decorations: zDecorations.optional(),
 });
 
 /**

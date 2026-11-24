@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_BIO_LENGTH,
+  MAX_PROFILE_DECORATIONS,
+  PROFILE_BANNERS,
+  PROFILE_DECORATIONS,
   PROFILE_THEMES,
+  describeProfileUpdateError,
   zAchievementCondition,
   zProfileUpdateRequest,
 } from "./index.ts";
@@ -53,7 +57,7 @@ describe("zProfileUpdateRequest", () => {
   });
 
   it("rejects themes that do not exist", () => {
-    for (const theme of ["neon", "", "Ocean", 3]) {
+    for (const theme of ["plaid", "", "Neon", "ocean", 3]) {
       expect(zProfileUpdateRequest.safeParse({ theme }), `${theme}`).toMatchObject({
         success: false,
       });
@@ -98,5 +102,78 @@ describe("zAchievementCondition", () => {
         metric,
       ).toMatchObject({ success: false });
     }
+  });
+});
+
+describe("zProfileUpdateRequest appearance fields", () => {
+  it("accepts every banner, and null to remove the banner", () => {
+    for (const banner of [...PROFILE_BANNERS, null]) {
+      expect(zProfileUpdateRequest.safeParse({ banner }), `${banner}`).toMatchObject({
+        success: true,
+      });
+    }
+  });
+
+  it("rejects banners that do not exist", () => {
+    for (const banner of ["rainbow", "", "Stars", 3]) {
+      expect(zProfileUpdateRequest.safeParse({ banner }), `${banner}`).toMatchObject({
+        success: false,
+      });
+    }
+  });
+
+  it("accepts any choice of decorations, including none", () => {
+    expect(zProfileUpdateRequest.safeParse({ decorations: [] })).toMatchObject({ success: true });
+    for (const decoration of PROFILE_DECORATIONS) {
+      expect(zProfileUpdateRequest.safeParse({ decorations: [decoration] })).toMatchObject({
+        success: true,
+      });
+    }
+    const most = PROFILE_DECORATIONS.slice(0, MAX_PROFILE_DECORATIONS);
+    expect(zProfileUpdateRequest.safeParse({ decorations: most })).toMatchObject({
+      success: true,
+      data: { decorations: most },
+    });
+  });
+
+  it("rejects decorations that do not exist, and null, which is not a list", () => {
+    for (const decorations of [["fireworks"], ["confetti", ""], "confetti", null, [3]]) {
+      expect(
+        zProfileUpdateRequest.safeParse({ decorations }),
+        JSON.stringify(decorations),
+      ).toMatchObject({ success: false });
+    }
+  });
+
+  it("drops a decoration that is listed twice instead of counting it twice", () => {
+    expect(
+      zProfileUpdateRequest.safeParse({ decorations: ["confetti", "sparkles", "confetti"] }),
+    ).toMatchObject({ success: true, data: { decorations: ["confetti", "sparkles"] } });
+    // Four entries but only two different decorations is within the limit
+    expect(
+      zProfileUpdateRequest.safeParse({
+        decorations: ["confetti", "confetti", "confetti", "sparkles"],
+      }),
+    ).toMatchObject({ success: true });
+  });
+
+  it("rejects more decorations than the limit, and says why", () => {
+    const tooMany = PROFILE_DECORATIONS.slice(0, MAX_PROFILE_DECORATIONS + 1);
+    const result = zProfileUpdateRequest.safeParse({ decorations: tooMany });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(describeProfileUpdateError(result.error)).toBe(
+        `Choose at most ${MAX_PROFILE_DECORATIONS} decorations`,
+      );
+    }
+  });
+
+  it("names the unknown banner or decoration in its error", () => {
+    const banner = zProfileUpdateRequest.safeParse({ banner: "rainbow" });
+    const decoration = zProfileUpdateRequest.safeParse({ decorations: ["fireworks"] });
+    expect(banner.success || describeProfileUpdateError(banner.error)).toBe("Unknown banner");
+    expect(decoration.success || describeProfileUpdateError(decoration.error)).toBe(
+      "Unknown decoration",
+    );
   });
 });
