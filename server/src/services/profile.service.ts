@@ -145,6 +145,28 @@ export async function findLockedShowcase(
   return achievementIds.find((id) => !unlocked.includes(id)) ?? null;
 }
 
+/**
+ * Checks whether a player has unlocked a title, so it can be shown next to their name.
+ * @param username - A valid username
+ * @param title - The title they want to show
+ * @returns the title if it is still locked, or null if they have unlocked it
+ */
+export async function findLockedTitle(username: string, title: string): Promise<string | null> {
+  const { titles: unlocked } = await eligibleFor(username);
+  return unlocked.includes(title) ? null : title;
+}
+
+/**
+ * Finds the first badge in a list that a player has not unlocked yet.
+ * @param username - A valid username
+ * @param badges - The badges they want to show
+ * @returns the first locked badge, or null if they have unlocked all of them
+ */
+export async function findLockedBadge(username: string, badges: string[]): Promise<string | null> {
+  const { badges: unlocked } = await eligibleFor(username);
+  return badges.find((badge) => !unlocked.includes(badge)) ?? null;
+}
+
 /** What a player's unlocked achievements let them show on their profile */
 async function eligibleFor(username: string) {
   const user = await getUserByUsername(username);
@@ -157,22 +179,21 @@ async function eligibleFor(username: string) {
 }
 
 /**
- * Updates a user's bio, avatar, appearance (theme, banner, and decorations), and achievement
- * showcase. Changing
- * the theme counts toward the Customizer achievement, which unlocks the first time it
- * happens. Changing the banner or the decorations does not.
+ * Updates a user's bio, avatar, appearance (theme, banner, and decorations), title, badges,
+ * and achievement showcase. Changing the theme counts toward the Customizer achievement,
+ * which unlocks the first time it happens. Nothing else does.
  *
  * @param username - A valid username
  * @param updates - The fields to change; absent fields are kept, a null avatar
  * removes the avatar, a null theme goes back to the default theme, a null banner removes
- * the banner, and the decorations replace the whole list of decorations, and the showcase replaces the whole
- * showcase, in the order given
+ * the banner, a null title removes the title, and the decorations, badges, and showcase
+ * each replace the whole list, in the order given
  * @returns the updated profile details
  * @throws if the username does not exist
  */
 export async function updateProfile(
   username: string,
-  { bio, avatar, theme, banner, decorations, showcase }: ProfileUpdateRequest,
+  { bio, avatar, theme, banner, decorations, showcase, title, badges }: ProfileUpdateRequest,
 ): Promise<ProfileDetails> {
   const user = await getUserByUsername(username);
   if (!user) throw new Error(`No user ${username}`);
@@ -189,6 +210,9 @@ export async function updateProfile(
     else customization.banner = newBanner;
     if (decorations !== undefined) customization.decorations = decorations;
     if (showcase !== undefined) customization.showcase = showcase;
+    if (title === null) delete customization.title;
+    else if (title !== undefined) customization.title = title;
+    if (badges !== undefined) customization.badges = badges;
 
     await ProfileRepo.set(user.userId, {
       bio: bio ?? details.bio,

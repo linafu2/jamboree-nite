@@ -24,8 +24,10 @@ import {
 } from "../services/chart.service.ts";
 import { queryHistory } from "../services/history.service.ts";
 import {
+  findLockedBadge,
   findLockedDecoration,
   findLockedShowcase,
+  findLockedTitle,
   getProfileInfo,
   updateProfile,
 } from "../services/profile.service.ts";
@@ -49,12 +51,6 @@ export const getByUsername: RestAPI<ProfileInfo, { username: string }> = async (
   res.send(profile);
 };
 
-/**
- * Updates a user's bio, avatar, theme, banner, decorations, and showcase. A rejected update says which
- * rule it broke
- * @param req A request containing the user's credentials and the updates
- * @param res The response, either returning the updated details or an error
- */
 export const postByUsername: RestAPI<ProfileDetails, { username: string }> = async (req, res) => {
   const body = withAuth(zProfileUpdateRequest).safeParse(req.body);
   if (!body.success) {
@@ -89,6 +85,32 @@ export const postByUsername: RestAPI<ProfileDetails, { username: string }> = asy
     const name =
       ACHIEVEMENT_CATALOG.find(({ id }) => id === lockedShowcase)?.name ?? lockedShowcase;
     res.status(400).send({ error: `You haven't unlocked the ${name} achievement yet.` });
+    return;
+  }
+
+  // Titles are earned too: each is the reward of an achievement
+  const { title } = body.data.payload;
+  const lockedTitle = title && (await findLockedTitle(req.params.username, title));
+  if (lockedTitle) {
+    const achievement = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.title === lockedTitle);
+    res.status(400).send({
+      error: achievement
+        ? `The ${lockedTitle} title is locked. Unlock it with the ${achievement.name} achievement.`
+        : `The ${lockedTitle} title is locked.`,
+    });
+    return;
+  }
+
+  // And so are badges
+  const { badges } = body.data.payload;
+  const lockedBadge = badges && (await findLockedBadge(req.params.username, badges));
+  if (lockedBadge) {
+    const achievement = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.badge === lockedBadge);
+    res.status(400).send({
+      error: achievement
+        ? `The ${achievement.name} badge is locked. Unlock it with the ${achievement.name} achievement.`
+        : `The ${lockedBadge} badge is locked.`,
+    });
     return;
   }
 

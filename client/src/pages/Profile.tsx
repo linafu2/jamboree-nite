@@ -35,6 +35,8 @@ export default function Profile() {
         createdAt={profile.user.createdAt}
         banner={profile.details.customization.banner}
         decorations={profile.details.customization.decorations}
+        title={profile.details.customization.title}
+        badges={profile.details.customization.badges}
       >
         {user.username === profile.user.username && (
           <div>

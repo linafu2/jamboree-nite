@@ -46,6 +46,9 @@ export type ProfileDecoration = (typeof PROFILE_DECORATIONS)[number];
  */
 export const MAX_PROFILE_DECORATIONS = 2;
 
+/** The most badges a profile can show next to the display name */
+export const MAX_PROFILE_BADGES = 3;
+
 /**
  * Which items a player has chosen to show on their profile. Each item has to
  * be one the player has unlocked.
@@ -203,12 +206,41 @@ export const zShowcase = z
   });
 
 /**
+ * A title to show next to the display name, as it will be saved: one that some achievement
+ * rewards. Whether the player has unlocked it is checked by the server.
+ */
+export const zTitle = z
+  .string()
+  .refine((title) => ACHIEVEMENT_CATALOG.some(({ reward }) => reward?.title === title), {
+    message: "Unknown title",
+  });
+
+/**
+ * The badges to show next to the display name, as they will be saved: each is a badge some
+ * achievement rewards, a repeated one is dropped, and there are at most `MAX_PROFILE_BADGES`.
+ * The empty list removes every badge. Whether the player has unlocked them is checked by the
+ * server.
+ */
+export const zBadges = z
+  .array(z.string())
+  .transform((badges) => [...new Set(badges)])
+  .refine(
+    (badges) =>
+      badges.every((badge) => ACHIEVEMENT_CATALOG.some(({ reward }) => reward?.badge === badge)),
+    { message: "Unknown badge" },
+  )
+  .refine((badges) => badges.length <= MAX_PROFILE_BADGES, {
+    message: `Choose at most ${MAX_PROFILE_BADGES} badges`,
+  });
+
+/**
  * Represents allowed updates to a profile. Absent fields are left unchanged,
  * a `null` avatar removes the avatar, a `null` theme goes back to the default
- * theme, and a `null` banner removes the banner. `decorations` replaces the whole list
- * of decorations, and `showcase` replaces the whole showcase, in the order given. Fields that are not listed are rejected, so a misspelled
- * field is an error instead of being ignored. The display name is changed
- * with `UserUpdateRequest`.
+ * theme, a `null` banner removes the banner, and a `null` title removes the title.
+ * `decorations` replaces the whole list of decorations, `badges` replaces the whole list
+ * of badges, and `showcase` replaces the whole showcase, in the order given. Fields that
+ * are not listed are rejected, so a misspelled field is an error instead of being ignored.
+ * The display name is changed with `UserUpdateRequest`.
  */
 export type ProfileUpdateRequest = z.infer<typeof zProfileUpdateRequest>;
 export const zProfileUpdateRequest = z.strictObject({
@@ -218,6 +250,8 @@ export const zProfileUpdateRequest = z.strictObject({
   banner: z.enum(PROFILE_BANNERS, { error: "Unknown banner" }).nullable().optional(),
   decorations: zDecorations.optional(),
   showcase: zShowcase.optional(),
+  title: zTitle.nullable().optional(),
+  badges: zBadges.optional(),
 });
 
 /**
