@@ -129,6 +129,14 @@ the server's `appearanceStyles.spec.ts` checks that every text color in every
 theme has a contrast ratio of at least 4.5 against the page, its sections, and
 its cards, and that button labels are readable on their buttons.
 
+The same readable look carries over to the pages behind the profile: the game
+details page, the full activity history, and the statistics page. Their
+titles, filters, and lists sit on a section surface like the profile's, the
+chips that show how a statistic changed ("+1", "No change") are tinted from
+the theme's win, loss, and text colors, plain buttons such as Previous and
+Next use the theme's button colors (with a clear disabled state), and the dark
+themes ask for dark date pickers and drop-down menus.
+
 ### Statistics page: charts and comparisons (3.5)
 
 `Statistics.tsx` has three sections, each its own component.

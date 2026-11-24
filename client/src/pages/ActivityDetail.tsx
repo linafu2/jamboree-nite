@@ -17,10 +17,10 @@ export default function ActivityDetail() {
 
   return (
     <div className="content" data-profile-theme={profile.details.customization.theme}>
-      <div className="spacedSection">
+      <section className="spacedSection">
         <h2>Game details for {profile.user.display}</h2>
         <NavLink to={`/profile/${profile.user.username}/history`}>Back to activity history</NavLink>
-      </div>
+      </section>
       <ActivityMetricsChart username={profile.user.username} activityId={activityId!} standalone />
     </div>
   );

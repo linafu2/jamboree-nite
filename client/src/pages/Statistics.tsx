@@ -18,10 +18,10 @@ export default function Statistics() {
 
   return (
     <div className="content" data-profile-theme={profile.details.customization.theme}>
-      <div className="spacedSection">
+      <section className="spacedSection">
         <h2>Statistics for {profile.user.display}</h2>
         <NavLink to={`/profile/${profile.user.username}`}>Back to profile</NavLink>
-      </div>
+      </section>
       <TrendChart username={profile.user.username} />
       <hr />
       <PeriodComparison username={profile.user.username} />

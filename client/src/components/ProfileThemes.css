@@ -171,7 +171,7 @@
   --profile-avatar-radius: 50%;
   --profile-read: transparent;
   --profile-win: #8fd49a;
-  --profile-loss: #ff8f8f;
+  --profile-loss: #ffa3a3;
   --profile-tag: #f4b6bd;
 }
 
@@ -198,7 +198,7 @@
   --profile-avatar-radius: 0;
   --profile-read: transparent;
   --profile-win: #39ff88;
-  --profile-loss: #ff7090;
+  --profile-loss: #ff8aa5;
   --profile-tag: #39ff88;
 }
 
@@ -235,8 +235,18 @@
   }
 
   & .smallAndGray,
-  & .unlockedTag {
+  & .unlockedTag,
+  & .positionChip,
+  & .barValue {
     font-size: 0.875rem;
+  }
+
+  & .chartControls label {
+    font-size: 0.9rem;
+  }
+
+  & .lineChart .axisLabel {
+    font-size: 12px;
   }
 
   & a {
@@ -334,9 +344,13 @@
   }
 
   & button.primary:disabled,
-  & button.primary:disabled:hover {
+  & button.primary:disabled:hover,
+  & button:disabled,
+  & button:disabled:hover {
     color: var(--profile-muted);
     background: var(--profile-surface);
+    border: 1px solid var(--profile-line);
+    border-radius: var(--profile-radius);
     box-shadow: none;
     filter: none;
   }
@@ -345,6 +359,18 @@
     color: var(--profile-button-text);
     background: var(--profile-accent-2);
     border-radius: var(--profile-radius);
+  }
+
+  /* Buttons that are neither primary nor secondary, like Next and Clear filters */
+  & button:not(.primary, .secondary, .widefill, :disabled) {
+    color: var(--profile-button-text);
+    background: var(--profile-button);
+    border-radius: var(--profile-radius);
+  }
+
+  & ::placeholder {
+    color: var(--profile-muted);
+    opacity: 1;
   }
 
   & select,
@@ -376,6 +402,26 @@
     stroke: var(--profile-surface);
   }
 
+  /* The chips that say how a statistic changed, tinted from the theme's own colors */
+  & .changeBadge.good {
+    color: var(--profile-win);
+    background: color-mix(in srgb, var(--profile-win) 18%, var(--profile-surface));
+  }
+
+  & .changeBadge.bad {
+    color: var(--profile-loss);
+    background: color-mix(in srgb, var(--profile-loss) 18%, var(--profile-surface));
+  }
+
+  & .changeBadge.neutral {
+    color: var(--profile-text);
+    background: color-mix(in srgb, var(--profile-muted) 22%, var(--profile-surface));
+  }
+
+  & .changeBadge {
+    font-size: 0.8125rem;
+  }
+
   & .chartReadout {
     border: 1px solid var(--profile-line);
     background: var(--profile-tint);
@@ -400,6 +446,12 @@
 }
 
 /* ----- Extras that make each look feel like itself ----- */
+
+/* The dark themes ask the browser for dark form controls, so the date pickers and the
+   menus of drop-down lists are dark as well */
+:is([data-profile-theme="neon"], [data-profile-theme="arcade"], [data-profile-theme="academia"]) {
+  color-scheme: dark;
+}
 
 /* Neon: headings flicker on like a sign, once, when the page opens */
 [data-profile-theme="neon"] h2 {

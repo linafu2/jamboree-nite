@@ -145,6 +145,23 @@ describe("the styles for every appearance option", () => {
         }
       }
 
+      // The chips that show how a statistic changed are tinted from the theme's own colors
+      const tint = (color: Rgb, share: number): Rgb =>
+        color.map((value, i) => Math.round(value * share + surface[i] * (1 - share))) as Rgb;
+      for (const [label, color, share] of [
+        ["win", colorOf(themeValue(theme, "--profile-win"), page), 0.18],
+        ["loss", colorOf(themeValue(theme, "--profile-loss"), page), 0.18],
+        ["text", colorOf(themeValue(theme, "--profile-text"), page), 0],
+      ] as const) {
+        const chip =
+          label === "text"
+            ? tint(colorOf(themeValue(theme, "--profile-muted"), page), 0.22)
+            : tint(color, share);
+        expect(contrast(color, chip), `${theme}: the ${label} chip`).toBeGreaterThanOrEqual(
+          minimum,
+        );
+      }
+
       const buttonText = colorOf(themeValue(theme, "--profile-button-text"), page);
       for (const button of ["button", "accent-2"]) {
         const background = colorOf(themeValue(theme, `--profile-${button}`), page);
