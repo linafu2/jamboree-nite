@@ -6,8 +6,10 @@ import {
 } from "../../src/services/achievement.service.ts";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import {
+  findLockedBadge,
   findLockedDecoration,
   findLockedShowcase,
+  findLockedTitle,
   getProfileDetails,
   getProfileInfo,
   updateProfile,
@@ -521,5 +523,65 @@ describe("Finding a showcase achievement that has not been unlocked", () => {
 
   it("throws for a player who does not exist", async () => {
     await expect(findLockedShowcase("nobody", ["first-win"])).rejects.toThrow("No user nobody");
+  });
+});
+
+describe("findLockedTitle", () => {
+  // user2 has unlocked the Winner title. user3 has unlocked nothing
+  it("finds nothing locked for a title the player has unlocked", async () => {
+    expect(await findLockedTitle("user2", "Winner")).toBeNull();
+  });
+
+  it("returns a title the player has not unlocked", async () => {
+    expect(await findLockedTitle("user2", "Veteran")).toBe("Veteran");
+    expect(await findLockedTitle("user3", "Winner")).toBe("Winner");
+  });
+
+  it("throws for a player who doesn't exist", async () => {
+    await expect(findLockedTitle("nobody", "Winner")).rejects.toThrow("No user nobody");
+  });
+});
+
+describe("findLockedBadge", () => {
+  // user0 has unlocked the flame and butterfly badges. user3 has unlocked none
+  it("finds nothing locked when every badge is unlocked, or there are none", async () => {
+    expect(await findLockedBadge("user0", ["flame", "butterfly"])).toBeNull();
+    expect(await findLockedBadge("user3", [])).toBeNull();
+  });
+
+  it("returns the first badge the player has not unlocked", async () => {
+    expect(await findLockedBadge("user0", ["flame", "trophy"])).toBe("trophy");
+    expect(await findLockedBadge("user3", ["butterfly", "flame"])).toBe("butterfly");
+  });
+});
+
+describe("Saving a title and badges", () => {
+  it("saves them, and reads them back the same way", async () => {
+    const details = await updateProfile("user2", { title: "Winner", badges: ["trophy"] });
+    expect(details.customization).toMatchObject({ title: "Winner", badges: ["trophy"] });
+    expect(await getProfileDetails(await idOf("user2"))).toStrictEqual(details);
+  });
+
+  it("leaves them alone when an update doesn't mention them", async () => {
+    await updateProfile("user2", { title: "Winner", badges: ["trophy"] });
+    const details = await updateProfile("user2", { bio: "Hi" });
+    expect(details.customization).toMatchObject({ title: "Winner", badges: ["trophy"] });
+  });
+
+  it("removes the title when it is null, and the badges with the empty list", async () => {
+    await updateProfile("user2", { title: "Winner", badges: ["trophy"] });
+    const details = await updateProfile("user2", { title: null, badges: [] });
+    expect(details.customization).not.toHaveProperty("title");
+    expect(details.customization.badges).toStrictEqual([]);
+  });
+
+  it("keeps the other customization when the title and badges change", async () => {
+    await updateProfile("user0", { banner: "stars", showcase: ["first-win"] });
+    const details = await updateProfile("user0", { badges: ["flame"] });
+    expect(details.customization).toMatchObject({
+      banner: "stars",
+      showcase: ["first-win"],
+      badges: ["flame"],
+    });
   });
 });
