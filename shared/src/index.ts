@@ -26,3 +26,5 @@ export * from "./user.types.ts";
 export * from "./friends.types.ts";
 export * from "./conversation.types.ts";
 export * from "./notification.types.ts";
+export * from "./xp.catalog.ts";
+export * from "./xp.types.ts";

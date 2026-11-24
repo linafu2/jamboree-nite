@@ -9,6 +9,7 @@ import "dotenv/config";
 import { app, httpServer } from "./app.ts";
 import { resetEverythingToDefaults } from "./initRepository.ts";
 import { recordUnrecordedGames } from "./services/game.service.ts";
+import { awardAllMissingXp } from "./services/xpSync.service.ts";
 import { fillDueLineups } from "./services/tournamentLineup.service.ts";
 import { createRepo, setDbInitializer } from "./keyv.ts";
 
@@ -39,6 +40,11 @@ if (!initialized) {
 const CAUGHT_UP = await recordUnrecordedGames();
 if (CAUGHT_UP > 0)
   console.log(`Recorded ${CAUGHT_UP} finished game(s) that were missing activities`);
+
+// Players who were already playing before XP was added, and any game or achievement whose XP
+// was not awarded, get their XP now. Anything already awarded is not paid again.
+const XP_CAUGHT_UP = await awardAllMissingXp();
+if (XP_CAUGHT_UP > 0) console.log(`Awarded ${XP_CAUGHT_UP} missing XP award(s)`);
 
 // Tournaments lock their lineup shortly before they start, filling open spots from the
 // waitlist and then with AI bots. Check once a minute, and now in case any locked while

@@ -25,6 +25,7 @@ import {
   type TournamentScheduleRecord,
 } from "../models.ts";
 import { GameRepo, TournamentRepo } from "../repository.ts";
+import { awardTournamentXp } from "./xp.service.ts";
 
 /*
  * Running a tournament's schedule: an organizer starts it once the lineup is
@@ -311,6 +312,26 @@ export async function abandonScheduledGame(
 }
 
 /**
+ * Awards the players of a finished tournament XP: the winner gets the most, and every other
+ * player who held a slot at the end gets a smaller amount for taking part. AI bots hold
+ * slots with no user, so they earn nothing. Each player is only awarded once per tournament.
+ *
+ * @param tournamentId - The finished tournament
+ * @param schedule - Its schedule, which has a completion time
+ */
+async function awardFinishedTournamentXp(
+  tournamentId: string,
+  schedule: TournamentScheduleRecord,
+): Promise<void> {
+  const completedAt = new Date(schedule.completedAt ?? Date.now());
+  const winner = schedule.winner === undefined || schedule.winner === null ? null : schedule.winner;
+  for (const [slot, userId] of schedule.slots.entries()) {
+    if (userId !== null)
+      await awardTournamentXp(userId, tournamentId, slot === winner, completedAt);
+  }
+}
+
+/**
  * Completes the active round once every game has a result, and moves the
  * tournament on to its next round, or to its end.
  *
@@ -329,5 +350,16 @@ export async function completeScheduledRound(
   now: Date,
 ): Promise<TournamentInfo> {
   const tournament = await loadForOrganizer(user, tournamentId);
-  return saveSchedule(tournamentId, tournament, completeRound(tournament.schedule, round, now));
+  const schedule = completeRound(tournament.schedule, round, now);
+  const info = await saveSchedule(tournamentId, tournament, schedule);
+  if (schedule.completedAt !== undefined) {
+    try {
+      await awardFinishedTournamentXp(tournamentId, schedule);
+    } catch (error) {
+      // The result is already saved, so it must not fail now.
+      // eslint-disable-next-line no-console
+      console.error(`Could not award XP for tournament ${tournamentId}`, error);
+    }
+  }
+  return info;
 }

@@ -10,6 +10,7 @@ import type {
   ProfileCustomization,
   TournamentFormat,
   TournamentScheduledRound,
+  XpSource,
 } from "@gamenite/shared";
 
 /**
@@ -216,6 +217,27 @@ export interface AchievementProgressRecord {
   achievementId: string; // References the static achievement catalog
   progress: number;
   unlockedAt?: DateISO;
+}
+
+/**
+ * Represents one award of XP to a player in the database. Stored under the key
+ * `${source}:${sourceId}:${userId}`, so each player is awarded for each thing at most once:
+ * awarding again finds the record and changes nothing. A player's XP is the total
+ * of their records, so it can always be rebuilt from the games, achievements and
+ * tournaments that gave it.
+ * - `userId`: the player who earned the XP
+ * - `source`: what kind of thing gave the XP
+ * - `sourceId`: which one: a game id, an achievement id, or a tournament id
+ * - `amount`: how much XP was awarded, as it was when the award was made
+ * - `awardedAt`: when the thing happened (when the game finished, the
+ *   achievement unlocked, or the tournament ended)
+ */
+export interface XpAwardRecord {
+  userId: RecordId; // References User records
+  source: XpSource;
+  sourceId: string; // References a Game, an AchievementDefinition, or a Tournament
+  amount: number;
+  awardedAt: DateISO;
 }
 
 /**

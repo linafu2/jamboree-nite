@@ -20,6 +20,7 @@ named for the feature.
 | Profile (3.1, 3.2)                       | `profile.types.ts`                               | `ProfileInfo` (what a profile page shows), `ProfileDetails`, `ProfileCustomization`, the profile update schema, and the rules for bios, avatar links and themes                                              |
 | Activity recording (3.3)                 | `activity.types.ts`                              | `ActivityInfo`, one finished game as one player sees it: outcome, metrics, opponents, start and finish time                                                                                                  |
 | Statistics (3.4)                         | `statistics.types.ts`                            | `OutcomeCounts` and `StatisticsInfo` (totals, per-game totals, win streaks, XP)                                                                                                                              |
+| XP and levels                            | `xp.catalog.ts`, `xp.types.ts`                   | The XP every action gives (`gameXp`, `achievementXpTable`, `tournamentXp`) and `levelFromXp`, which turns total XP into a level and progress to the next one                                                 |
 | Achievements (3.6)                       | `achievement.types.ts`, `achievement.catalog.ts` | The shape of an achievement, its condition and reward, a player's progress toward it, and the catalog of six achievements                                                                                    |
 | Activity history (3.5)                   | `activity.types.ts`                              | `ActivityHistoryQuery` (filters, sorting, paging) and `ActivityHistoryPage`                                                                                                                                  |
 | Charts and period comparison (3.5)       | `statistics.types.ts`                            | `TrendQuery` and `StatisticTrend` (a statistic over time), `ComparisonQuery` and `PeriodComparison` (two periods side by side), `ActivityMetricsInfo` (one activity's results next to the player's averages) |
@@ -67,7 +68,8 @@ an optional reward) plus a per-player progress record.
   `tournamentWins` and `themeChanges` are reported by the feature they belong
   to.
 - The catalog in `achievement.catalog.ts` is code, not data. Ids are stable
-  and never reused. Adding an achievement means adding one definition there.
+  and never reused. Adding an achievement means adding one definition there,
+  and its XP in `achievementXpTable` (`xp.catalog.spec.ts` fails without it).
   `achievement.catalog.spec.ts` checks that the ids are unique and every
   definition is valid.
 - `zShowcase` checks the achievements chosen for the showcase: each must be in

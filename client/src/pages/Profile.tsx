@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import useProfile from "../hooks/useProfile.ts";
 import ProfileHeader from "../components/ProfileHeader.tsx";
+import LevelSummary from "../components/LevelSummary.tsx";
 import StatisticsSummary from "../components/StatisticsSummary.tsx";
 import AchievementSummary from "../components/AchievementSummary.tsx";
 import AchievementShowcase from "../components/AchievementShowcase.tsx";
@@ -10,7 +11,7 @@ import { useProfileTournamentBadges } from "../hooks/useAwardCeremony.ts";
 import RecentActivityList from "../components/RecentActivityList.tsx";
 
 /**
- * A user's profile page: who they are, their statistics, their achievements,
+ * A user's profile page: who they are, their level and XP, their statistics, their achievements,
  * and their recent activity. The logged-in user also gets a button to edit
  * their own profile.
  */
@@ -51,6 +52,7 @@ export default function Profile() {
         achievements={profile.achievements}
         chosen={profile.details.customization.showcase}
       />
+      <LevelSummary level={profile.level} />
       <hr />
       <StatisticsSummary username={profile.user.username} statistics={profile.statistics} />
       <hr />

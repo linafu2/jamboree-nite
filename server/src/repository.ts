@@ -16,6 +16,7 @@ import {
   type TournamentRecord,
   type TournamentWaitlistChatRecord,
   type UserRecord,
+  type XpAwardRecord,
 } from "./models.ts";
 
 export const AchievementProgressRepo = createRepo<AchievementProgressRecord>("achievementProgress");
@@ -35,3 +36,4 @@ export const TournamentInviteRepo = createRepo<TournamentInviteRecord>("tourname
 export const TournamentWaitlistChatRepo =
   createRepo<TournamentWaitlistChatRecord>("tournamentWaitlistChat");
 export const UserRepo = createRepo<UserRecord>("user");
+export const XpAwardRepo = createRepo<XpAwardRecord>("xpAward");

@@ -8,6 +8,8 @@ import {
   zBoardGameAction,
 } from "@gamenite/shared";
 import { activityKey, recordGameActivities } from "./activity.service.ts";
+import { awardGameXp } from "./xp.service.ts";
+import { awardUnlockedAchievementXp } from "./xpSync.service.ts";
 import { createChat } from "./chat.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type GameServicer } from "../games/gameServiceManager.ts";
@@ -239,7 +241,8 @@ export async function getGames(): Promise<GameInfo[]> {
 /**
  * Adds a finished game to every player's activity history, so it counts toward their profile
  * statistics, charts, and recent activity. Games that don't report results are skipped. A game
- * is always recorded with the time it finished, so recording it again changes nothing.
+ * is always recorded with the time it finished, so recording it again changes nothing. The
+ * players are also awarded XP for the game, and for any achievement it unlocked.
  *
  * @param gameId - Valid id of the finished game
  * @param game - The stored game, already marked done
@@ -249,6 +252,11 @@ async function recordFinishedGame(gameId: string, game: GameRecord) {
   if (!results) return;
   const completedAt = new Date(game.completedAt ?? Date.now());
   await recordGameActivities(gameId, game, results, completedAt);
+  // Each award is only made once, so recording the game again never pays twice
+  for (const [i, userId] of game.players.entries()) {
+    await awardGameXp(userId, gameId, results[i].outcome, completedAt);
+    await awardUnlockedAchievementXp(userId);
+  }
 }
 
 /**

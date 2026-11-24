@@ -18,6 +18,7 @@ import {
   TournamentWaitlistChatRepo,
   TournamentRepo,
   UserRepo,
+  XpAwardRepo,
 } from "./repository.ts";
 import type { GameRecord, ThreadRecord } from "./models.ts";
 import { recordAchievementProgress } from "./services/achievement.service.ts";
@@ -25,6 +26,7 @@ import { activityKey } from "./services/activity.service.ts";
 import { createChat } from "./services/chat.service.ts";
 import { createUser, updateUser } from "./services/user.service.ts";
 import { acceptFriendRequest, sendFriendRequest } from "./services/friend.service.ts";
+import { awardAllMissingXp } from "./services/xpSync.service.ts";
 
 /** Reset stored games with example data. */
 async function resetStoredGames() {
@@ -251,6 +253,7 @@ export async function resetEverythingToDefaults() {
   await TournamentInviteRepo.clear();
   await TournamentWaitlistChatRepo.clear();
   await UserRepo.clear();
+  await XpAwardRepo.clear();
 
   await resetStoredUsers();
   await resetStoredThreads();
@@ -259,4 +262,6 @@ export async function resetEverythingToDefaults() {
   await resetStoredProfiles();
   await resetStoredAchievementProgress();
   await resetStoredFriendRequests();
+  // The seeded games and achievements earn XP like real ones do
+  await awardAllMissingXp();
 }

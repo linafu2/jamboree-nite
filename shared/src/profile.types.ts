@@ -4,6 +4,7 @@ import { type AchievementStatus, type EligibleCustomization } from "./achievemen
 import { type ActivityInfo } from "./activity.types.ts";
 import { type StatisticsInfo } from "./statistics.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
+import { type LevelInfo } from "./xp.types.ts";
 
 export const MAX_BIO_LENGTH = 300;
 export const MAX_AVATAR_URL_LENGTH = 2048;
@@ -84,7 +85,8 @@ export interface ProfileDetails {
  * Everything shown on a player's profile page.
  * - `user`: who the profile belongs to
  * - `details`: their bio, avatar, and customization
- * - `statistics`: their statistics summary
+ * - `statistics`: their statistics summary (its `xp` is their total XP)
+ * - `level`: their level and progress toward the next one, from their total XP
  * - `achievements`: the full catalog with their progress on each
  * - `eligible`: the titles, badges, and showcase items their unlocked achievements
  * let them show. `details.customization` never contains anything that is not in here
@@ -94,6 +96,7 @@ export interface ProfileInfo {
   user: SafeUserInfo;
   details: ProfileDetails;
   statistics: StatisticsInfo;
+  level: LevelInfo;
   achievements: AchievementStatus[];
   eligible: EligibleCustomization;
   recentActivity: ActivityInfo[];
