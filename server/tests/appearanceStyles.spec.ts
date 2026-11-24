@@ -32,7 +32,49 @@ const THEME_VARIABLES = [
   "--profile-heading-spacing",
   "--profile-heading-case",
   "--profile-avatar-radius",
+  "--profile-read",
+  "--profile-win",
+  "--profile-loss",
+  "--profile-tag",
 ];
+
+type Rgb = [number, number, number];
+
+/** What one theme sets for a variable, like "#fff" or "rgb(255 255 255 / 0.5)" */
+function themeValue(theme: string, variable: string): string {
+  const block = blockOf(THEMES_CSS, `[data-profile-theme="${theme}"]`) ?? "";
+  return (block.split(`${variable}:`)[1]?.split(";")[0] ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** A hex color or an `rgb(r g b / a)` color, drawn over a background. "transparent" is the background */
+function colorOf(value: string, over: Rgb): Rgb {
+  if (value === "transparent") return over;
+  const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    // #fff means #ffffff
+    const full = hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join("") : hex[1];
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb;
+  }
+  const rgb = value.match(/^rgb\((\d+) (\d+) (\d+)(?: \/ ([\d.]+))?\)$/);
+  if (!rgb) throw new Error(`Not a plain color: ${value}`);
+  const alpha = rgb[4] === undefined ? 1 : Number(rgb[4]);
+  return [1, 2, 3].map((i) =>
+    Math.round(Number(rgb[i]) * alpha + over[i - 1] * (1 - alpha)),
+  ) as Rgb;
+}
+
+/** The WCAG contrast ratio between two colors: 1 is none, 21 is black on white */
+function contrast(a: Rgb, b: Rgb): number {
+  const lum = ([r, g, bl]: Rgb) => {
+    const [lr, lg, lb] = [r, g, bl].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  const [high, low] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
 
 /** The text of the first block that starts with a selector, up to its closing brace */
 function blockOf(css: string, selector: string): string | null {
@@ -78,6 +120,39 @@ describe("the styles for every appearance option", () => {
         return block.split(`${variable}:`)[1]?.split(";")[0].replace(/\s+/g, " ").trim();
       });
       expect(new Set(values).size, variable).toBe(PROFILE_THEMES.length);
+    }
+  });
+
+  it("keeps every piece of text readable on what it sits on", () => {
+    const minimum = 4.5; // WCAG AA for ordinary text
+    for (const theme of PROFILE_THEMES) {
+      const bg = themeValue(theme, "--profile-bg");
+      // The page color is the last color of the background, which is always a plain color
+      const page = colorOf(bg.match(/#[0-9a-f]{6}(?![\s\S]*#[0-9a-f]{6})/i)?.[0] ?? "", [0, 0, 0]);
+      const read = colorOf(themeValue(theme, "--profile-read"), page);
+      const surface = colorOf(themeValue(theme, "--profile-surface"), page);
+
+      for (const text of ["text", "muted", "link", "tag", "win", "loss"]) {
+        const color = colorOf(themeValue(theme, `--profile-${text}`), page);
+        for (const [name, behind] of [
+          ["the page", page],
+          ["a section", read],
+          ["a card", surface],
+        ] as const) {
+          expect(contrast(color, behind), `${theme}: ${text} on ${name}`).toBeGreaterThanOrEqual(
+            minimum,
+          );
+        }
+      }
+
+      const buttonText = colorOf(themeValue(theme, "--profile-button-text"), page);
+      for (const button of ["button", "accent-2"]) {
+        const background = colorOf(themeValue(theme, `--profile-${button}`), page);
+        expect(
+          contrast(buttonText, background),
+          `${theme}: ${button} label`,
+        ).toBeGreaterThanOrEqual(minimum);
+      }
     }
   });
 

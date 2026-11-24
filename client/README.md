@@ -106,6 +106,15 @@ Kawaii's hearts before section headings, Sketchbook's highlighter and crooked
 tiles, Arcade's blinking cursor, Cottagecore's leaf ornaments and italic
 headings, and Dark Academia's gold rules and hedera leaves.
 
+Every theme is kept readable. Text sits on a calm surface rather than on the
+page pattern (the dots, ruled lines, and gingham stay in the margins), small
+text is at least 14px. Sketchbook's small handwriting letters are scaled up to
+a normal size. Each theme picks its own colors for win and loss labels and for
+the "Unlocked" tag, so they stand out on its dark or light surfaces. A test in
+the server's `appearanceStyles.spec.ts` checks that every text color in every
+theme has a contrast ratio of at least 4.5 against the page, its sections, and
+its cards, and that button labels are readable on their buttons.
+
 ### Statistics page: charts and comparisons (3.5)
 
 `Statistics.tsx` has three sections, each its own component.

@@ -10,6 +10,9 @@
    --profile-bg          the page background (a color, gradient, or pattern)
    --profile-surface     cards, tiles, and form fields
    --profile-text / --profile-muted / --profile-link   text colors
+   --profile-read        what the sections of text sit on, so a pattern in the page
+                         background never runs behind a line of text
+   --profile-win / --profile-loss / --profile-tag   the colors of outcome labels and tags
    --profile-line        divider and outline color
    --profile-border      the border of a card, as a full border value
    --profile-radius      how round corners are
@@ -28,7 +31,7 @@
     radial-gradient(ellipse at 90% 100%, rgb(34 230 255 / 0.2), transparent 50%), #0c0a1c;
   --profile-surface: #171233;
   --profile-text: #f4ecff;
-  --profile-muted: #c3b3e8;
+  --profile-muted: #d6c9f5;
   --profile-link: #22e6ff;
   --profile-line: #ff3ec9;
   --profile-border: 2px solid #ff3ec9;
@@ -41,11 +44,15 @@
   --profile-heading-spacing: 0.04em;
   --profile-heading-case: none;
   --profile-avatar-radius: 50%;
+  --profile-read: transparent;
+  --profile-win: #5dffa6;
+  --profile-loss: #ff7a8a;
+  --profile-tag: #22e6ff;
 }
 
 [data-profile-theme="kawaii"] {
   --profile-accent: #ff6fb5;
-  --profile-accent-2: #8d7bff;
+  --profile-accent-2: #6f5bdc;
   --profile-tint: rgb(255 111 181 / 0.14);
   --profile-bg:
     radial-gradient(circle, rgb(255 255 255 / 0.95) 0 0.2rem, transparent 0.24rem) 0 0 / 1.8rem
@@ -53,8 +60,8 @@
     linear-gradient(180deg, #ffd9ec, #ffeaf6);
   --profile-surface: rgb(255 255 255 / 0.78);
   --profile-text: #4f2342;
-  --profile-muted: #8a4a73;
-  --profile-link: #c42a86;
+  --profile-muted: #763560;
+  --profile-link: #b0206f;
   --profile-line: #ff8fc4;
   --profile-border: 2px dashed #ff8fc4;
   --profile-radius: 1.25rem;
@@ -62,12 +69,16 @@
   --profile-font:
     ui-rounded, "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", "Chalkboard SE",
     "Comic Sans MS", sans-serif;
-  --profile-button: #d9488f;
+  --profile-button: #c23a82;
   --profile-button-text: #fff;
   --profile-heading-shadow: 1px 1px 0 #fff, 2px 2px 0 #ffc2e0;
   --profile-heading-spacing: 0.02em;
   --profile-heading-case: none;
   --profile-avatar-radius: 50%;
+  --profile-read: rgb(255 255 255 / 0.78);
+  --profile-win: #176234;
+  --profile-loss: #b00020;
+  --profile-tag: #5b3fd0;
 }
 
 [data-profile-theme="sketchbook"] {
@@ -85,7 +96,7 @@
     #fffdf3;
   --profile-surface: #fffef8;
   --profile-text: #232433;
-  --profile-muted: #5a5c70;
+  --profile-muted: #444759;
   --profile-link: #1f4fd8;
   --profile-line: #6b708a;
   --profile-border: 2px solid #232433;
@@ -99,6 +110,13 @@
   --profile-heading-spacing: 0.01em;
   --profile-heading-case: none;
   --profile-avatar-radius: 48% 52% 50% 50% / 52% 48% 52% 48%;
+  --profile-read: #fffef8;
+  --profile-win: #0b6a42;
+  --profile-loss: #b00020;
+  --profile-tag: #0b6a42;
+  /* Handwriting fonts have small letters, so scale them up to a normal letter size. This
+     inherits, so everything inside the themed page is scaled. */
+  font-size-adjust: 0.5;
 }
 
 [data-profile-theme="cottagecore"] {
@@ -110,8 +128,8 @@
     linear-gradient(0deg, rgb(95 127 79 / 0.16) 50%, transparent 50%) 0 0 / 2.2rem 2.2rem, #f7f0dd;
   --profile-surface: #fffaf0;
   --profile-text: #3b2f25;
-  --profile-muted: #6a5a4b;
-  --profile-link: #a2543a;
+  --profile-muted: #54443a;
+  --profile-link: #8f432b;
   --profile-line: #8aa57a;
   --profile-border: 4px double #7f9d6c;
   --profile-radius: 0.9rem;
@@ -123,6 +141,10 @@
   --profile-heading-spacing: 0.01em;
   --profile-heading-case: none;
   --profile-avatar-radius: 50%;
+  --profile-read: rgb(255 250 240 / 0.94);
+  --profile-win: #3d5a31;
+  --profile-loss: #a3202c;
+  --profile-tag: #7d3a24;
 }
 
 [data-profile-theme="academia"] {
@@ -134,7 +156,7 @@
     repeating-linear-gradient(90deg, rgb(255 255 255 / 0.025) 0 3px, transparent 3px 8px), #2a1d16;
   --profile-surface: #3a2a20;
   --profile-text: #f1e6cf;
-  --profile-muted: #cdb893;
+  --profile-muted: #dccaa6;
   --profile-link: #ecc872;
   --profile-line: #a8832f;
   --profile-border: 3px double #c9a24a;
@@ -147,6 +169,10 @@
   --profile-heading-spacing: 0.06em;
   --profile-heading-case: none;
   --profile-avatar-radius: 50%;
+  --profile-read: transparent;
+  --profile-win: #8fd49a;
+  --profile-loss: #ff8f8f;
+  --profile-tag: #f4b6bd;
 }
 
 [data-profile-theme="arcade"] {
@@ -157,7 +183,7 @@
     repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 2px, transparent 2px 4px), #101437;
   --profile-surface: #1b2150;
   --profile-text: #e8f7ff;
-  --profile-muted: #9fb3e6;
+  --profile-muted: #bccaf7;
   --profile-link: #39ff88;
   --profile-line: #ffd400;
   --profile-border: 3px solid #ffd400;
@@ -170,6 +196,10 @@
   --profile-heading-spacing: 0.08em;
   --profile-heading-case: uppercase;
   --profile-avatar-radius: 0;
+  --profile-read: transparent;
+  --profile-win: #39ff88;
+  --profile-loss: #ff7090;
+  --profile-tag: #39ff88;
 }
 
 /* The rules that use the variables. They only apply to the themes in the list below, so the
@@ -195,6 +225,18 @@
     font-family: var(--profile-font);
     --gray-background: var(--profile-surface);
     --gray-foreground: var(--profile-muted);
+  }
+
+  /* Sections of text sit on a calm surface, and small text is kept big enough to read */
+  & section {
+    padding: 0.75rem 1rem;
+    border-radius: var(--profile-radius);
+    background: var(--profile-read);
+  }
+
+  & .smallAndGray,
+  & .unlockedTag {
+    font-size: 0.875rem;
   }
 
   & a {
@@ -235,7 +277,15 @@
   }
 
   & .unlockedTag {
-    color: var(--profile-accent-2);
+    color: var(--profile-tag);
+  }
+
+  & .outcome-win {
+    color: var(--profile-win);
+  }
+
+  & .outcome-loss {
+    color: var(--profile-loss);
   }
 
   /* Progress bars: a track in the theme's tint, and a bar in its accent color */
