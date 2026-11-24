@@ -26,6 +26,7 @@ function OptionCard({
   name,
   checked,
   disabled = false,
+  locked = false,
   title,
   description,
   preview,
@@ -35,6 +36,8 @@ function OptionCard({
   name: string;
   checked: boolean;
   disabled?: boolean;
+  /** Shown with a lock, for an option the player has not earned yet */
+  locked?: boolean;
   title: string;
   description: string;
   preview: ReactNode;
@@ -43,7 +46,9 @@ function OptionCard({
   const titleId = useId();
   const descriptionId = useId();
   return (
-    <label className={`optionCard${checked ? " chosen" : ""}${disabled ? " unavailable" : ""}`}>
+    <label
+      className={`optionCard${checked ? " chosen" : ""}${disabled ? " unavailable" : ""}${locked ? " locked" : ""}`}
+    >
       <input
         type={type}
         name={name}
@@ -111,20 +116,31 @@ export function ChoiceGroup<Id extends string>({
   );
 }
 
+/** One decoration in the picker, and whether the player has earned it */
+export type DecorationChoice = AppearanceOption<ProfileDecoration> & {
+  icon: string;
+  unlocked: boolean;
+  /** What unlocks it, like "First Win: Win 1 match." */
+  unlockedBy?: string;
+};
+
 interface DecorationGroupProps {
   legend: string;
   chosen: ProfileDecoration[];
-  options: (AppearanceOption<ProfileDecoration> & { icon: string })[];
+  options: DecorationChoice[];
   onChange: (chosen: ProfileDecoration[]) => void;
 }
 
 /**
  * Lets the player turn decorations on and off, up to `MAX_PROFILE_DECORATIONS` at once.
- * When the limit is reached, the others can't be turned on until one is turned off.
+ * Decorations are earned, so one that has not been unlocked yet is shown with a lock and
+ * what unlocks it, and cannot be turned on. When the limit is reached, the others can't be
+ * turned on until one is turned off.
  */
 export function DecorationGroup({ legend, chosen, options, onChange }: DecorationGroupProps) {
   const group = useId();
   const full = chosen.length >= MAX_PROFILE_DECORATIONS;
+  const unlockedCount = options.filter(({ unlocked }) => unlocked).length;
   const toggle = (id: ProfileDecoration) =>
     onChange(chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]);
 
@@ -132,22 +148,31 @@ export function DecorationGroup({ legend, chosen, options, onChange }: Decoratio
     <fieldset className="optionGroup">
       <legend>{legend}</legend>
       <div className="smallAndGray" role="status">
-        {chosen.length} of {MAX_PROFILE_DECORATIONS} selected
+        {chosen.length} of {MAX_PROFILE_DECORATIONS} selected · {unlockedCount} of {options.length}{" "}
+        unlocked
         {full && ". Turn one off to choose another."}
       </div>
       <div className="optionGrid">
-        {options.map(({ id, name, description, icon }) => (
+        {options.map(({ id, name, description, icon, unlocked, unlockedBy }) => (
           <OptionCard
             key={id}
             type="checkbox"
             name={group}
-            checked={chosen.includes(id)}
-            disabled={full && !chosen.includes(id)}
+            checked={unlocked && chosen.includes(id)}
+            disabled={!unlocked || (full && !chosen.includes(id))}
+            locked={!unlocked}
             title={name}
-            description={description}
+            description={
+              unlocked
+                ? description
+                : unlockedBy
+                  ? `Locked. Unlock it with ${unlockedBy}`
+                  : "Locked."
+            }
             preview={
               <span className="optionPreview iconPreview" aria-hidden="true">
-                {icon}
+                <span className="decorationIcon">{icon}</span>
+                {!unlocked && <span className="lockIcon">🔒</span>}
               </span>
             }
             onChange={() => toggle(id)}

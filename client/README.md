@@ -85,13 +85,17 @@ and **Dark Academia**), seven banners (no banner, **Star banner**, **Waves**,
 (**Confetti**, **Sparkles**, **Snowfall**, **Bubbles**, **Hearts**,
 **Petals**). A theme's card shows a sample of it in its own font, background,
 and colors. Themes and banners are radio buttons, so one can be chosen at a
-time. Decorations are checkboxes, with at most three on at once; when three
-are on, the others are disabled until one is turned off. Each card is one
-large target that can also be used from the keyboard, and the preview beside
-the form changes as soon as a choice is made. The pictures on the cards use
-the same styles as the real banners (`components/Appearance.css`), so what you
-pick is what you get. Decorations are animated, and are drawn still when the
-device asks for reduced motion.
+time. Decorations are checkboxes, with at most two on at once; when two are
+on, the others are disabled until one is turned off. Decorations are also
+earned: one the player has not unlocked is grayed out with a padlock and says
+which achievement unlocks it (for example "Locked. Unlock it with First Win:
+Win 1 match."), and it can't be turned on. The group shows how many are
+selected and unlocked, such as "1 of 2 selected · 3 of 6 unlocked". Each card
+is one large target that can also be used from the keyboard, and the preview
+beside the form changes as soon as a choice is made. The pictures on the cards
+use the same styles as the real banners (`components/Appearance.css`), so what
+you pick is what you get. Decorations are animated, and are drawn still when
+the device asks for reduced motion.
 
 A theme (`ProfileThemes.css`) restyles everything inside the themed part of
 the page through a set of variables: the font, page background, surfaces,

@@ -6,8 +6,8 @@ import type {
 
 /**
  * Works out which profile items a player may show, from the achievements
- * they have unlocked: the title and badge each one rewards, and the achievement
- * itself for the showcase.
+ * they have unlocked: the title, badge, and decoration each one rewards, and the
+ * achievement itself for the showcase.
  *
  * @param achievements - the player's status on every achievement
  * @returns the items the player is allowed to show, without repeats
@@ -19,12 +19,14 @@ export function eligibleCustomization(achievements: AchievementStatus[]): Eligib
     titles: unique(unlocked.flatMap(({ definition }) => definition.reward?.title ?? [])),
     badges: unique(unlocked.flatMap(({ definition }) => definition.reward?.badge ?? [])),
     showcase: unlocked.map(({ definition }) => definition.id),
+    decorations: unique(unlocked.flatMap(({ definition }) => definition.reward?.decoration ?? [])),
   };
 }
 
 /**
  * Removes anything from a player's chosen customization that they are not eligible for,
- * so a profile never shows a title, badge, or achievement that has not been unlocked.
+ * so a profile never shows a title, badge, decoration, or achievement that has not been
+ * unlocked. Themes and banners are open to everyone, so they are kept.
  * The order of what is kept is not changed.
  *
  * @param customization - what the player choose
@@ -41,5 +43,6 @@ export function limitToEligible(
     ...(title !== undefined && eligible.titles.includes(title) ? { title } : {}),
     badges: customization.badges.filter((badge) => eligible.badges.includes(badge)),
     showcase: customization.showcase.filter((id) => eligible.showcase.includes(id)),
+    decorations: customization.decorations.filter((id) => eligible.decorations.includes(id)),
   };
 }

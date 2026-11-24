@@ -82,9 +82,10 @@ Writing the same activity twice replaces it, so nothing is double counted.
   stored.
 - An achievement unlocks the first time progress reaches its target.
   `unlockedAt` is then fixed and is not cleared if progress later drops.
-- `customization.service.ts` works out the titles, badges and showcase items
-  an unlocked achievement allows (`eligible`), and the profile never reports a
-  customization outside of that list.
+- `customization.service.ts` works out the titles, badges, showcase items and
+  decorations an unlocked achievement allows (`eligible`), and the profile
+  never reports a customization outside of that list. Themes and banners are
+  not in it, because they are open to everyone.
 
 ### Profile and validation (3.1, 3.2)
 
@@ -96,8 +97,11 @@ Writing the same activity twice replaces it, so nothing is double counted.
   so that two saves at once keep both.
 - A profile's appearance is its theme, banner, and decorations. Saving
   replaces the whole list of decorations, keeps what is not mentioned, and
-  removes the banner or theme when given `null`. They are open to every
-  player. Only a theme change counts toward the Customizer achievement.
+  removes the banner or theme when given `null`. Themes and banners are open
+  to every player, but a decoration has to be unlocked: the controller refuses
+  a locked one with a 400 that names the achievement (`findLockedDecoration`),
+  and the profile page never shows a saved one that is not unlocked. Only a
+  theme change counts toward the Customizer achievement.
 - Display names are changed through `/api/user/:username`.
 
 ### Activity history, detail view, and charts (3.5)

@@ -45,8 +45,10 @@ user before they submit.
   `pines`, `dunes`, `synthwave`, `clouds`). Decorations are chosen from
   `PROFILE_DECORATIONS` (`confetti`, `sparkles`, `snowfall`, `bubbles`,
   `hearts`, `petals`): a repeated one counts once, and at most
-  `MAX_PROFILE_DECORATIONS` (3) can be chosen. `appearance.catalog.ts` gives
-  each option the name and description shown in the picker.
+  `MAX_PROFILE_DECORATIONS` (2) can be chosen. Each decoration is the reward
+  of exactly one achievement (`reward.decoration` in the catalog), so it has
+  to be unlocked before it can be shown. `appearance.catalog.ts` gives each
+  option the name and description shown in the picker.
 - `zProfileUpdateRequest` is a strict object, so any field besides `bio`,
   `avatar`, `theme`, `banner`, and `decorations` is rejected.
   `describeProfileUpdateError` turns a validation failure into the message
@@ -68,8 +70,9 @@ an optional reward) plus a per-player progress record.
   and never reused. Adding an achievement means adding one definition there.
   `achievement.catalog.spec.ts` checks that the ids are unique and every
   definition is valid.
-- `EligibleCustomization` lists the titles, badges and showcase items a player
-  has unlocked.
+- `EligibleCustomization` lists the titles, badges, showcase items and
+  decorations a player has unlocked. An achievement's `reward` can give a
+  `title`, a `badge`, and a `decoration`.
 
 ### Statistics and charts
 

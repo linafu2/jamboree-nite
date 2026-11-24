@@ -114,11 +114,33 @@
 }
 
 .iconPreview {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.75rem;
   border: 1px solid var(--gray-foreground);
+}
+
+/* A decoration that has not been earned yet: grayed out, with a lock over its icon */
+.optionCard.locked {
+  opacity: 0.75;
+  cursor: not-allowed;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--gray-background) 0 0.5rem,
+    transparent 0.5rem 1rem
+  );
+}
+
+.optionCard.locked .decorationIcon {
+  filter: grayscale(1) blur(1px);
+  opacity: 0.45;
+}
+
+.lockIcon {
+  position: absolute;
+  font-size: 1.4rem;
 }
 
 /* ----- Banners ----- */

@@ -17,8 +17,9 @@ import { type AchievementDefinition } from "./achievement.types.ts";
  *   emoji.
  * - `condition`: the `metric` to measure, an optional `game` to measure
  *   within one game only, and the `target` the metric has to reach.
- * - `reward`: optionally, a `title` and/or `badge` that the player can show
- *   on their profile once the achievement is unlocked.
+ * - `reward`: optionally, a `title`, `badge`, and/or `decoration` that the player can
+ *   show on their profile once the achievement is unlocked. Each profile decoration is the
+ *   reward of exactly one achievement.
  *
  * `achievement.catalog.spec.ts` checks that every entry follows these rules.
  */
@@ -29,6 +30,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Win 1 match.",
     icon: "🏅",
     condition: { metric: "wins", target: 1 },
+    reward: { decoration: "confetti" },
   },
   {
     id: "hot-streak",
@@ -36,7 +38,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Win 3 matches in a row.",
     icon: "🔥",
     condition: { metric: "bestWinStreak", target: 3 },
-    reward: { badge: "flame" },
+    reward: { badge: "flame", decoration: "sparkles" },
   },
   {
     id: "veteran",
@@ -44,7 +46,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Complete 25 matches.",
     icon: "🛡️",
     condition: { metric: "played", target: 25 },
-    reward: { title: "Veteran" },
+    reward: { title: "Veteran", decoration: "snowfall" },
   },
   {
     id: "social-butterfly",
@@ -52,7 +54,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Add 5 friends.",
     icon: "🦋",
     condition: { metric: "friends", target: 5 },
-    reward: { badge: "butterfly" },
+    reward: { badge: "butterfly", decoration: "hearts" },
   },
   {
     id: "winner",
@@ -60,7 +62,7 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Win 1 tournament.",
     icon: "🏆",
     condition: { metric: "tournamentWins", target: 1 },
-    reward: { title: "Winner", badge: "trophy" },
+    reward: { title: "Winner", badge: "trophy", decoration: "bubbles" },
   },
   {
     id: "customizer",
@@ -68,5 +70,6 @@ export const ACHIEVEMENT_CATALOG: AchievementDefinition[] = [
     description: "Change your profile theme for the first time.",
     icon: "🎨",
     condition: { metric: "themeChanges", target: 1 },
+    reward: { decoration: "petals" },
   },
 ];

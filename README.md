@@ -182,9 +182,14 @@ saves nothing:
   person sees them, so an emoji counts once.
 - An avatar link cannot be longer than 2048 characters or contain a username
   or password. Whitespace around it is dropped.
-- A decoration that is listed twice counts once, and at most 3 decorations can
+- A decoration that is listed twice counts once, and at most 2 decorations can
   be chosen. An unknown banner or decoration is rejected, with "Unknown
   banner" or "Unknown decoration" as the error.
+- A decoration has to be unlocked. Each one is the reward of an achievement,
+  and one that is still locked is rejected with a message that names the
+  achievement, such as "The Confetti decoration is locked. Unlock it with the
+  First Win achievement." The 400 is checked after the credentials, and a
+  rejected update saves nothing.
 - Fields other than `bio`, `avatar`, `theme`, `banner`, and `decorations` are
   rejected.
 - The response is 400 with an `error` that names the rule that was broken (for
@@ -426,13 +431,13 @@ Design decisions:
     same activities, so the game that finishes a match changes the statistics,
     the recent activity, the achievement status, and what the player may show
     on their profile in one step, with nothing to keep in sync. A profile page
-    reports the titles, badges, and showcase items the player's unlocked
-    achievements allow as `eligible`, and `details.customization` never
-    contains anything outside it (`customization.service.ts`). Players start
-    with the seeded matches only because the example data needs something to
-    show; real games are recorded the same way and count the same. Progress
-    that comes from other features (friends, theme changes) is still recorded
-    by those features, and tournaments do not report wins yet.
+    reports the titles, badges, showcase items, and decorations the player's
+    unlocked achievements allow as `eligible`, and `details.customization`
+    never contains anything outside it (`customization.service.ts`). Players
+    start with the seeded matches only because the example data needs
+    something to show; real games are recorded the same way and count the
+    same. Progress that comes from other features (friends, theme changes) is
+    still recorded by those features, and tournaments do not report wins yet.
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
@@ -474,16 +479,20 @@ Design decisions:
   `ocean`, `forest`, `sunset`, and `midnight`) reads as having no theme.
 - **Appearance.** The Edit Profile form shows every option at once as a card
   with a picture and a description, so players can compare before choosing. A
-  player picks one theme, one banner, and up to 3 decorations. Banners are
+  player picks one theme, one banner, and up to 2 decorations. Banners are
   `stars` (the "Star banner"), `waves`, `pines`, `dunes`, `synthwave`, and
   `clouds`, drawn as a strip across the top of the profile header. Decorations
   are `confetti`, `sparkles`, `snowfall`, `bubbles`, `hearts`, and `petals`,
   small animated pieces drawn over the header; they stand still for players
   whose device asks for reduced motion. The names, descriptions, and ids are
   in `shared/src/appearance.catalog.ts`, and the styles are in
-  `client/src/components/Appearance.css`. Unlike titles and badges, these are
-  open to every player and do not depend on achievements. Changing the banner
-  or decorations does not count toward Customizer.
+  `client/src/components/Appearance.css`. Themes and banners are open to every
+  player, but **decorations are earned**: each is the reward of one
+  achievement, so a new player has none, and the picker shows the others
+  locked with what unlocks them. Confetti comes with First Win, Sparkles with
+  Hot Streak, Snowfall with Veteran, Hearts with Social Butterfly, Bubbles
+  with Winner, and Petals with Customizer. Changing the banner or decorations
+  does not count toward Customizer.
 - **Themes are whole aesthetics.** A theme restyles everything inside the
   themed part of the page (the profile, statistics, history, and activity
   pages and the edit preview), including the font, the page background, cards

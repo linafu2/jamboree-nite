@@ -44,7 +44,12 @@ describe("A finished game updates the whole profile together", () => {
     const before = await profileOf("user4");
     expect(before.statistics.overall.played).toBe(0);
     expect(unlocked(before)).toStrictEqual([]);
-    expect(before.eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });
+    expect(before.eligible).toStrictEqual({
+      titles: [],
+      badges: [],
+      showcase: [],
+      decorations: [],
+    });
 
     const gameId = await playNim(loser, winner);
 
@@ -52,6 +57,8 @@ describe("A finished game updates the whole profile together", () => {
     expect(after.statistics.overall).toStrictEqual({ played: 1, wins: 1, losses: 0, draws: 0 });
     expect(after.recentActivity).toMatchObject([{ gameId, outcome: "win" }]);
     expect(unlocked(after)).toStrictEqual(["first-win"]);
+    // Winning the first game also earns the Confetti decoration
+    expect(after.eligible.decorations).toStrictEqual(["confetti"]);
 
     // The achievement unlocks at the moment the game finished
     const [activity] = await getActivities(winner.userId);
@@ -66,7 +73,12 @@ describe("A finished game updates the whole profile together", () => {
     const profile = await profileOf("user3");
     expect(profile.statistics.overall).toStrictEqual({ played: 1, wins: 0, losses: 1, draws: 0 });
     expect(unlocked(profile)).toStrictEqual([]);
-    expect(profile.eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });
+    expect(profile.eligible).toStrictEqual({
+      titles: [],
+      badges: [],
+      showcase: [],
+      decorations: [],
+    });
   });
 
   it("unlocks the Hot Streak badge only on the third win in a row", async () => {
@@ -120,7 +132,7 @@ describe("A profile only shows the customization a player is eligible for", () =
         badges: ["flame", "trophy"],
         showcase: ["first-win", "hot-streak"],
         theme: "neon",
-        decorations: [],
+        decorations: ["confetti", "snowfall"],
       },
     });
   }
@@ -135,7 +147,7 @@ describe("A profile only shows the customization a player is eligible for", () =
       theme: "neon",
       decorations: [],
     });
-    expect(eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });
+    expect(eligible).toStrictEqual({ titles: [], badges: [], showcase: [], decorations: [] });
   });
 
   it("shows each chosen item as soon as the game that unlocks it finishes", async () => {
@@ -151,6 +163,8 @@ describe("A profile only shows the customization a player is eligible for", () =
     expect(details.customization.showcase).toStrictEqual(["first-win", "hot-streak"]);
     expect(details.customization.badges).toStrictEqual(["flame"]);
     expect(details.customization.title).toBeUndefined();
+    // Confetti came with the first win, but Snowfall needs the Veteran achievement
+    expect(details.customization.decorations).toStrictEqual(["confetti"]);
   });
 });
 
@@ -163,5 +177,12 @@ describe("The seeded players", () => {
     );
     expect(profile.eligible.badges).toStrictEqual(expect.arrayContaining(["flame", "butterfly"]));
     expect(profile.eligible.showcase).toStrictEqual(unlocked(profile));
+    // One decoration for each of the three achievements user0 has: First Win, Hot Streak, and
+    // Social Butterfly
+    expect([...profile.eligible.decorations].sort()).toStrictEqual([
+      "confetti",
+      "hearts",
+      "sparkles",
+    ]);
   });
 });

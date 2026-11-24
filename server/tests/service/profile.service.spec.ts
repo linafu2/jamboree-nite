@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProfileRepo } from "../../src/repository.ts";
-import { getRecordedProgress } from "../../src/services/achievement.service.ts";
+import {
+  getRecordedProgress,
+  recordAchievementProgress,
+} from "../../src/services/achievement.service.ts";
 import { getUserByUsername } from "../../src/services/auth.service.ts";
 import {
+  findLockedDecoration,
   getProfileDetails,
   getProfileInfo,
   updateProfile,
@@ -247,14 +251,17 @@ describe("Saving a profile's banner and decorations", () => {
     });
   });
 
-  it("shows the banner and decorations on the profile page", async () => {
-    await updateProfile("user3", { banner: "stars", decorations: ["confetti"] });
+  it("shows the banner and the decorations that have been unlocked on the profile page", async () => {
+    // Social Butterfly, which rewards the Hearts decoration
+    await recordAchievementProgress(await idOf("user3"), "social-butterfly", 5);
+    await updateProfile("user3", { banner: "stars", decorations: ["hearts"] });
 
     const profile = await getProfileInfo("user3");
     expect(profile?.details.customization).toMatchObject({
       banner: "stars",
-      decorations: ["confetti"],
+      decorations: ["hearts"],
     });
+    expect(profile?.eligible.decorations).toStrictEqual(["hearts"]);
   });
 
   it("does not count a banner or decoration change toward Customizer, only a theme change", async () => {
@@ -283,14 +290,19 @@ describe("Saving a profile's banner and decorations", () => {
     });
   });
 
-  it("does not remove them when an unlocked-items filter is applied to the profile page", async () => {
-    // Banners and decorations are open to everyone, unlike titles and badges
+  it("keeps a banner but hides decorations that have not been unlocked", async () => {
+    // Banners are open to everyone, but each decoration has to be earned
     await updateProfile("user4", { banner: "stars", decorations: ["confetti"] });
 
     const profile = await getProfileInfo("user4");
-    expect(profile?.eligible).toStrictEqual({ titles: [], badges: [], showcase: [] });
+    expect(profile?.eligible).toStrictEqual({
+      titles: [],
+      badges: [],
+      showcase: [],
+      decorations: [],
+    });
     expect(profile?.details.customization.banner).toBe("stars");
-    expect(profile?.details.customization.decorations).toStrictEqual(["confetti"]);
+    expect(profile?.details.customization.decorations).toStrictEqual([]);
   });
 });
 
@@ -380,5 +392,40 @@ describe("Saving each of the themes", () => {
       const details = await updateProfile("user3", { theme });
       expect(details.customization.theme, theme).toBe(theme);
     }
+  });
+});
+
+describe("Finding a decoration that has not been unlocked", () => {
+  it("finds nothing when there is nothing to check", async () => {
+    expect(await findLockedDecoration("user3", [])).toBeNull();
+  });
+
+  it("finds every decoration locked for a player with no achievements", async () => {
+    for (const decoration of ["confetti", "sparkles", "snowfall", "hearts", "bubbles", "petals"]) {
+      expect(await findLockedDecoration("user3", [decoration]), decoration).toBe(decoration);
+    }
+  });
+
+  it("finds the first locked one in a list, and none once they are all unlocked", async () => {
+    // user0 has First Win (Confetti), Hot Streak (Sparkles), and Social Butterfly (Hearts)
+    expect(await findLockedDecoration("user0", ["confetti", "hearts"])).toBeNull();
+    expect(await findLockedDecoration("user0", ["confetti", "bubbles", "snowfall"])).toBe(
+      "bubbles",
+    );
+  });
+
+  it("unlocks a decoration the moment its achievement is unlocked", async () => {
+    expect(await findLockedDecoration("user3", ["petals"])).toBe("petals");
+    // Changing the theme unlocks Customizer, which rewards Petals
+    await updateProfile("user3", { theme: "kawaii" });
+    expect(await findLockedDecoration("user3", ["petals"])).toBeNull();
+  });
+
+  it("does not know a decoration that does not exist", async () => {
+    expect(await findLockedDecoration("user0", ["fireworks"])).toBe("fireworks");
+  });
+
+  it("throws for a player who does not exist", async () => {
+    await expect(findLockedDecoration("nobody", ["confetti"])).rejects.toThrow("No user nobody");
   });
 });

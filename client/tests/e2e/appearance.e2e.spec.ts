@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { logInUser } from "./testUtils.ts";
 
 /**
  * Create a new user and wait for the post-signup redirect to the home page
@@ -71,9 +72,6 @@ test.describe("The profile appearance controls", () => {
     await expect(banners.getByRole("radio", { name: "Star banner" })).toHaveAccessibleDescription(
       "A night sky full of stars",
     );
-    await expect(
-      decorations.getByRole("checkbox", { name: "Confetti" }),
-    ).toHaveAccessibleDescription("Colorful paper falls over your profile");
   });
 
   test("should show what each aesthetic looks like on its card, before it is chosen", async () => {
@@ -95,32 +93,62 @@ test.describe("The profile appearance controls", () => {
     await expect(themes.getByRole("radio", { name: "Default" })).toBeChecked();
     await expect(banners.getByRole("radio", { name: "No banner" })).toBeChecked();
     await expect(decorations.getByRole("checkbox", { checked: true })).toHaveCount(0);
-    await expect(decorations).toContainText("0 of 3 selected");
     await expect(headerIn(preview).locator(".profileBanner")).toHaveCount(0);
     await expect(headerIn(preview).locator(".decorationLayer")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
-  test("should preview a banner and decorations right away, and list them as unsaved changes", async () => {
+  test("should lock every decoration for a new player, and say what unlocks each one", async () => {
+    await expect(decorations).toContainText("0 of 2 selected · 0 of 6 unlocked");
+    const unlockedBy = [
+      ["Confetti", "First Win: Win 1 match."],
+      ["Sparkles", "Hot Streak: Win 3 matches in a row."],
+      ["Snowfall", "Veteran: Complete 25 matches."],
+      ["Hearts", "Social Butterfly: Add 5 friends."],
+      ["Bubbles", "Winner: Win 1 tournament."],
+      ["Petals", "Customizer: Change your profile theme for the first time."],
+    ];
+    for (const [name, achievement] of unlockedBy) {
+      const decoration = decorations.getByRole("checkbox", { name });
+      await expect(decoration, name).toBeDisabled();
+      await expect(decoration, name).toHaveAccessibleDescription(
+        `Locked. Unlock it with ${achievement}`,
+      );
+    }
+    // The cards show a lock, and clicking one does nothing
+    await expect(decorations.locator(".lockIcon")).toHaveCount(6);
+    await decorations.getByRole("checkbox", { name: "Confetti" }).click({ force: true });
+    await expect(decorations.getByRole("checkbox", { name: "Confetti" })).not.toBeChecked();
+  });
+
+  test("should unlock Petals after the first theme is saved, since that unlocks Customizer", async ({
+    page,
+  }) => {
+    await themes.getByRole("radio", { name: "Neon" }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(`/profile/${username}`);
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+    const unlocked = page.getByRole("group", { name: "Decorations" });
+    await expect(unlocked).toContainText("0 of 2 selected · 1 of 6 unlocked");
+    await expect(unlocked.getByRole("checkbox", { name: "Petals" })).toBeEnabled();
+    await expect(unlocked.getByRole("checkbox", { name: "Confetti" })).toBeDisabled();
+  });
+
+  test("should preview a banner right away, and list it as an unsaved change", async () => {
     await banners.getByRole("radio", { name: "Star banner" }).check();
     await expect(headerIn(preview).locator("[data-profile-banner='stars']")).toBeVisible();
-
-    await decorations.getByRole("checkbox", { name: "Confetti" }).check();
-    await decorations.getByRole("checkbox", { name: "Snowfall" }).check();
-    await expect(headerIn(preview).locator(".decoration-confetti")).toHaveCount(1);
-    await expect(headerIn(preview).locator(".decoration-snowfall")).toHaveCount(1);
-    await expect(headerIn(preview).locator(".decoration-sparkles")).toHaveCount(0);
-
-    await expect(preview.getByRole("listitem")).toHaveText(["Banner", "Decorations"]);
+    await expect(preview.getByRole("listitem")).toHaveText(["Banner"]);
   });
 
   test("should let a choice be taken back, and remove its entry from the unsaved changes", async () => {
     await banners.getByRole("radio", { name: "Waves" }).check();
-    await decorations.getByRole("checkbox", { name: "Bubbles" }).check();
-    await expect(preview.getByRole("listitem")).toHaveText(["Banner", "Decorations"]);
+    await themes.getByRole("radio", { name: "Kawaii" }).check();
+    await expect(preview.getByRole("listitem")).toHaveText(["Theme", "Banner"]);
 
     await banners.getByRole("radio", { name: "No banner" }).check();
-    await decorations.getByRole("checkbox", { name: "Bubbles" }).uncheck();
+    await themes.getByRole("radio", { name: "Default" }).check();
     await expect(preview.getByText("No changes yet.")).toBeVisible();
     await expect(headerIn(preview).locator(".profileBanner")).toHaveCount(0);
   });
@@ -128,25 +156,10 @@ test.describe("The profile appearance controls", () => {
   test("should discard the appearance choices along with everything else", async ({ page }) => {
     await themes.getByRole("radio", { name: "Kawaii" }).check();
     await banners.getByRole("radio", { name: "Pines" }).check();
-    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
 
     await page.getByRole("button", { name: "Discard changes" }).click();
     await expect(themes.getByRole("radio", { name: "Default" })).toBeChecked();
     await expect(banners.getByRole("radio", { name: "No banner" })).toBeChecked();
-    await expect(decorations.getByRole("checkbox", { name: "Sparkles" })).not.toBeChecked();
-  });
-
-  test("should stop at three decorations until one is turned off", async () => {
-    for (const name of ["Confetti", "Sparkles", "Snowfall"]) {
-      await decorations.getByRole("checkbox", { name }).check();
-    }
-    await expect(decorations).toContainText("3 of 3 selected");
-    await expect(decorations.getByRole("checkbox", { name: "Bubbles" })).toBeDisabled();
-
-    await decorations.getByRole("checkbox", { name: "Sparkles" }).uncheck();
-    await expect(decorations.getByRole("checkbox", { name: "Bubbles" })).toBeEnabled();
-    await decorations.getByRole("checkbox", { name: "Bubbles" }).check();
-    await expect(decorations).toContainText("3 of 3 selected");
   });
 
   test("should save the appearance and show it on the profile, then start from it next time", async ({
@@ -154,8 +167,6 @@ test.describe("The profile appearance controls", () => {
   }) => {
     await themes.getByRole("radio", { name: "Arcade" }).check();
     await banners.getByRole("radio", { name: "Star banner" }).check();
-    await decorations.getByRole("checkbox", { name: "Confetti" }).check();
-    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
 
@@ -164,11 +175,7 @@ test.describe("The profile appearance controls", () => {
       "data-profile-theme",
       "arcade",
     );
-    const header = headerIn(page);
-    await expect(header.locator("[data-profile-banner='stars']")).toBeVisible();
-    await expect(header.locator(".decoration-confetti")).toHaveCount(1);
-    await expect(header.locator(".decoration-sparkles")).toHaveCount(1);
-    await expect(header.locator(".decoration-snowfall")).toHaveCount(0);
+    await expect(headerIn(page).locator("[data-profile-banner='stars']")).toBeVisible();
 
     // The look is saved on the profile, so the form starts from what was saved
     await page.getByRole("button", { name: "Edit Profile" }).click();
@@ -177,16 +184,11 @@ test.describe("The profile appearance controls", () => {
         .getByRole("group", { name: "Profile banner" })
         .getByRole("radio", { name: "Star banner" }),
     ).toBeChecked();
-    const chosen = page.getByRole("group", { name: "Decorations" });
-    await expect(chosen.getByRole("checkbox", { name: "Confetti" })).toBeChecked();
-    await expect(chosen.getByRole("checkbox", { name: "Sparkles" })).toBeChecked();
-    await expect(chosen.getByRole("checkbox", { name: "Snowfall" })).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
-  test("should remove a saved banner and decorations", async ({ page }) => {
+  test("should remove a saved banner", async ({ page }) => {
     await banners.getByRole("radio", { name: "Dunes" }).check();
-    await decorations.getByRole("checkbox", { name: "Bubbles" }).check();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
     await expect(headerIn(page).locator("[data-profile-banner='dunes']")).toBeVisible();
@@ -196,23 +198,154 @@ test.describe("The profile appearance controls", () => {
       .getByRole("group", { name: "Profile banner" })
       .getByRole("radio", { name: "No banner" })
       .check();
-    await page
-      .getByRole("group", { name: "Decorations" })
-      .getByRole("checkbox", { name: "Bubbles" })
-      .uncheck();
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
 
     await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
     await expect(headerIn(page).locator(".profileBanner")).toHaveCount(0);
-    await expect(headerIn(page).locator(".decorationLayer")).toHaveCount(0);
   });
 
   test("should be usable with the keyboard alone", async ({ page }) => {
     await banners.getByRole("radio", { name: "No banner" }).focus();
     await page.keyboard.press("ArrowDown");
     await expect(banners.getByRole("radio", { name: "Star banner" })).toBeChecked();
+  });
+});
 
+// The seeded user0 has won games, a streak, and made 5 friends, so the Confetti, Sparkles, and
+// Hearts decorations are unlocked. The tests never change the theme, which would unlock Petals
+test.describe("Choosing decorations as a player who has earned some", () => {
+  let preview: Locator;
+  let decorations: Locator;
+
+  /** Turns off every decoration and saves, so each test starts from, and leaves, the default */
+  async function clearDecorations(page: Page) {
+    // Uncheck the first one that is still on until none are, since the list shrinks each time
+    const checked = page
+      .getByRole("group", { name: "Decorations" })
+      .getByRole("checkbox", { checked: true });
+    while ((await checked.count()) > 0) await checked.first().uncheck();
+    const save = page.getByRole("button", { name: "Save changes" });
+    if (await save.isEnabled()) {
+      await save.click();
+      await page.waitForURL("/profile/user0");
+      await page.getByRole("button", { name: "Edit Profile" }).click();
+      await page.waitForURL("/profile/user0/edit");
+    }
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await logInUser(page, "user0", "pwd0000");
+    await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await page.waitForURL("/profile/user0");
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+    await page.waitForURL("/profile/user0/edit");
+    preview = page.getByRole("complementary", { name: "Preview" });
+    decorations = page.getByRole("group", { name: "Decorations" });
+    await clearDecorations(page);
+  });
+
+  test.afterEach(async ({ page }) => {
+    if (page.url().endsWith("/edit")) await clearDecorations(page);
+  });
+
+  test("should unlock exactly the decorations that the player's achievements reward", async () => {
+    await expect(decorations).toContainText("0 of 2 selected · 3 of 6 unlocked");
+    for (const name of ["Confetti", "Sparkles", "Hearts"]) {
+      await expect(decorations.getByRole("checkbox", { name }), name).toBeEnabled();
+    }
+    for (const name of ["Snowfall", "Bubbles", "Petals"]) {
+      await expect(decorations.getByRole("checkbox", { name }), name).toBeDisabled();
+    }
+    await expect(decorations.locator(".lockIcon")).toHaveCount(3);
+    await expect(
+      decorations.getByRole("checkbox", { name: "Confetti" }),
+    ).toHaveAccessibleDescription("Colorful paper falls over your profile");
+  });
+
+  test("should preview decorations right away, and list them as an unsaved change", async () => {
+    await decorations.getByRole("checkbox", { name: "Confetti" }).check();
+    await decorations.getByRole("checkbox", { name: "Hearts" }).check();
+    await expect(headerIn(preview).locator(".decoration-confetti")).toHaveCount(1);
+    await expect(headerIn(preview).locator(".decoration-hearts")).toHaveCount(1);
+    await expect(headerIn(preview).locator(".decoration-sparkles")).toHaveCount(0);
+    await expect(preview.getByRole("listitem")).toHaveText(["Decorations"]);
+  });
+
+  test("should let a decoration be taken back, and remove it from the unsaved changes", async () => {
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
+    await expect(preview.getByRole("listitem")).toHaveText(["Decorations"]);
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).uncheck();
+    await expect(preview.getByText("No changes yet.")).toBeVisible();
+    await expect(headerIn(preview).locator(".decorationLayer")).toHaveCount(0);
+  });
+
+  test("should discard the decorations along with everything else", async ({ page }) => {
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
+    await page.getByRole("button", { name: "Discard changes" }).click();
+    await expect(decorations.getByRole("checkbox", { name: "Sparkles" })).not.toBeChecked();
+  });
+
+  test("should stop at two decorations until one is turned off", async () => {
+    await decorations.getByRole("checkbox", { name: "Confetti" }).check();
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
+    await expect(decorations).toContainText("2 of 2 selected · 3 of 6 unlocked");
+    // Hearts is unlocked, but there is no room for a third
+    await expect(decorations.getByRole("checkbox", { name: "Hearts" })).toBeDisabled();
+
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).uncheck();
+    await expect(decorations.getByRole("checkbox", { name: "Hearts" })).toBeEnabled();
+    await decorations.getByRole("checkbox", { name: "Hearts" }).check();
+    await expect(decorations).toContainText("2 of 2 selected");
+  });
+
+  test("should not let a locked decoration be chosen, even by clicking it anyway", async () => {
+    await decorations.getByRole("checkbox", { name: "Snowfall" }).click({ force: true });
+    await expect(decorations.getByRole("checkbox", { name: "Snowfall" })).not.toBeChecked();
+    await expect(decorations).toContainText("0 of 2 selected");
+    await expect(preview.getByText("No changes yet.")).toBeVisible();
+  });
+
+  test("should save decorations and show them on the profile, then start from them next time", async ({
+    page,
+  }) => {
+    await decorations.getByRole("checkbox", { name: "Confetti" }).check();
+    await decorations.getByRole("checkbox", { name: "Hearts" }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL("/profile/user0");
+
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+    await expect(headerIn(page).locator(".decoration-confetti")).toHaveCount(1);
+    await expect(headerIn(page).locator(".decoration-hearts")).toHaveCount(1);
+    await expect(headerIn(page).locator(".decoration-sparkles")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+    const saved = page.getByRole("group", { name: "Decorations" });
+    await expect(saved.getByRole("checkbox", { name: "Confetti" })).toBeChecked();
+    await expect(saved.getByRole("checkbox", { name: "Hearts" })).toBeChecked();
+    await expect(saved.getByRole("checkbox", { name: "Sparkles" })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  test("should remove saved decorations", async ({ page }) => {
+    await decorations.getByRole("checkbox", { name: "Sparkles" }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL("/profile/user0");
+    await expect(headerIn(page).locator(".decoration-sparkles")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+    await page
+      .getByRole("group", { name: "Decorations" })
+      .getByRole("checkbox", { name: "Sparkles" })
+      .uncheck();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL("/profile/user0");
+
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+    await expect(headerIn(page).locator(".decorationLayer")).toHaveCount(0);
+  });
+
+  test("should be usable with the keyboard alone", async ({ page }) => {
     await decorations.getByRole("checkbox", { name: "Confetti" }).focus();
     await page.keyboard.press("Space");
     await expect(decorations.getByRole("checkbox", { name: "Confetti" })).toBeChecked();

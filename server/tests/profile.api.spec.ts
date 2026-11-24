@@ -8,7 +8,7 @@ import {
   type ProfileInfo,
 } from "@gamenite/shared";
 import { app } from "../src/app.ts";
-import { ActivityRepo } from "../src/repository.ts";
+import { ActivityRepo, ProfileRepo } from "../src/repository.ts";
 import { activityKey } from "../src/services/activity.service.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 
@@ -404,38 +404,40 @@ describe("POST /api/profile/:username", () => {
 });
 
 describe("POST /api/profile/:username appearance", () => {
-  const post = (payload: object, auth = auth3) =>
+  // user0 has First Win (Confetti), Hot Streak (Sparkles), and Social Butterfly (Hearts), so those
+  // three decorations are unlocked. user3 has no achievements, so every decoration is locked
+  const post = (payload: object, auth = auth0) =>
     supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
 
   it("should set a theme, banner, and decorations in one request, and show them on the profile", async () => {
     response = await post({
       theme: "sketchbook",
       banner: "stars",
-      decorations: ["confetti", "bubbles"],
+      decorations: ["confetti", "hearts"],
     });
     expect(response.status).toBe(200);
     expect(response.body.customization).toMatchObject({
       theme: "sketchbook",
       banner: "stars",
-      decorations: ["confetti", "bubbles"],
+      decorations: ["confetti", "hearts"],
     });
 
-    response = await supertest(app).get("/api/profile/user3");
+    response = await supertest(app).get("/api/profile/user0");
     expect(response.body.details.customization).toMatchObject({
       theme: "sketchbook",
       banner: "stars",
-      decorations: ["confetti", "bubbles"],
+      decorations: ["confetti", "hearts"],
     });
   });
 
   it("should keep each part when another changes, and remove one with null or an empty list", async () => {
-    await post({ theme: "neon", banner: "waves", decorations: ["snowfall"] });
+    await post({ theme: "neon", banner: "waves", decorations: ["sparkles"] });
 
     response = await post({ banner: null });
     expect(response.body.customization.banner).toBeUndefined();
     expect(response.body.customization).toMatchObject({
       theme: "neon",
-      decorations: ["snowfall"],
+      decorations: ["sparkles"],
     });
 
     response = await post({ decorations: [] });
@@ -452,9 +454,9 @@ describe("POST /api/profile/:username appearance", () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toBe("Unknown decoration");
 
-    response = await post({ decorations: ["confetti", "sparkles", "snowfall", "bubbles"] });
+    response = await post({ decorations: ["confetti", "sparkles", "hearts"] });
     expect(response.status).toBe(400);
-    expect(response.body.error).toBe("Choose at most 3 decorations");
+    expect(response.body.error).toBe("Choose at most 2 decorations");
 
     for (const payload of [{ banner: 3 }, { decorations: "confetti" }, { decorations: null }]) {
       response = await post(payload);
@@ -466,8 +468,8 @@ describe("POST /api/profile/:username appearance", () => {
     response = await post({ bio: "Should not stick", banner: "stars", decorations: ["nope"] });
     expect(response.status).toBe(400);
 
-    response = await supertest(app).get("/api/profile/user3");
-    expect(response.body.details.bio).toBe("");
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
     expect(response.body.details.customization.banner).toBeUndefined();
   });
 
@@ -483,11 +485,93 @@ describe("POST /api/profile/:username appearance", () => {
 
   it("should not unlock Customizer for a banner or decorations, only for a theme", async () => {
     await post({ banner: "pines", decorations: ["sparkles"] });
-    response = await supertest(app).get("/api/profile/user3");
+    response = await supertest(app).get("/api/profile/user0");
     expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(0);
 
     await post({ theme: "kawaii" });
-    response = await supertest(app).get("/api/profile/user3");
+    response = await supertest(app).get("/api/profile/user0");
     expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(1);
+  });
+});
+
+describe("Decorations have to be unlocked", () => {
+  const post = (payload: object, auth = auth3) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should list the decorations a player has unlocked on their profile", async () => {
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.eligible.decorations).toStrictEqual([]);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect([...response.body.eligible.decorations].sort()).toStrictEqual([
+      "confetti",
+      "hearts",
+      "sparkles",
+    ]);
+  });
+
+  it("should refuse a decoration that is still locked, and say which achievement unlocks it", async () => {
+    response = await post({ decorations: ["confetti"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Confetti decoration is locked. Unlock it with the First Win achievement.",
+    );
+
+    const locked: [string, string][] = [
+      ["sparkles", "Hot Streak"],
+      ["snowfall", "Veteran"],
+      ["hearts", "Social Butterfly"],
+      ["bubbles", "Winner"],
+      ["petals", "Customizer"],
+    ];
+    for (const [decoration, achievement] of locked) {
+      response = await post({ decorations: [decoration] });
+      expect(response.status, decoration).toBe(400);
+      expect(response.body.error, decoration).toContain(`${achievement} achievement`);
+    }
+  });
+
+  it("should refuse the whole update when only one of the decorations is locked", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({
+        auth: auth0,
+        payload: { bio: "Should not stick", decorations: ["confetti", "snowfall"] },
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain("Snowfall decoration is locked");
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.customization.decorations).toStrictEqual([]);
+  });
+
+  it("should allow removing decorations, and a banner or theme, with nothing unlocked", async () => {
+    response = await post({ decorations: [], banner: "stars", theme: "arcade" });
+    expect(response.status).toBe(200);
+  });
+
+  it("should unlock a decoration as soon as its achievement is unlocked", async () => {
+    response = await post({ decorations: ["petals"] });
+    expect(response.status).toBe(400);
+
+    // Changing the theme for the first time unlocks Customizer, which rewards Petals
+    response = await post({ theme: "neon" });
+    expect(response.status).toBe(200);
+
+    response = await post({ decorations: ["petals"] });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.decorations).toStrictEqual(["petals"]);
+  });
+
+  it("should not show a saved decoration that is not unlocked", async () => {
+    // Saved directly, like a profile from before decorations had to be earned
+    await ProfileRepo.set((await getUserByUsername("user3"))!.userId, {
+      bio: "",
+      customization: { badges: [], showcase: [], decorations: ["confetti", "snowfall"] },
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization.decorations).toStrictEqual([]);
   });
 });

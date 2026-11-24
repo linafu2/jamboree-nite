@@ -2,31 +2,49 @@ import "./Profile.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ACHIEVEMENT_CATALOG,
   MAX_BIO_LENGTH,
   PROFILE_BANNER_OPTIONS,
   PROFILE_DECORATION_OPTIONS,
   PROFILE_THEME_OPTIONS,
   bioLength,
   normalizeBio,
+  type EligibleCustomization,
   type ProfileDetails,
   type ProfileTheme,
 } from "@gamenite/shared";
 import useEditProfileForm from "../hooks/useEditProfileForm.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import ProfileHeader from "./ProfileHeader.tsx";
-import { ChoiceGroup, DecorationGroup } from "./AppearancePicker.tsx";
+import { ChoiceGroup, DecorationGroup, type DecorationChoice } from "./AppearancePicker.tsx";
 
 /**
  * A form for editing the logged-in user's display name, bio, avatar, appearance (theme,
  * banner, and decorations), and password. Next to the form is a preview of the profile
  * header as it will look after saving, and a list of the fields that have been changed.
  */
-export default function EditProfileForm({ details }: { details: ProfileDetails }) {
+export default function EditProfileForm({
+  details,
+  eligible,
+}: {
+  details: ProfileDetails;
+  eligible: EligibleCustomization;
+}) {
   const { user } = useLoginContext();
   const navigate = useNavigate();
   const [showPass, setShowPass] = useState(false);
   const form = useEditProfileForm(details);
   const hasChanges = form.changes.length > 0;
+
+  // Each decoration is the reward of an achievement, so it says which one unlocks it
+  const decorationChoices: DecorationChoice[] = PROFILE_DECORATION_OPTIONS.map((option) => {
+    const achievement = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.decoration === option.id);
+    return {
+      ...option,
+      unlocked: eligible.decorations.includes(option.id),
+      unlockedBy: achievement && `${achievement.name}: ${achievement.description}`,
+    };
+  });
 
   return (
     <form className="content spacedSection" onSubmit={form.handleSubmit}>
@@ -104,7 +122,7 @@ export default function EditProfileForm({ details }: { details: ProfileDetails }
           <DecorationGroup
             legend="Decorations"
             chosen={form.decorations}
-            options={PROFILE_DECORATION_OPTIONS}
+            options={decorationChoices}
             onChange={form.setDecorations}
           />
           <hr />

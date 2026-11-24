@@ -1,4 +1,6 @@
 import {
+  ACHIEVEMENT_CATALOG,
+  PROFILE_DECORATION_OPTIONS,
   describeProfileUpdateError,
   withAuth,
   zActivityHistoryQuery,
@@ -21,7 +23,11 @@ import {
   describeActivityMetrics,
 } from "../services/chart.service.ts";
 import { queryHistory } from "../services/history.service.ts";
-import { getProfileInfo, updateProfile } from "../services/profile.service.ts";
+import {
+  findLockedDecoration,
+  getProfileInfo,
+  updateProfile,
+} from "../services/profile.service.ts";
 import { byCompletionTime } from "../services/statistics.service.ts";
 import { type RestAPI } from "../types.ts";
 
@@ -58,6 +64,20 @@ export const postByUsername: RestAPI<ProfileDetails, { username: string }> = asy
   const user = await checkAuth(body.data.auth);
   if (!user || user.username !== req.params.username) {
     res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  // Decorations are earned: each is the reward of an achievement
+  const { decorations } = body.data.payload;
+  const locked = decorations && (await findLockedDecoration(req.params.username, decorations));
+  if (locked) {
+    const reward = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.decoration === locked);
+    const name = PROFILE_DECORATION_OPTIONS.find(({ id }) => id === locked)?.name ?? locked;
+    res.status(400).send({
+      error: reward
+        ? `The ${name} decoration is locked. Unlock it with the ${reward.name} achievement.`
+        : `The ${name} decoration is locked.`,
+    });
     return;
   }
 

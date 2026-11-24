@@ -38,8 +38,11 @@ export const PROFILE_DECORATIONS = [
 ] as const;
 export type ProfileDecoration = (typeof PROFILE_DECORATIONS)[number];
 
-/** The most decorations a profile can show at once, so a profile never gets too busy */
-export const MAX_PROFILE_DECORATIONS = 3;
+/**
+ * The most decorations a profile can show at once, so a profile never gets too busy. A
+ * decoration also has to be unlocked: each one is the reward for an achievement.
+ */
+export const MAX_PROFILE_DECORATIONS = 2;
 
 /**
  * Which items a player has chosen to show on their profile. Each item has to

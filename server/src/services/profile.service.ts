@@ -111,6 +111,29 @@ export async function getProfileInfo(username: string): Promise<ProfileInfo | nu
 }
 
 /**
+ * Finds the first decoration in a list that a player has not unlocked yet.
+ *
+ * @param username - A valid username
+ * @param decorations - The decorations the player wants to show
+ * @returns the id of the first decoration whose achievement is still locked, or null if every
+ * one is unlocked (or the list is empty)
+ * @throws if the username does not exist
+ */
+export async function findLockedDecoration(
+  username: string,
+  decorations: string[],
+): Promise<string | null> {
+  const user = await getUserByUsername(username);
+  if (!user) throw new Error(`No user ${username}`);
+  const achievements = evaluateAchievements(
+    await getActivities(user.userId),
+    await getRecordedProgress(user.userId),
+  );
+  const { decorations: unlocked } = eligibleCustomization(achievements);
+  return decorations.find((decoration) => !unlocked.includes(decoration)) ?? null;
+}
+
+/**
  * Updates a user's bio, avatar, and appearance (theme, banner, and decorations). Changing
  * the theme counts toward the Customizer achievement, which unlocks the first time it
  * happens. Changing the banner or the decorations does not.
