@@ -114,11 +114,10 @@ the device asks for reduced motion.
 A theme (`ProfileThemes.css`) restyles everything inside the themed part of
 the page through a set of variables: the font, page background, surfaces,
 borders, glow, buttons, form fields, progress bars, avatar frame, and charts.
-The navigation and header around the page keep their usual look. Each theme
-also has a little extra of its own, such as Neon's flickering heading,
-Kawaii's hearts before section headings, Sketchbook's highlighter and crooked
-tiles, Arcade's blinking cursor, Cottagecore's leaf ornaments and italic
-headings, and Dark Academia's gold rules and hedera leaves.
+Each theme also has a little extra of its own, such as Neon's flickering
+heading, Kawaii's hearts before section headings, Sketchbook's highlighter and
+crooked tiles, Arcade's blinking cursor, Cottagecore's leaf ornaments and
+italic headings, and Dark Academia's gold rules and hedera leaves.
 
 Every theme is kept readable. Text sits on a calm surface rather than on the
 page pattern (the dots, ruled lines, and gingham stay in the margins), small
@@ -136,6 +135,39 @@ chips that show how a statistic changed ("+1", "No change") are tinted from
 the theme's win, loss, and text colors, plain buttons such as Previous and
 Next use the theme's button colors (with a clear disabled state), and the dark
 themes ask for dark date pickers and drop-down menus.
+
+### The theme across the whole app
+
+The theme a player chooses is not only for their profile. `Layout.tsx` loads
+the signed-in player's theme (`useLoadedViewerTheme`) and puts it on the whole
+app, so the header, the sidebar, and every page in it (Home, Games,
+Tournaments, Forum, Profile, Friends, and Chats, and the pages they lead to)
+use the same fonts, colors, and controls. The edit form tells the layout when
+a new theme is saved (`useViewerTheme`), so the app changes the moment the
+player saves. Until the theme has loaded, and for a player with no theme, the
+app has its usual look. Someone else's profile still shows the theme its owner
+chose, inside the viewer's own.
+
+`AppThemes.css` holds the rules for this: the header and sidebar, and every
+place where a page chose its own light or dark colors, such as white cards,
+chat bubbles, tabs, tables, dialogs, and the award ceremony. They are swapped
+for the theme's colors so that text is never light on light or dark on dark.
+The lists of games and posts, which have fixed columns, are made wider so the
+wide letters of a theme do not run into each other. Every page is held to the
+same standard as a profile. Its text sits on a calm surface
+(`--profile-read`), so the dots, ruled lines, and gingham of a theme stay in
+the margins, and print such as times, usernames, and table headings is at
+least 14px. The audit that checks this, by measuring the contrast of every
+piece of text on every page in every theme, found no text below 4.5:1 outside
+the Jamboree board's own icons.
+
+The Jamboree board is a picture, with its own board, scoreboard, and minigames
+drawn in light colors. So it stays on a light "table" in every theme
+(`.jamboreeFrame` in `GamePanel.tsx`), with its own font and buttons, and the
+theme's border around it. The rest of the game page, such as the room's name,
+the player list, the chat, and the other games (Nim and Number Guesser), use
+the theme like any other page. The theme's own buttons, headings, and extras
+are kept off the table, so they cannot change the board's colors.
 
 ### Statistics page: charts and comparisons (3.5)
 

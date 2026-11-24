@@ -23,6 +23,7 @@
    --profile-avatar-radius   50% for round avatars, 0 for square ones */
 
 [data-profile-theme="neon"] {
+  font-size-adjust: none;
   --profile-accent: #ff3ec9;
   --profile-accent-2: #22e6ff;
   --profile-tint: rgb(255 62 201 / 0.14);
@@ -51,6 +52,7 @@
 }
 
 [data-profile-theme="kawaii"] {
+  font-size-adjust: none;
   --profile-accent: #ff6fb5;
   --profile-accent-2: #6f5bdc;
   --profile-tint: rgb(255 111 181 / 0.14);
@@ -120,6 +122,7 @@
 }
 
 [data-profile-theme="cottagecore"] {
+  font-size-adjust: none;
   --profile-accent: #4f6e41;
   --profile-accent-2: #a2543a;
   --profile-tint: rgb(79 110 65 / 0.12);
@@ -148,6 +151,7 @@
 }
 
 [data-profile-theme="academia"] {
+  font-size-adjust: none;
   --profile-accent: #d4a73a;
   --profile-accent-2: #e08a93;
   --profile-tint: rgb(212 167 58 / 0.12);
@@ -176,6 +180,7 @@
 }
 
 [data-profile-theme="arcade"] {
+  font-size-adjust: none;
   --profile-accent: #ffd400;
   --profile-accent-2: #39ff88;
   --profile-tint: rgb(255 212 0 / 0.14);
@@ -323,6 +328,11 @@
     background: var(--profile-accent);
   }
 
+  & .avatarFallback {
+    color: var(--profile-button-text);
+    background: var(--profile-button);
+  }
+
   & .avatar {
     border-radius: var(--profile-avatar-radius);
     border: var(--profile-border);
@@ -330,23 +340,23 @@
   }
 
   /* Controls */
-  & button.primary,
-  & button.widefill {
+  & button.primary:not(.jamboreeFrame *),
+  & button.widefill:not(.jamboreeFrame *) {
     color: var(--profile-button-text);
     background: var(--profile-button);
     border-radius: var(--profile-radius);
     box-shadow: var(--profile-shadow);
   }
 
-  & button.primary:hover {
+  & button.primary:hover:not(.jamboreeFrame *) {
     background: var(--profile-button);
     filter: brightness(1.15);
   }
 
-  & button.primary:disabled,
-  & button.primary:disabled:hover,
-  & button:disabled,
-  & button:disabled:hover {
+  & button.primary:disabled:not(.jamboreeFrame *),
+  & button.primary:disabled:hover:not(.jamboreeFrame *),
+  & button:disabled:not(.jamboreeFrame *),
+  & button:disabled:hover:not(.jamboreeFrame *) {
     color: var(--profile-muted);
     background: var(--profile-surface);
     border: 1px solid var(--profile-line);
@@ -355,14 +365,20 @@
     filter: none;
   }
 
-  & button.secondary {
+  & button.secondary:not(.jamboreeFrame *) {
     color: var(--profile-button-text);
     background: var(--profile-accent-2);
     border-radius: var(--profile-radius);
   }
 
-  /* Buttons that are neither primary nor secondary, like Next and Clear filters */
-  & button:not(.primary, .secondary, .widefill, :disabled) {
+  /* Buttons that are neither primary nor secondary, like Next and Clear filters. Buttons that
+     have a style of their own, like tabs and icon buttons, are left to AppThemes.css. */
+  &
+    button:not(.primary, .secondary, .widefill, :disabled, .jamboreeFrame *, .friendTabs *):is(
+      :not([class]),
+      .narrow,
+      .narrowcenter
+    ) {
     color: var(--profile-button-text);
     background: var(--profile-button);
     border-radius: var(--profile-radius);
@@ -453,9 +469,25 @@
   color-scheme: dark;
 }
 
+:is(
+  [data-profile-theme="kawaii"],
+  [data-profile-theme="sketchbook"],
+  [data-profile-theme="cottagecore"]
+) {
+  color-scheme: light;
+}
+
+/* Each extra below is written inside an `@scope` that stops at a differently themed element
+   inside it. The app puts the player's own theme on everything, and a profile, or the preview
+   on the edit page, can have another theme inside that. Without the stop, the extras of the
+   outer theme, like Dark Academia's gold rules and wax-seal avatar, would reach into the inner
+   one and mix the two looks. */
+
 /* Neon: headings flicker on like a sign, once, when the page opens */
-[data-profile-theme="neon"] h2 {
-  animation: neonOn 1.4s ease-out 1;
+@scope ([data-profile-theme="neon"]) to ([data-profile-theme]:not([data-profile-theme="neon"])) {
+  h2 {
+    animation: neonOn 1.4s ease-out 1;
+  }
 }
 
 @keyframes neonOn {
@@ -473,116 +505,123 @@
 }
 
 /* Kawaii: little hearts in front of section headings, and a heart sticker on the avatar */
-[data-profile-theme="kawaii"] h3::before {
-  content: "♡ ";
-  color: var(--profile-accent);
-}
+@scope ([data-profile-theme="kawaii"]) to ([data-profile-theme]:not([data-profile-theme="kawaii"])) {
+  h3:not(.jamboreeFrame *)::before {
+    content: "♡ ";
+    color: var(--profile-accent);
+  }
 
-[data-profile-theme="kawaii"] .profileHeaderBody > .avatar {
-  outline: 3px dotted #ffc2e0;
-  outline-offset: 3px;
-}
+  .profileHeaderBody > .avatar {
+    outline: 3px dotted #ffc2e0;
+    outline-offset: 3px;
+  }
 
-[data-profile-theme="kawaii"] .achievement.unlocked .achievementIcon {
-  filter: drop-shadow(0 0 0.25rem #ff8fc4);
+  .achievement.unlocked .achievementIcon {
+    filter: drop-shadow(0 0 0.25rem #ff8fc4);
+  }
 }
 
 /* Sketchbook: headings are marked with a yellow highlighter, and the tiles are stuck on a
    little crooked, like a scrapbook */
-[data-profile-theme="sketchbook"] h2,
-[data-profile-theme="sketchbook"] h3 {
-  width: fit-content;
-  padding-inline: 0.25rem;
-  background: linear-gradient(transparent 55%, #fff176 55% 92%, transparent 92%);
-}
+@scope ([data-profile-theme="sketchbook"]) to ([data-profile-theme]:not([data-profile-theme="sketchbook"])) {
+  :is(h2, h3):not(.jamboreeFrame *) {
+    width: fit-content;
+    padding-inline: 0.25rem;
+    background: linear-gradient(transparent 55%, #fff176 55% 92%, transparent 92%);
+  }
 
-[data-profile-theme="sketchbook"] .statTile:nth-child(odd) {
-  transform: rotate(-1.2deg);
-}
+  .statTile:nth-child(odd) {
+    transform: rotate(-1.2deg);
+  }
 
-[data-profile-theme="sketchbook"] .statTile:nth-child(even) {
-  transform: rotate(1deg);
+  .statTile:nth-child(even) {
+    transform: rotate(1deg);
+  }
 }
 
 /* Cottagecore: leaf ornaments before section headings, and italic headings, like a storybook */
-[data-profile-theme="cottagecore"] h2,
-[data-profile-theme="cottagecore"] h3 {
-  font-style: italic;
-}
+@scope ([data-profile-theme="cottagecore"]) to ([data-profile-theme]:not([data-profile-theme="cottagecore"])) {
+  :is(h2, h3):not(.jamboreeFrame *) {
+    font-style: italic;
+  }
 
-[data-profile-theme="cottagecore"] h3::before {
-  content: "❦ ";
-  color: var(--profile-accent-2);
-  font-style: normal;
-}
+  h3:not(.jamboreeFrame *)::before {
+    content: "❦ ";
+    color: var(--profile-accent-2);
+    font-style: normal;
+  }
 
-[data-profile-theme="cottagecore"] .profileHeaderBody > .avatar {
-  outline: 2px dotted #8aa57a;
-  outline-offset: 3px;
+  .profileHeaderBody > .avatar {
+    outline: 2px dotted #8aa57a;
+    outline-offset: 3px;
+  }
 }
 
 /* Dark Academia: headings in small capitals with a gold rule, hedera leaves before section
    headings, gold double rules between sections, and a wax-seal avatar. Each of these is
    written with the same specificity as the shared rule it replaces, and after it, so it wins. */
+@scope ([data-profile-theme="academia"]) to ([data-profile-theme]:not([data-profile-theme="academia"])) {
+  :root :scope :is(h2, h3):not(.jamboreeFrame *) {
+    width: fit-content;
+    font-variant: small-caps;
+    font-weight: 600;
+  }
 
-:root [data-profile-theme="academia"] :is(h2, h3) {
-  width: fit-content;
-  font-variant: small-caps;
-  font-weight: 600;
-}
+  :root :scope h2:not(.jamboreeFrame *) {
+    padding-bottom: 0.15rem;
+    border-bottom: 1px solid #c9a24a;
+    font-size: 1.7rem;
+    color: #f6e3b0;
+  }
 
-:root [data-profile-theme="academia"] h2 {
-  padding-bottom: 0.15rem;
-  border-bottom: 1px solid #c9a24a;
-  font-size: 1.7rem;
-  color: #f6e3b0;
-}
+  h3:not(.jamboreeFrame *)::before {
+    content: "❧";
+    margin-right: 0.4em;
+    color: var(--profile-accent);
+  }
 
-[data-profile-theme="academia"] h3::before {
-  content: "❧";
-  margin-right: 0.4em;
-  color: var(--profile-accent);
-}
+  :root :scope hr:not(.jamboreeFrame *) {
+    border-top: 3px double #a8832f;
+  }
 
-:root [data-profile-theme="academia"] hr {
-  border-top: 3px double #a8832f;
-}
+  :root :scope button:is(.primary, .secondary, .widefill, .narrow):not(.jamboreeFrame *) {
+    border: 1px solid #f1d98b;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 0.2rem 0.5rem rgb(0 0 0 / 0.5);
+    font-variant: small-caps;
+    letter-spacing: 0.05em;
+  }
 
-:root [data-profile-theme="academia"] button:is(.primary, .secondary, .widefill, .narrow) {
-  border: 1px solid #f1d98b;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0.2rem 0.5rem rgb(0 0 0 / 0.5);
-  font-variant: small-caps;
-  letter-spacing: 0.05em;
-}
+  :root :scope button.secondary:not(.jamboreeFrame *) {
+    border-color: #f2c1c6;
+  }
 
-:root [data-profile-theme="academia"] button.secondary {
-  border-color: #f2c1c6;
-}
+  :root :scope button.primary:disabled:not(.jamboreeFrame *) {
+    border-color: #6b563a;
+    box-shadow: none;
+  }
 
-:root [data-profile-theme="academia"] button.primary:disabled {
-  border-color: #6b563a;
-  box-shadow: none;
-}
+  :root :scope .avatar {
+    box-shadow:
+      0 0 0 3px #2a1d16,
+      0 0 0 5px #c9a24a,
+      0 0.4rem 0.9rem rgb(0 0 0 / 0.55);
+  }
 
-:root [data-profile-theme="academia"] .avatar {
-  box-shadow:
-    0 0 0 3px #2a1d16,
-    0 0 0 5px #c9a24a,
-    0 0.4rem 0.9rem rgb(0 0 0 / 0.55);
-}
-
-:root [data-profile-theme="academia"] .avatarFallback {
-  background: radial-gradient(circle at 35% 30%, #c0414f, #7c1824 70%);
-  color: #f7dca0;
+  :root :scope .avatarFallback {
+    background: radial-gradient(circle at 35% 30%, #c0414f, #7c1824 70%);
+    color: #f7dca0;
+  }
 }
 
 /* Arcade: a blinking cursor after the main heading */
-[data-profile-theme="arcade"] h2::after {
-  content: "_";
-  margin-left: 0.15em;
-  animation: arcadeBlink 1s steps(1) infinite;
+@scope ([data-profile-theme="arcade"]) to ([data-profile-theme]:not([data-profile-theme="arcade"])) {
+  h2:not(.jamboreeFrame *)::after {
+    content: "_";
+    margin-left: 0.15em;
+    animation: arcadeBlink 1s steps(1) infinite;
+  }
 }
 
 @keyframes arcadeBlink {
@@ -594,7 +633,7 @@
 /* Nothing moves for players who ask their device for less motion */
 @media (prefers-reduced-motion: reduce) {
   [data-profile-theme="neon"] h2,
-  [data-profile-theme="arcade"] h2::after {
+  [data-profile-theme="arcade"] h2:not(.jamboreeFrame *)::after {
     animation: none;
   }
 }

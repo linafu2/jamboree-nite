@@ -1,0 +1,409 @@
+/* The look of the whole app in each profile theme.
+
+   The variables of each theme, and the rules for the pages of a profile, are in ProfileThemes.css.
+   Here are the rules for everything else around it: the header and sidebar, the pages in the
+   sidebar, the games, and the boxes, tabs, and chips that those pages draw with their own
+   colors. The theme is put on the app's layout, so it covers all of them.
+
+   Each rule below is written for a place where a page chose its own light colors, such as a
+   white card, which would leave the theme's light text on white, or its own dark text, which
+   would be lost on a dark theme. It swaps those colors for the theme's. The test in
+   appearanceStyles.spec.ts checks the colors used here, and the e2e tests look at the pages. */
+
+:root
+  :is(
+    [data-profile-theme="neon"],
+    [data-profile-theme="kawaii"],
+    [data-profile-theme="sketchbook"],
+    [data-profile-theme="arcade"],
+    [data-profile-theme="cottagecore"],
+    [data-profile-theme="academia"]
+  ) {
+  /* The header and the sidebar are surfaces of the theme, with an edge toward the page */
+  & .header {
+    border-bottom: var(--profile-border);
+    box-shadow: var(--profile-shadow);
+  }
+
+  & .sideBarNav {
+    border-right: var(--profile-border);
+  }
+
+  & .title {
+    color: var(--profile-accent);
+    text-shadow: var(--profile-heading-shadow);
+    letter-spacing: var(--profile-heading-spacing);
+  }
+
+  /* A soft pink would be hard to read on Kawaii's white header */
+  &[data-profile-theme="kawaii"] .title {
+    color: var(--profile-link);
+  }
+
+  & .menu_button {
+    color: var(--profile-link);
+    border: 1px solid transparent;
+    border-radius: var(--profile-radius);
+  }
+
+  & .menu_button:hover {
+    border-color: var(--profile-line);
+  }
+
+  & .menu_selected {
+    color: var(--profile-text);
+    background: var(--profile-tint);
+    border-color: var(--profile-accent);
+    font-weight: 700;
+  }
+
+  & .error-message {
+    color: var(--profile-loss);
+  }
+
+  & .dottedListItem {
+    border-top-color: var(--profile-line);
+  }
+
+  & .dottedList {
+    border-bottom-color: var(--profile-line);
+  }
+
+  /* ----- The page area ----- */
+
+  /* Pages that sit straight on the app, which a page pattern would otherwise run behind,
+     are drawn as one calm surface, just as the sections of a profile are. A profile has its own. */
+  & .right_main > .content:not([data-profile-theme]) {
+    margin: 1rem;
+    border-radius: var(--profile-radius);
+    background: var(--profile-read);
+  }
+
+  /* The pages that are not a plain `.content` also sit on a calm surface, so that no pattern
+     of the page runs behind a line of text */
+  & .friendsPage {
+    margin: 1rem;
+    padding: 1rem;
+    border-radius: var(--profile-radius);
+    background: var(--profile-read);
+  }
+
+  & .chatsPage {
+    background: var(--profile-read);
+  }
+
+  & .gameContainer {
+    box-sizing: border-box;
+    padding: 0.5rem;
+  }
+
+  & .gamePanel,
+  & .chatContainer {
+    border-radius: var(--profile-radius);
+    background: var(--profile-read);
+  }
+
+  & .gamePanel {
+    padding-right: 1rem;
+  }
+
+  /* Small print is at least as big as it is on a profile */
+  & .friendUsername,
+  & .tabCount,
+  & .chatMeta,
+  & .chatSender,
+  & .chatStatus,
+  & .conversationTime,
+  & .conversationPreview,
+  & .chatHeaderButton,
+  & .ceremonyBotTag,
+  & div.chatScroller .chatMe .chatSender,
+  & th {
+    font-size: 0.875rem;
+  }
+
+  /* Lists of games and posts use fixed columns, which the wide letters of some themes overflow */
+  & .gameSummary,
+  & .threadSummary {
+    border-top-color: var(--profile-line);
+  }
+
+  & .gameSummary .stats {
+    width: 13rem;
+  }
+
+  & .threadSummary .postStats {
+    width: 7rem;
+  }
+
+  & .gameSummary .mid,
+  & .threadSummary .mid {
+    color: var(--profile-link);
+  }
+
+  & .gameSummary div,
+  & .threadSummary div {
+    padding-inline: 0.25rem;
+  }
+
+  & span.opBlue {
+    color: var(--profile-link);
+  }
+
+  /* ----- Games ----- */
+
+  /* The Jamboree board, scoreboard, and minigames are drawn in their own light colors, like a
+     board game on a table. So the table is kept light in every theme, and the game keeps its
+     own fonts and buttons. The frame around it, and the page, are the theme's. */
+  & .jamboreeFrame > * {
+    --profile-surface: #fff;
+    --profile-read: transparent;
+    --profile-text: #193b3c;
+    --profile-muted: #3f5b57;
+    --profile-link: #1a5f99;
+    --profile-line: #7eaf89;
+    --profile-border: 1px solid #7eaf89;
+    --profile-radius: 0.5rem;
+    --profile-shadow: none;
+    --profile-font: Arial, Helvetica, sans-serif;
+    --profile-heading-shadow: none;
+    --profile-heading-spacing: normal;
+    --profile-heading-case: none;
+    color: #193b3c;
+    background: #fff;
+    font-size-adjust: none;
+    color-scheme: light;
+  }
+
+  & .gameFrame {
+    border-color: var(--profile-line);
+    border-radius: var(--profile-radius);
+  }
+
+  & .gameFrame.waiting {
+    background-color: var(--profile-surface);
+  }
+
+  /* ----- Friends and chats ----- */
+
+  & .friendTabs button {
+    color: var(--profile-text);
+  }
+
+  & .friendTabs button:hover {
+    background-color: var(--profile-tint);
+  }
+
+  & .friendTabs button.selected {
+    border-bottom-color: var(--profile-accent);
+  }
+
+  & .friendsPage {
+    --friend-accent: var(--profile-button);
+    --friend-tint: var(--profile-tint);
+    --friend-danger: var(--profile-loss);
+  }
+
+  & .chatsPage {
+    --chat-accent: var(--profile-button);
+    --chat-tint: var(--profile-tint);
+    border-color: var(--profile-line);
+  }
+
+  /* The chat list's title and its two links need room in the wider letters of some themes */
+  & .conversationListHeader {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+
+  & .tabCount.highlight,
+  & .friendAvatar,
+  & .friendButton.primary,
+  & .conversationAvatar,
+  & .chatHeaderButton.primary,
+  & .ownerTag {
+    color: var(--profile-button-text);
+  }
+
+  & .friendButton.danger:hover {
+    color: var(--profile-button-text);
+  }
+
+  & .friendError,
+  & .chatError {
+    color: var(--profile-loss);
+    background-color: color-mix(in srgb, var(--profile-loss) 18%, var(--profile-surface));
+    border-left-color: var(--profile-loss);
+  }
+
+  & .inviteCard {
+    color: var(--profile-text);
+    background-color: var(--profile-tint);
+    border-left-color: var(--profile-accent);
+  }
+
+  & .invitePicker {
+    --background: var(--profile-surface);
+    color: var(--profile-text);
+    border-color: var(--profile-line);
+  }
+
+  & div.chatScroller .chatContent {
+    color: var(--profile-text);
+    background-color: var(--profile-surface);
+    border: 1px solid var(--profile-line);
+  }
+
+  & div.chatScroller .chatMe .chatContent {
+    background-color: color-mix(in srgb, var(--profile-accent) 22%, var(--profile-surface));
+  }
+
+  /* ----- Tournaments and the leaderboard ----- */
+
+  & .newTournament h1 {
+    border-bottom-color: var(--profile-line);
+  }
+
+  & .pillInput,
+  & .pillButton,
+  & .leaderboardPages button {
+    color: var(--profile-text);
+    background-color: var(--profile-surface);
+    border-color: var(--profile-line);
+  }
+
+  & .pillButton[aria-disabled="true"],
+  & .pillButton[aria-disabled="true"]:hover {
+    color: var(--profile-muted);
+    background-color: var(--profile-surface);
+  }
+
+  & .removeButton {
+    color: var(--profile-loss);
+  }
+
+  & .invitedCheck {
+    color: var(--profile-win);
+  }
+
+  & .createTournament,
+  & .createTournament:hover {
+    color: var(--profile-button-text);
+    background-color: var(--profile-button);
+    border-radius: var(--profile-radius);
+  }
+
+  & .deleteTournament,
+  & .lobbyLeave {
+    color: var(--profile-loss);
+    background-color: var(--profile-surface);
+    border-color: var(--profile-loss);
+  }
+
+  & .deleteTournament:hover,
+  & .lobbyLeave:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--profile-loss) 18%, var(--profile-surface));
+  }
+
+  & .lobbyCard,
+  & .previewGame {
+    color: var(--profile-text);
+    border-color: var(--profile-line);
+    background-color: var(--profile-surface);
+  }
+
+  & .lobbyList li + li {
+    border-top-color: var(--profile-line);
+  }
+
+  & .leaderboardTabs,
+  & .leaderboardTable td,
+  & .leaderboardPinned th {
+    border-color: var(--profile-line);
+  }
+
+  & .leaderboardTab,
+  & .leaderboardTable thead th,
+  & .leaderboardValue {
+    color: var(--profile-muted);
+  }
+
+  & .leaderboardTab[aria-selected="true"] {
+    color: var(--profile-text);
+    border-bottom-color: var(--profile-accent);
+  }
+
+  & .leaderboardMine {
+    color: var(--profile-text);
+    background-color: var(--profile-tint);
+  }
+
+  & .leaderboardYouTag {
+    color: var(--profile-button-text);
+    background-color: var(--profile-button);
+  }
+
+  /* ----- The award ceremony ----- */
+
+  & .ceremony {
+    --ceremony-mine: color-mix(in srgb, var(--profile-win) 18%, var(--profile-surface));
+    --ceremony-mine-border: var(--profile-win);
+  }
+
+  & .ceremonyMyBadges,
+  & .ceremonyBadge {
+    color: var(--profile-text);
+    background-color: var(--ceremony-mine);
+  }
+
+  & .ceremonyBadge {
+    border-color: var(--profile-line);
+    background-color: var(--profile-surface);
+  }
+
+  & .ceremonyBadgeMine {
+    background-color: var(--ceremony-mine);
+  }
+
+  & .ceremonyWinner {
+    border: var(--profile-border);
+    background: linear-gradient(var(--profile-tint), var(--profile-tint)), var(--profile-surface);
+    box-shadow: var(--profile-shadow);
+  }
+
+  /* The podium blocks are gold, silver, and bronze in every theme, so their numbers are dark */
+  & .ceremonyStepBlock {
+    color: #2a1d16;
+  }
+
+  & .ceremonyStandings td,
+  & .ceremonyStandings th {
+    border-bottom-color: var(--profile-line);
+  }
+
+  & .ceremonyBotTag {
+    color: var(--profile-text);
+    border-color: var(--profile-line);
+  }
+
+  /* ----- Dialogs ----- */
+
+  & .confirmDialog {
+    color: var(--profile-text);
+    background: var(--profile-surface);
+    border: var(--profile-border);
+    box-shadow: var(--profile-shadow);
+  }
+
+  & .confirmDialog button {
+    color: var(--profile-text);
+    background-color: var(--profile-surface);
+    border-color: var(--profile-line);
+  }
+
+  & .confirmDialog button.danger {
+    color: var(--profile-button-text);
+    background-color: var(--profile-loss);
+    border-color: var(--profile-loss);
+  }
+}

@@ -373,9 +373,7 @@ test.describe("The aesthetic themes", () => {
     return page.locator("div.content[data-profile-theme]");
   }
 
-  test("should restyle the whole profile page with Neon, but not the site around it", async ({
-    page,
-  }) => {
+  test("should restyle the whole profile page with Neon", async ({ page }) => {
     const themed = await saveTheme(page, "Neon");
     await expect(themed).toHaveAttribute("data-profile-theme", "neon");
     await expect(themed).toHaveCSS("background-image", /gradient/);
@@ -389,8 +387,38 @@ test.describe("The aesthetic themes", () => {
       "background-color",
       "rgb(255, 62, 201)",
     );
+  });
 
-    // The navigation around the profile keeps its usual look
+  test("should give every page in the sidebar the chosen theme, and take it away again", async ({
+    page,
+  }) => {
+    await saveTheme(page, "Neon");
+    const shell = page.locator("#main");
+    await expect(shell).toHaveAttribute("data-profile-theme", "neon");
+    await expect(page.getByRole("link", { name: "Games", exact: true })).toHaveCSS(
+      "font-family",
+      /monospace|Menlo|Consolas|Courier/,
+    );
+    await expect(page.locator(".header")).toHaveCSS("background-color", "rgb(23, 18, 51)");
+
+    // The theme stays on as the user moves between the pages of the sidebar
+    for (const name of ["Games", "Tournaments", "Forum", "Friends", "Chats", "Home"]) {
+      await page.getByRole("link", { name, exact: true }).click();
+      await expect(shell).toHaveAttribute("data-profile-theme", "neon");
+      await expect(shell).toHaveCSS("color", "rgb(244, 236, 255)");
+    }
+
+    // Going back to the default look takes it off every page again
+    await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+    await page
+      .getByRole("group", { name: "Profile theme" })
+      .getByRole("radio", { name: "Default" })
+      .check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(`/profile/${username}`);
+    await expect(shell).not.toHaveAttribute("data-profile-theme");
+    await page.getByRole("link", { name: "Games", exact: true }).click();
     await expect(page.getByRole("link", { name: "Games", exact: true })).toHaveCSS(
       "font-family",
       /Arial/,
