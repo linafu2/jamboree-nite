@@ -113,7 +113,8 @@ app.use(
         .post("/remove", friend.postRemove)
         .post("/chat", friend.postChat)
         .post("/chats", friend.postChats)
-        .post("/presence", presence.postFriendPresence),
+        .post("/presence", presence.postFriendPresence)
+        .post("/chats/presence", presence.postChatPresence),
     )
     .use(
       "/group",

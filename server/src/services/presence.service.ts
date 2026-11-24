@@ -1,5 +1,5 @@
 import { type PresenceInfo } from "@gamenite/shared";
-import { PresenceRepo } from "../repository.ts";
+import { ConversationRepo, PresenceRepo } from "../repository.ts";
 import { getFriendInvolving, toSafeUserInfoById } from "./friend.service.ts";
 
 const socketUsers = new Map<string, string>();
@@ -61,4 +61,21 @@ export async function getFriendPresence(userId: string): Promise<PresenceInfo[]>
     .filter(({ record }) => record.status === "accepted")
     .map(({ record }) => (record.sentBy === userId ? record.sentTo : record.sentBy));
   return await Promise.all(friendIds.map((id) => getPresence(id)));
+}
+
+/**
+ * Gets the presence of everyone the user shares a direct or group chat with.
+ * @param userId - The user
+ * @returns one entry per person, even if they share several chats with the user
+ */
+export async function getChatPresence(userId: string): Promise<PresenceInfo[]> {
+  const keys = await ConversationRepo.getAllKeys();
+  if (keys.length === 0) return [];
+  const conversations = await ConversationRepo.getMany(keys);
+  const otherIds = new Set(
+    conversations
+      .filter(({ members }) => members.includes(userId))
+      .flatMap(({ members }) => members.filter((id) => id !== userId)),
+  );
+  return await Promise.all([...otherIds].map((id) => getPresence(id)));
 }

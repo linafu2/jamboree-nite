@@ -16,13 +16,24 @@ function formatInactive(ms: number): string {
   return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
+interface PresenceStatusProps {
+  presence?: PresenceInfo;
+  dotOnly?: boolean;
+}
+
 /**
  * A colored dot and label for a player's presence: green "Online", yellow
- * "Inactive for X minutes", or red "Last online X ago".
+ * "Inactive for X minutes", or red "Last online X ago". Shows nothing until
+ * the presence has loaded.
+ * - `presence`: the player's presence, or undefined while it loads
+ * - `dotOnly`: show just the dot, with the label as a tooltip and for screen
+ *   readers, for tight spaces like the chat list
  */
-export default function PresenceStatus({ presence }: { presence: PresenceInfo }) {
+export default function PresenceStatus({ presence, dotOnly = false }: PresenceStatusProps) {
   const now = useContext(TimeContext);
   const timeSince = useTimeSince();
+  if (!presence) return null;
+
   const status = presenceStatus(presence, now);
   const lastActiveMs = presence.lastActiveAt?.getTime() ?? now.getTime();
 
@@ -33,6 +44,14 @@ export default function PresenceStatus({ presence }: { presence: PresenceInfo })
     label = `Inactive for ${formatInactive(now.getTime() - lastActiveMs)}`;
   } else {
     label = presence.lastActiveAt ? `Last online ${timeSince(presence.lastActiveAt)}` : "Offline";
+  }
+
+  if (dotOnly) {
+    return (
+      <span className={`presenceStatus ${status}`} role="img" aria-label={label} title={label}>
+        <span className="presenceDot" />
+      </span>
+    );
   }
 
   return (

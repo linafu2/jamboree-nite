@@ -1,25 +1,29 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import type { ConversationSummary } from "@gamenite/shared";
+import { presenceStatus, type ConversationSummary, type PresenceInfo } from "@gamenite/shared";
 import ChatPanel from "./ChatPanel.tsx";
 import useAuth from "../hooks/useAuth.ts";
 import useFriends from "../hooks/useFriends.ts";
 import useMarkChatRead from "../hooks/useMarkChatRead.ts";
 import { addGroupMember, leaveGroup, removeGroupMember } from "../services/groupServices.ts";
 import InviteToTournament from "./InviteToTournament.tsx";
+import PresenceStatus from "./PresenceStatus.tsx";
+import { TimeContext } from "../contexts/TimeContext.tsx";
 
 interface GroupChatProps {
   group: ConversationSummary;
+  presence: Map<string, PresenceInfo>;
   onChange: () => Promise<void>;
 }
 
 /**
- * An open group chat: its name and members, the owner's member controls,
- * a Leave button, and the chat itself.
+ * An open group chat: its name and members with their online status, the
+ * owner's member controls, a Leave button, and the chat itself.
  */
-export default function GroupChat({ group, onChange }: GroupChatProps) {
+export default function GroupChat({ group, presence, onChange }: GroupChatProps) {
   const auth = useAuth();
   const navigate = useNavigate();
+  const now = useContext(TimeContext);
   const { info } = useFriends();
   const [showMembers, setShowMembers] = useState(false);
   const [toAdd, setToAdd] = useState("");
@@ -29,6 +33,13 @@ export default function GroupChat({ group, onChange }: GroupChatProps) {
   // Friends who aren't in the group yet, for the owner's Add menu
   const memberNames = new Set(group.members.map((m) => m.username));
   const addable = info?.friends.filter((f) => !memberNames.has(f.username)) ?? [];
+
+  // The other members who are online right now; the header also counts this
+  // player, since they're here
+  const othersOnline = group.members.filter((m) => {
+    const memberPresence = presence.get(m.username);
+    return memberPresence !== undefined && presenceStatus(memberPresence, now) === "online";
+  });
 
   /** Runs a group action, then reloads the list or shows the error */
   async function run(action: () => Promise<unknown>) {
@@ -56,7 +67,7 @@ export default function GroupChat({ group, onChange }: GroupChatProps) {
         <div className="groupHeaderText">
           <span className="openChatName">{group.title}</span>
           <button className="groupMembersToggle" onClick={() => setShowMembers(!showMembers)}>
-            {group.members.length + 1} members
+            {group.members.length + 1} members · {othersOnline.length + 1} online
           </button>
         </div>
         <InviteToTournament
@@ -77,7 +88,10 @@ export default function GroupChat({ group, onChange }: GroupChatProps) {
             <li>You{group.isOwner && <span className="ownerTag">owner</span>}</li>
             {group.members.map((member) => (
               <li key={member.username}>
-                <Link to={`/profile/${member.username}`}>{member.display}</Link>
+                <div className="groupMemberName">
+                  <Link to={`/profile/${member.username}`}>{member.display}</Link>
+                  <PresenceStatus presence={presence.get(member.username)} />
+                </div>
                 {group.isOwner && (
                   <button
                     className="chatHeaderButton"
