@@ -60,19 +60,82 @@ each of which has an empty state for a player with no activity:
   the outcome, the game, linked opponents, and how long ago it finished (hover
   for the exact date), and a link to the full history.
 
-The profile page picks up the player's chosen theme (`ocean`, `forest`,
-`sunset`, or `midnight`) through a `data-profile-theme` attribute and the CSS
-variables in `components/Profile.css`.
+Between the header and the statistics, `AchievementShowcase` shows the
+achievements the player chose to feature, as tiles in the order they chose,
+each with its icon, description, and when it was unlocked. It shows nothing if
+the player has not chosen any.
+
+The profile page picks up the player's chosen theme (`neon`, `kawaii`,
+`sketchbook`, `arcade`, `cottagecore`, or `academia`) through a
+`data-profile-theme` attribute and the CSS in `components/ProfileThemes.css`.
+`ProfileHeader` also draws the chosen banner as a strip across the top, and
+the chosen decorations over the header. A banner or decoration that this
+version of the app does not know is left out rather than breaking the page.
 
 ### Edit profile (3.2)
 
 `EditProfile.tsx`, `EditProfileForm.tsx` and `useEditProfileForm.ts` edit a
-**draft**: a preview lists the pending changes and shows the chosen theme, and
-nothing is saved until the form is submitted. **Discard** resets the draft.
-The form applies the same limits as the server (a bio of at most 300
-characters) and shows the server's error if it rejects an update. Changing the
-display name or password signs the user out, so they sign in again with the
-new details.
+**draft**: a preview shows the chosen theme, banner, and decorations and lists
+the pending changes, and nothing is saved until the form is submitted.
+**Discard** resets the draft. The form applies the same limits as the server
+(a bio of at most 300 characters) and shows the server's error if it rejects
+an update. Changing the display name or password signs the user out, so they
+sign in again with the new details.
+
+The **Showcase** section (`ShowcasePicker.tsx`) lists every achievement. The
+unlocked ones are checkboxes, up to three of which can be on at once. The
+locked ones are disabled, with a padlock and what they need, including the
+player's progress, such as "Locked. Complete 25 matches. (11/25)". The chosen
+ones also appear in an "Order on your profile" list with buttons to move each
+up or down, and the order is saved along with the choice. The preview beside
+the form shows the showcase as it will look, and a different order counts as
+an unsaved change.
+
+The **Appearance** section (`AppearancePicker.tsx`) shows every option at once
+as a card with a picture and a description: seven themes (Default, and six
+aesthetics: **Neon**, **Kawaii**, **Sketchbook**, **Arcade**, **Cottagecore**,
+and **Dark Academia**), seven banners (no banner, **Star banner**, **Waves**,
+**Pines**, **Dunes**, **Synthwave**, **Clouds**), and six decorations
+(**Confetti**, **Sparkles**, **Snowfall**, **Bubbles**, **Hearts**,
+**Petals**). A theme's card shows a sample of it in its own font, background,
+and colors. Themes and banners are radio buttons, so one can be chosen at a
+time. Decorations are checkboxes, with at most two on at once; when two are
+on, the others are disabled until one is turned off. Decorations are also
+earned: one the player has not unlocked is grayed out with a padlock and says
+which achievement unlocks it (for example "Locked. Unlock it with First Win:
+Win 1 match."), and it can't be turned on. The group shows how many are
+selected and unlocked, such as "1 of 2 selected · 3 of 6 unlocked". Each card
+is one large target that can also be used from the keyboard, and the preview
+beside the form changes as soon as a choice is made. The pictures on the cards
+use the same styles as the real banners (`components/Appearance.css`), so what
+you pick is what you get. Decorations are animated, and are drawn still when
+the device asks for reduced motion.
+
+A theme (`ProfileThemes.css`) restyles everything inside the themed part of
+the page through a set of variables: the font, page background, surfaces,
+borders, glow, buttons, form fields, progress bars, avatar frame, and charts.
+The navigation and header around the page keep their usual look. Each theme
+also has a little extra of its own, such as Neon's flickering heading,
+Kawaii's hearts before section headings, Sketchbook's highlighter and crooked
+tiles, Arcade's blinking cursor, Cottagecore's leaf ornaments and italic
+headings, and Dark Academia's gold rules and hedera leaves.
+
+Every theme is kept readable. Text sits on a calm surface rather than on the
+page pattern (the dots, ruled lines, and gingham stay in the margins), small
+text is at least 14px. Sketchbook's small handwriting letters are scaled up to
+a normal size. Each theme picks its own colors for win and loss labels and for
+the "Unlocked" tag, so they stand out on its dark or light surfaces. A test in
+the server's `appearanceStyles.spec.ts` checks that every text color in every
+theme has a contrast ratio of at least 4.5 against the page, its sections, and
+its cards, and that button labels are readable on their buttons.
+
+The same readable look carries over to the pages behind the profile: the game
+details page, the full activity history, and the statistics page. Their
+titles, filters, and lists sit on a section surface like the profile's, the
+chips that show how a statistic changed ("+1", "No change") are tinted from
+the theme's win, loss, and text colors, plain buttons such as Previous and
+Next use the theme's button colors (with a clear disabled state), and the dark
+themes ask for dark date pickers and drop-down menus.
 
 ### Statistics page: charts and comparisons (3.5)
 

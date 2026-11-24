@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACHIEVEMENT_CATALOG, zAchievementDefinition } from "./index.ts";
+import { ACHIEVEMENT_CATALOG, PROFILE_DECORATIONS, zAchievementDefinition } from "./index.ts";
 
 describe("ACHIEVEMENT_CATALOG", () => {
   it("has exactly the six predefined achievements, in order", () => {
@@ -43,5 +43,37 @@ describe("ACHIEVEMENT_CATALOG", () => {
     for (const { id } of ACHIEVEMENT_CATALOG) {
       expect(id).toMatch(/^[a-z]+(-[a-z]+)*$/);
     }
+  });
+
+  it("rewards every profile decoration with exactly one achievement", () => {
+    for (const decoration of PROFILE_DECORATIONS) {
+      const givers = ACHIEVEMENT_CATALOG.filter(({ reward }) => reward?.decoration === decoration);
+      expect(
+        givers.map(({ id }) => id),
+        decoration,
+      ).toHaveLength(1);
+    }
+  });
+
+  it("only rewards decorations that exist", () => {
+    for (const { id, reward } of ACHIEVEMENT_CATALOG) {
+      if (reward?.decoration !== undefined) {
+        expect(PROFILE_DECORATIONS, id).toContain(reward.decoration);
+      }
+    }
+  });
+
+  it("gives each achievement the decoration that fits it", () => {
+    const decorationOf = Object.fromEntries(
+      ACHIEVEMENT_CATALOG.map(({ id, reward }) => [id, reward?.decoration]),
+    );
+    expect(decorationOf).toStrictEqual({
+      "first-win": "confetti",
+      "hot-streak": "sparkles",
+      veteran: "snowfall",
+      "social-butterfly": "hearts",
+      winner: "bubbles",
+      customizer: "petals",
+    });
   });
 });

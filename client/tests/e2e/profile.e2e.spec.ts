@@ -210,18 +210,21 @@ test.describe("The edit profile page", () => {
     page,
   }) => {
     const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(page.getByLabel("Profile theme")).toHaveValue("");
+    const themes = page.getByRole("group", { name: "Profile theme" });
+    await expect(themes.getByRole("radio", { name: "Default" })).toBeChecked();
     await expect(preview).not.toHaveAttribute("data-profile-theme");
 
-    await page.getByLabel("Profile theme").selectOption("ocean");
-    await expect(preview).toHaveAttribute("data-profile-theme", "ocean");
+    await themes.getByRole("radio", { name: "Neon" }).check();
+    await expect(preview).toHaveAttribute("data-profile-theme", "neon");
     await expect(preview.getByRole("listitem")).toHaveText(["Theme"]);
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
-    await expect(page.locator("[data-profile-theme]")).toHaveAttribute(
+    // Wait for the profile page itself: the edit page has previews that are themed too
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+    await expect(page.locator("div.content[data-profile-theme]")).toHaveAttribute(
       "data-profile-theme",
-      "ocean",
+      "neon",
     );
 
     const achievements = page.getByRole("region", { name: "Achievements" });
@@ -232,7 +235,9 @@ test.describe("The edit profile page", () => {
 
     // The saved theme is what the form starts from next time
     await page.getByRole("button", { name: "Edit Profile" }).click();
-    await expect(page.getByLabel("Profile theme")).toHaveValue("ocean");
+    await expect(
+      page.getByRole("group", { name: "Profile theme" }).getByRole("radio", { name: "Neon" }),
+    ).toBeChecked();
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
