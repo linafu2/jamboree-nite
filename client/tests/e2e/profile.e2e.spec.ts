@@ -220,7 +220,9 @@ test.describe("The edit profile page", () => {
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
-    await expect(page.locator("[data-profile-theme]")).toHaveAttribute(
+    // Wait for the profile page itself: the edit page has previews that are themed too
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+    await expect(page.locator("div.content[data-profile-theme]")).toHaveAttribute(
       "data-profile-theme",
       "neon",
     );

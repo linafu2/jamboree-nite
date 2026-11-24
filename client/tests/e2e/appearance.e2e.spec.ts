@@ -171,7 +171,7 @@ test.describe("The profile appearance controls", () => {
     await page.waitForURL(`/profile/${username}`);
 
     await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
-    await expect(page.locator("[data-profile-theme]")).toHaveAttribute(
+    await expect(page.locator("div.content[data-profile-theme]")).toHaveAttribute(
       "data-profile-theme",
       "arcade",
     );
@@ -370,7 +370,7 @@ test.describe("The aesthetic themes", () => {
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
     await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
-    return page.locator("[data-profile-theme]");
+    return page.locator("div.content[data-profile-theme]");
   }
 
   test("should restyle the whole profile page with Neon, but not the site around it", async ({
