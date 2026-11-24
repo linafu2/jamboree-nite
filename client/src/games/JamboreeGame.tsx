@@ -14,6 +14,7 @@ import type { GameProps } from "../util/types.ts";
 import JamboreeMiniGame from "./JamboreeMiniGame.tsx";
 import JamboreeFinale from "./JamboreeFinale.tsx";
 import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
+import { jamboreeCharacterImages } from "./jamboreeCharacterImages.ts";
 
 function getSpaceGridPosition(index: number) {
   if (index < 8) return { gridColumn: index + 1, gridRow: 1 };
@@ -63,12 +64,12 @@ function MovingMarker({
       data-position={position}
       aria-hidden="true"
     >
-      <span
+      <img
         className="jamboreePlayerMarker"
+        src={jamboreeCharacterImages[player.characterId]}
+        alt=""
         style={{ backgroundColor: jamboreeCharacterColors[player.characterId] }}
-      >
-        {move.playerIndex + 1}
-      </span>
+      />
     </div>
   );
 }
@@ -493,15 +494,15 @@ export default function JamboreeGame({
               {occupants.length > 0 && (
                 <span className="jamboreeMarkers" aria-hidden="true">
                   {occupants.map((index) => (
-                    <span
+                    <img
                       key={`${index}-${view.players[index].position}`}
                       className="jamboreePlayerMarker"
+                      src={jamboreeCharacterImages[view.players[index].characterId]}
+                      alt=""
                       style={{
                         backgroundColor: jamboreeCharacterColors[view.players[index].characterId],
                       }}
-                    >
-                      {index + 1}
-                    </span>
+                    />
                   ))}
                 </span>
               )}
@@ -533,13 +534,13 @@ export default function JamboreeGame({
               }`}
               aria-current={isActive ? "step" : undefined}
             >
-              <span
+              <img
                 className="jamboreePlayerMarker"
+                src={jamboreeCharacterImages[boardPlayer.characterId]}
+                alt=""
                 style={{ backgroundColor: jamboreeCharacterColors[boardPlayer.characterId] }}
                 aria-hidden="true"
-              >
-                {index + 1}
-              </span>
+              />
               <div className="jamboreeScoreName">
                 <strong>{getPlayerName(index)}</strong>
               </div>

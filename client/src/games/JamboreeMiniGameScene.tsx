@@ -11,6 +11,7 @@ import {
   type BoardGameView,
 } from "@gamenite/shared";
 import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
+import { jamboreeCharacterImages } from "./jamboreeCharacterImages.ts";
 
 interface SceneProps {
   view: BoardGameView;
@@ -132,28 +133,14 @@ export default function JamboreeMiniGameScene({
           {boardGameCharacterLabels[player.characterId]} (player {index + 1})
         </title>
         <ellipse cx="0" cy="18" rx="14" ry="4" fill="#263d33" opacity=".25" />
-        <path
-          d="M-8 9 L-10 17 M8 9 L10 17"
-          stroke="#413934"
-          strokeWidth="5"
-          strokeLinecap="round"
+        <image
+          href={jamboreeCharacterImages[player.characterId]}
+          x="-15"
+          y="-30"
+          width="30"
+          height="48"
+          preserveAspectRatio="xMidYMax meet"
         />
-        <path
-          d="M-11 0 Q0 -8 11 0 L9 12 H-9 Z"
-          className="jamboreeSceneCharacterShirt"
-          fill={jamboreeCharacterColors[player.characterId]}
-          stroke="#5d4a3c"
-          strokeWidth="1.5"
-        />
-        <circle cy="-11" r="10" fill="#f3c59b" stroke="#805844" strokeWidth="1.3" />
-        <path
-          d="M-11 -15 Q-8 -25 0 -24 Q9 -24 11 -15 Z"
-          fill={jamboreeCharacterColors[player.characterId]}
-        />
-        <circle cx="3" cy="-12" r="1.2" fill="#3c302c" />
-        <text x="0" y="6" textAnchor="middle" fill="white" fontSize="8" fontWeight="bold">
-          {index + 1}
-        </text>
       </g>
     );
   });
@@ -212,11 +199,11 @@ export default function JamboreeMiniGameScene({
         <rect width="400" height="180" fill="#bce6ed" />
         <path d="M0 80 Q110 60 220 78 T400 74 V180 H0Z" fill="#83b58f" />
         <path d="M0 92 H400 V110 H0Z" fill="#99724e" stroke="#714b32" strokeWidth="3" />
-        {characters}
         {PLAYER_X.map((x, index) => {
           return (
             <g key={index}>
               <path
+                className="jamboreeFishingRod"
                 d={`M${x + 5} 73 Q${x + 20} 33 ${x + 27} 25`}
                 fill="none"
                 stroke="#695239"
@@ -225,6 +212,7 @@ export default function JamboreeMiniGameScene({
             </g>
           );
         })}
+        {characters}
         <g className="jamboreeFishingWater" onClick={() => onFishingTap?.(null)}>
           <rect y="110" width="400" height="70" fill="#398db7" />
           <path
@@ -304,14 +292,19 @@ export default function JamboreeMiniGameScene({
                 pointerEvents="none"
               >
                 <circle
-                  r="5"
+                  r="8"
                   fill={jamboreeCharacterColors[view.players[index].characterId]}
                   stroke="#fff"
                   strokeWidth={index === userPlayerIndex ? "2.5" : "1"}
                 />
-                <text y="2.5" textAnchor="middle" fill="#fff" fontSize="7" fontWeight="bold">
-                  {index + 1}
-                </text>
+                <image
+                  href={jamboreeCharacterImages[view.players[index].characterId]}
+                  x="-7"
+                  y="-7"
+                  width="14"
+                  height="14"
+                  preserveAspectRatio="xMidYMid meet"
+                />
               </g>
             ) : null,
           )}
