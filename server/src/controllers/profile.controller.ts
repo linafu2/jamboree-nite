@@ -1,4 +1,6 @@
 import {
+  ACHIEVEMENT_CATALOG,
+  PROFILE_DECORATION_OPTIONS,
   describeProfileUpdateError,
   withAuth,
   zActivityHistoryQuery,
@@ -21,7 +23,12 @@ import {
   describeActivityMetrics,
 } from "../services/chart.service.ts";
 import { queryHistory } from "../services/history.service.ts";
-import { getProfileInfo, updateProfile } from "../services/profile.service.ts";
+import {
+  findLockedDecoration,
+  findLockedShowcase,
+  getProfileInfo,
+  updateProfile,
+} from "../services/profile.service.ts";
 import { byCompletionTime } from "../services/statistics.service.ts";
 import { type RestAPI } from "../types.ts";
 
@@ -43,7 +50,8 @@ export const getByUsername: RestAPI<ProfileInfo, { username: string }> = async (
 };
 
 /**
- * Updates a user's bio, avatar, and theme. A rejected update says which rule it broke
+ * Updates a user's bio, avatar, theme, banner, decorations, and showcase. A rejected update says which
+ * rule it broke
  * @param req A request containing the user's credentials and the updates
  * @param res The response, either returning the updated details or an error
  */
@@ -57,6 +65,30 @@ export const postByUsername: RestAPI<ProfileDetails, { username: string }> = asy
   const user = await checkAuth(body.data.auth);
   if (!user || user.username !== req.params.username) {
     res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  // Decorations are earned: each is the reward of an achievement
+  const { decorations } = body.data.payload;
+  const locked = decorations && (await findLockedDecoration(req.params.username, decorations));
+  if (locked) {
+    const reward = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.decoration === locked);
+    const name = PROFILE_DECORATION_OPTIONS.find(({ id }) => id === locked)?.name ?? locked;
+    res.status(400).send({
+      error: reward
+        ? `The ${name} decoration is locked. Unlock it with the ${reward.name} achievement.`
+        : `The ${name} decoration is locked.`,
+    });
+    return;
+  }
+
+  // The showcase can only feature achievements the player has unlocked
+  const { showcase } = body.data.payload;
+  const lockedShowcase = showcase && (await findLockedShowcase(req.params.username, showcase));
+  if (lockedShowcase) {
+    const name =
+      ACHIEVEMENT_CATALOG.find(({ id }) => id === lockedShowcase)?.name ?? lockedShowcase;
+    res.status(400).send({ error: `You haven't unlocked the ${name} achievement yet.` });
     return;
   }
 

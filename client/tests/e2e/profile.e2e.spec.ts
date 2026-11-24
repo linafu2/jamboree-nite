@@ -51,8 +51,10 @@ test.describe("The profile overview", () => {
 
   test("should show unlocked and locked achievements with progress", async ({ page }) => {
     const achievements = page.getByRole("region", { name: "Achievements" });
+    // Only the catalog's achievements, not the tournament badges listed after them
+    const catalog = achievements.getByRole("list", { name: "Catalog achievements" });
     await expect(achievements.getByText("3 of 6 unlocked")).toBeVisible();
-    await expect(achievements.getByRole("listitem")).toHaveText([
+    await expect(catalog.getByRole("listitem")).toHaveText([
       /First Win/,
       /Hot Streak/,
       /Veteran/,
@@ -61,7 +63,7 @@ test.describe("The profile overview", () => {
       /Customizer/,
     ]);
 
-    const item = (name: string) => achievements.getByRole("listitem").filter({ hasText: name });
+    const item = (name: string) => catalog.getByRole("listitem").filter({ hasText: name });
     await expect(item("First Win")).toContainText("Win 1 match.");
     await expect(item("First Win")).toContainText("Unlocked");
     await expect(item("First Win")).toContainText("1/1");
@@ -208,18 +210,21 @@ test.describe("The edit profile page", () => {
     page,
   }) => {
     const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(page.getByLabel("Profile theme")).toHaveValue("");
+    const themes = page.getByRole("group", { name: "Profile theme" });
+    await expect(themes.getByRole("radio", { name: "Default" })).toBeChecked();
     await expect(preview).not.toHaveAttribute("data-profile-theme");
 
-    await page.getByLabel("Profile theme").selectOption("ocean");
-    await expect(preview).toHaveAttribute("data-profile-theme", "ocean");
+    await themes.getByRole("radio", { name: "Neon" }).check();
+    await expect(preview).toHaveAttribute("data-profile-theme", "neon");
     await expect(preview.getByRole("listitem")).toHaveText(["Theme"]);
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(`/profile/${username}`);
-    await expect(page.locator("[data-profile-theme]")).toHaveAttribute(
+    // Wait for the profile page itself: the edit page has previews that are themed too
+    await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
+    await expect(page.locator("div.content[data-profile-theme]")).toHaveAttribute(
       "data-profile-theme",
-      "ocean",
+      "neon",
     );
 
     const achievements = page.getByRole("region", { name: "Achievements" });
@@ -230,7 +235,9 @@ test.describe("The edit profile page", () => {
 
     // The saved theme is what the form starts from next time
     await page.getByRole("button", { name: "Edit Profile" }).click();
-    await expect(page.getByLabel("Profile theme")).toHaveValue("ocean");
+    await expect(
+      page.getByRole("group", { name: "Profile theme" }).getByRole("radio", { name: "Neon" }),
+    ).toBeChecked();
     await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 

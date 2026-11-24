@@ -12,6 +12,7 @@ import { createGroupChat } from "./conversation.service.ts";
 import { createMessage } from "./message.service.ts";
 import { createTournamentNotification } from "./notification.service.ts";
 import { isOrganizer, populateTournamentInfo } from "./tournament.service.ts";
+import { withSlotHolder } from "./tournamentFormat.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { notifyConversationChange, sendChatMessage, sendNotifications } from "../realtime.ts";
 import { type UserWithId } from "../types.ts";
@@ -35,7 +36,9 @@ import { TournamentRepo, TournamentWaitlistChatRepo } from "../repository.ts";
  *
  * Swaps change the tournament's lineup straight away. (Board game seats can't
  * change mid-game, so once tournaments run games, a replacement plays from the
- * next game.)
+ * next game.) Once the tournament's schedule has started, the replacement (or
+ * bot) also takes over the leaving player's slot in it, with its games and
+ * standing.
  *
  * Every function here changes a tournament, so callers run it through
  * `serializeTournament`, which keeps two hosts from filling one spot at once.
@@ -184,6 +187,20 @@ function pendingRequest(tournament: TournamentRecord, requestId: string) {
 }
 
 /**
+ * Hands a contestant's slot in the tournament's schedule, if it has started,
+ * to their replacement, or (with null) to a bot.
+ */
+function withHandover(
+  tournament: TournamentRecord,
+  userId: string,
+  replacement: string | null,
+): TournamentRecord {
+  return tournament.schedule
+    ? { ...tournament, schedule: withSlotHolder(tournament.schedule, userId, replacement) }
+    : tournament;
+}
+
+/**
  * Takes a contestant out of a tournament (after a replacement or a bot takes
  * their spot), and closes their leave request.
  */
@@ -234,7 +251,7 @@ export async function requestToLeave(
   if (waitlist.length === 0) {
     // Nobody can replace them, so a bot takes the spot
     await TournamentRepo.set(tournamentId, {
-      ...tournament,
+      ...withHandover(tournament, user.userId, null),
       participants: tournament.participants.filter(({ userId }) => userId !== user.userId),
       botCount: (tournament.botCount ?? 0) + 1,
     });
@@ -369,7 +386,11 @@ export async function electReplacement(
     throw new Error(`${username} isn't on the waitlist`);
   }
 
-  const withoutLeaver = withoutContestant(tournament, request.userId, requestId);
+  const withoutLeaver = withHandover(
+    withoutContestant(tournament, request.userId, requestId),
+    request.userId,
+    replacement.userId,
+  );
   const updated: TournamentRecord = {
     ...withoutLeaver,
     participants: withoutLeaver.participants.map((participant) =>
@@ -431,7 +452,7 @@ export async function replaceWithBot(
   }
   const request = pendingRequest(tournament, requestId);
   await TournamentRepo.set(tournamentId, {
-    ...withoutContestant(tournament, request.userId, requestId),
+    ...withHandover(withoutContestant(tournament, request.userId, requestId), request.userId, null),
     botCount: (tournament.botCount ?? 0) + 1,
   });
 

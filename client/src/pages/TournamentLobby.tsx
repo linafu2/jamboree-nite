@@ -3,7 +3,9 @@ import "./TournamentLobby.css";
 import { useState } from "react";
 import type { ParticipantStatus, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useLocation, useParams } from "react-router-dom";
+import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
 import ConfirmDialog from "../components/ConfirmDialog.tsx";
+import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentInvitePicker from "../components/TournamentInvitePicker.tsx";
 import useAuth from "../hooks/useAuth.ts";
@@ -181,6 +183,12 @@ export default function TournamentLobby() {
           )}
         </p>
         <p>Starts {new Date(tournament.date).toLocaleString()}</p>
+        <div>
+          <AwardCeremonyLink
+            tournamentId={tournament.tournamentId}
+            tournamentName={tournament.tournamentName}
+          />
+        </div>
         {joined && (
           <p className="lobbyJoined" role="status">
             {joined}
@@ -385,6 +393,11 @@ export default function TournamentLobby() {
             </button>
           )}
         </section>
+
+        <FullLeaderboardButton
+          tournamentId={tournament.tournamentId}
+          tournamentName={tournament.tournamentName}
+        />
 
         {organizer && requests.length > 0 && (
           <section className="lobbyCard" aria-labelledby="requests-heading">

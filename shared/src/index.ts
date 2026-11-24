@@ -7,12 +7,14 @@ export interface ErrorMsg {
   error: string;
 }
 export * from "./achievement.catalog.ts";
+export * from "./appearance.catalog.ts";
 export * from "./achievement.types.ts";
 export * from "./activity.types.ts";
 export * from "./auth.types.ts";
 export * from "./chat.types.ts";
 export * from "./comment.types.ts";
 export * from "./game.types.ts";
+export * from "./leaderboard.types.ts";
 export * from "./games/boardGame.types.ts";
 export * from "./message.types.ts";
 export * from "./profile.types.ts";

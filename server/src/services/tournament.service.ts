@@ -1,13 +1,19 @@
 import {
+  BOARD_GAME_PLAYER_COUNT,
+  formatFlags,
   isLineupLocked,
   type TournamentCreatePayload,
+  type TournamentFormat,
   type TournamentInfo,
+  type TournamentScheduleInfo,
   type TournamentSettings,
+  tournamentFormatOf,
 } from "@gamenite/shared";
 import { getUserByUsername } from "./auth.service.ts";
+import { roundCountError, scheduleStandings } from "./tournamentFormat.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
-import { type TournamentRecord } from "../models.ts";
+import { type TournamentRecord, type TournamentScheduleRecord } from "../models.ts";
 import { TournamentInviteRepo, TournamentRepo } from "../repository.ts";
 
 /**
@@ -61,6 +67,81 @@ export function lineupLockedReason(tournament: TournamentRecord, now: Date): str
 }
 
 /**
+ * The format settings to store for a tournament, checked against its round
+ * count. Every tournament with a format (whether named, or taken from the
+ * `roundRobin` and `bracket` flags) must have a round count that suits it for
+ * a full lineup: the lineup is always filled to capacity, with bots if need be.
+ *
+ * @param settings - The tournament's new settings
+ * @param keep - The format the tournament has now, kept if the new settings
+ *   don't name one but have the same flags (so editing a partial round robin
+ *   with a form that only knows the flags doesn't turn it into a round robin)
+ * @returns the format fields to store, and the flags that go with them
+ * @throws with a message to show if the round count doesn't suit the format
+ */
+function formatFields(
+  settings: TournamentSettings,
+  keep?: TournamentFormat,
+): Pick<TournamentRecord, "format" | "rotations" | "roundRobin" | "bracket"> {
+  const kept =
+    keep !== undefined &&
+    formatFlags(keep).roundRobin === settings.roundRobin &&
+    formatFlags(keep).bracket === settings.bracket
+      ? keep
+      : undefined;
+  const named = settings.format ?? kept;
+  const flags = named
+    ? formatFlags(named)
+    : { roundRobin: settings.roundRobin, bracket: settings.bracket };
+  const format = tournamentFormatOf({ format: named, ...flags });
+  if (format) {
+    const problem = roundCountError(
+      format,
+      settings.capacity,
+      BOARD_GAME_PLAYER_COUNT,
+      settings.roundCount,
+      { rotations: settings.rotations },
+    );
+    if (problem) throw new Error(problem);
+  }
+  return {
+    ...flags,
+    ...(named ? { format: named } : {}),
+    ...(format === "partialRoundRobin" ? { rotations: settings.rotations } : {}),
+  };
+}
+
+/**
+ * Expand a stored schedule, with its standings
+ *
+ * @param schedule - The stored schedule
+ * @returns the schedule's info object
+ */
+export async function populateScheduleInfo(
+  schedule: TournamentScheduleRecord,
+): Promise<TournamentScheduleInfo> {
+  const users = await Promise.all(
+    schedule.slots.map(async (userId) => (userId === null ? null : populateSafeUserInfo(userId))),
+  );
+  return {
+    format: schedule.format,
+    seed: schedule.seed,
+    playersPerGame: schedule.playersPerGame,
+    slots: users.map((user, slot) => ({ slot, user })),
+    roundRobinRounds: schedule.roundRobinRounds,
+    bracketRounds: schedule.bracketRounds,
+    rounds: schedule.rounds,
+    ...(schedule.bracketEntrants ? { bracketEntrants: schedule.bracketEntrants } : {}),
+    standings: scheduleStandings(schedule).map((standing) => ({
+      ...standing,
+      user: users[standing.slot],
+    })),
+    done: schedule.completedAt !== undefined,
+    ...(schedule.winner !== undefined ? { winner: schedule.winner } : {}),
+  };
+}
+
+/**
  * Expand a stored tournament
  *
  * @param tournamentId - Valid tournament id
@@ -68,6 +149,7 @@ export function lineupLockedReason(tournament: TournamentRecord, now: Date): str
  */
 export async function populateTournamentInfo(tournamentId: string): Promise<TournamentInfo> {
   const tournament = await TournamentRepo.get(tournamentId);
+  const format = tournamentFormatOf(tournament);
   return {
     tournamentId,
     tournamentName: tournament.tournamentName,
@@ -107,6 +189,9 @@ export async function populateTournamentInfo(tournamentId: string): Promise<Tour
     ),
     ...(tournament.editedAt ? { editedAt: new Date(tournament.editedAt) } : {}),
     date: new Date(tournament.date),
+    ...(format ? { format } : {}),
+    ...(tournament.rotations !== undefined ? { rotations: tournament.rotations } : {}),
+    ...(tournament.schedule ? { schedule: await populateScheduleInfo(tournament.schedule) } : {}),
   };
 }
 
@@ -143,7 +228,8 @@ async function userIdOf(username: string): Promise<string> {
  * @param createdAt - Creation time for this tournament
  * @returns the new tournament's info object
  * @throws if the cohost or an invited player does not exist, if the host is
- * the cohost or invited, or if the tournament date is not in the future
+ * the cohost or invited, if the tournament date is not in the future, or if
+ * the round count doesn't suit the format
  */
 export async function createTournament(
   user: UserWithId,
@@ -154,6 +240,7 @@ export async function createTournament(
   if (date.getTime() <= createdAt.getTime()) {
     throw new Error("The tournament must be in the future");
   }
+  const format = formatFields(payload);
 
   const coHost = payload.coHost ? await userIdOf(payload.coHost) : undefined;
   if (coHost === user.userId) throw new Error("The host cannot also be the cohost");
@@ -170,8 +257,7 @@ export async function createTournament(
     host: user.userId,
     ...(coHost ? { coHost } : {}),
     participants: invited.map((userId) => ({ userId, status: "invited" })),
-    roundRobin: payload.roundRobin,
-    bracket: payload.bracket,
+    ...format,
     bannedWords: payload.bannedWords,
     ...(payload.bannedWordLimit !== undefined ? { bannedWordLimit: payload.bannedWordLimit } : {}),
     kickOut: payload.kickOut,
@@ -217,8 +303,8 @@ export async function getTournaments(): Promise<TournamentInfo[]> {
  * @param editedAt - When the change is made
  * @returns the updated tournament's info object, or null if there is no such tournament
  * @throws if the user is not the host or cohost, the tournament has started,
- * the new date is not in the future, or the new capacity is less than the
- * number of accepted players
+ * the new date is not in the future, the new capacity is less than the
+ * number of accepted players, or the round count doesn't suit the format
  */
 export async function updateTournament(
   user: UserWithId,
@@ -243,8 +329,15 @@ export async function updateTournament(
     throw new Error(`Capacity can't be less than the ${accepted} accepted players`);
   }
 
-  // Leave out the old banned word limit, so clearing it in the settings removes it
-  const { bannedWordLimit: _oldLimit, ...unchanged } = tournament;
+  const format = formatFields(settings, tournament.format);
+
+  // Leave out the old banned word limit and format, so clearing them in the settings removes them
+  const {
+    bannedWordLimit: _oldLimit,
+    format: _oldFormat,
+    rotations: _oldRotations,
+    ...unchanged
+  } = tournament;
   // Lowering the capacity to the number of contestants fills the tournament
   await TournamentRepo.set(
     tournamentId,
@@ -253,8 +346,7 @@ export async function updateTournament(
       tournamentName: settings.tournamentName,
       description: settings.description,
       rules: settings.rules,
-      roundRobin: settings.roundRobin,
-      bracket: settings.bracket,
+      ...format,
       bannedWords: settings.bannedWords,
       ...(settings.bannedWordLimit !== undefined
         ? { bannedWordLimit: settings.bannedWordLimit }

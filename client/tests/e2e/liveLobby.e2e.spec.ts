@@ -105,9 +105,73 @@ async function openLive(browser: Browser, user: typeof host, tournamentId: strin
   return page;
 }
 
-const side = (page: Page) => page.getByRole("complementary", { name: "Leaving and replacements" });
+const side = (page: Page) => page.getByRole("complementary", { name: "Contestants and waitlist" });
 const contestants = (page: Page) => page.getByRole("region", { name: /^Contestants/ });
 const openSpots = (page: Page) => page.getByRole("region", { name: "Open spots" });
+const preview = (page: Page) => page.getByRole("region", { name: "Tournament preview" });
+const leaderboard = (page: Page) => page.getByRole("region", { name: "Leaderboard preview" });
+
+/** A player in the stubbed game data below */
+const person = (username: string, display: string) => ({ username, display, createdAt: "" });
+
+/**
+ * Answers the live lobby's requests for a tournament's games and leaderboard
+ * with made-up data, since tournaments don't launch games yet
+ */
+async function stubGames(page: Page, tournamentId: string) {
+  const seats = [
+    { user: person("user2", "Ada"), stars: 2, coins: 9, minigamesWon: 1, position: 3 },
+    { user: null, stars: 3, coins: 1, minigamesWon: 0, position: 3 },
+    { user: person("user3", "Grace"), stars: 0, coins: 20, minigamesWon: 2, position: 10 },
+    { user: null, stars: 1, coins: 4, minigamesWon: 0, position: 17 },
+  ];
+  await page.route(`**/api/tournament/${tournamentId}/games`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          gameId: "game-1",
+          type: "jamboree",
+          round: 2,
+          totalRounds: 10,
+          done: false,
+          spaces: Array.from({ length: 24 }, (_, index) => ({
+            index,
+            kind: index % 4 === 3 ? "red" : "blue",
+          })),
+          starSpaceIndex: 5,
+          seats: seats.map((seat, index) => ({
+            ...seat,
+            characterId: ["mario", "luigi", "peach", "toad"][index],
+          })),
+        },
+      ],
+    }),
+  );
+  const standing = (name: string, user: object | null, rest: object) => ({
+    name,
+    user,
+    gamesPlayed: 1,
+    ...rest,
+  });
+  await page.route(`**/api/tournament/${tournamentId}/leaderboard`, (route) =>
+    route.fulfill({
+      json: {
+        tournamentId,
+        standings: [
+          standing("Bot 1", null, { stars: 3, coins: 1, minigamesWon: 0, rank: 1 }),
+          standing("Ada", person("user2", "Ada"), { stars: 2, coins: 9, minigamesWon: 1, rank: 2 }),
+          standing("Bot 2", null, { stars: 1, coins: 4, minigamesWon: 0, rank: 3 }),
+          standing("Grace", person("user3", "Grace"), {
+            stars: 0,
+            coins: 20,
+            minigamesWon: 2,
+            rank: 4,
+          }),
+        ],
+      },
+    }),
+  );
+}
 
 test.describe("The live lobby", () => {
   test("replaces the waiting room once the tournament starts, with bots labelled", async ({
@@ -129,6 +193,79 @@ test.describe("The live lobby", () => {
       await expect(contestants(page).getByText(bot)).toBeVisible();
     }
     await expect(contestants(page).getByText("AI player")).toHaveCount(3);
+    await page.close();
+  });
+
+  test("shows the tournament preview on the left, and the contestants beside it", async ({
+    browser,
+    request,
+  }) => {
+    const { tournamentId } = await startedTournament(request, 2, [player]);
+    const page = await openLive(browser, player, tournamentId);
+
+    // The tournament's date has passed and it has no games, so they have concluded
+    await expect(preview(page)).toContainText("Games have concluded.");
+    await expect(side(page).getByRole("region", { name: /^Contestants/ })).toBeVisible();
+    await expect(side(page).getByRole("region", { name: "Waitlist" })).toBeVisible();
+    await expect(side(page).getByRole("region", { name: "Tournament preview" })).toHaveCount(0);
+
+    // The preview comes first, with the contestants to its right
+    const previewBox = (await preview(page).boundingBox())!;
+    const contestantsBox = (await contestants(page).boundingBox())!;
+    expect(contestantsBox.x).toBeGreaterThan(previewBox.x + previewBox.width - 1);
+
+    // The leaderboard preview is under the tournament preview, empty until games begin
+    await expect(leaderboard(page)).toContainText("The leaderboard will fill in once games begin");
+    const leaderboardBox = (await leaderboard(page).boundingBox())!;
+    expect(leaderboardBox.y).toBeGreaterThan(previewBox.y + previewBox.height - 1);
+    await page.close();
+  });
+
+  test("maps each game, with where every player is", async ({ browser, request }) => {
+    const { tournamentId } = await startedTournament(request, 2, [player]);
+    const page = await browser.newPage();
+    await stubGames(page, tournamentId);
+    await logInUser(page, player.username, player.password);
+    await page.evaluate((to) => {
+      window.history.pushState({}, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, `/tournament/${tournamentId}/live`);
+
+    const game = preview(page).getByRole("article", { name: /^Game 1/ });
+    await expect(game).toContainText("Round 2 of 10", { timeout: 15_000 });
+    const seats = game.getByRole("list", { name: "Players in game 1" }).getByRole("listitem");
+    await expect(seats).toHaveCount(4);
+    await expect(seats.nth(0)).toContainText("Ada");
+    await expect(seats.nth(0)).toContainText("Space 4");
+    await expect(seats.nth(1)).toContainText("Bot 1");
+    await expect(seats.nth(1)).toContainText("AI player");
+    await expect(seats.nth(2)).toContainText("Space 11");
+    // Two players share space 4, so it holds two tokens
+    await expect(page.locator(".previewSpace").nth(3).locator(".previewToken")).toHaveCount(2);
+    await page.close();
+  });
+
+  test("shows the top players in each category, and overall", async ({ browser, request }) => {
+    const { tournamentId } = await startedTournament(request, 2, [player]);
+    const page = await browser.newPage();
+    await stubGames(page, tournamentId);
+    await logInUser(page, player.username, player.password);
+    await page.evaluate((to) => {
+      window.history.pushState({}, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, `/tournament/${tournamentId}/live`);
+
+    const category = (name: string) =>
+      leaderboard(page).getByRole("region", { name }).getByRole("listitem");
+    await expect(category("Most Stars")).toHaveCount(3, { timeout: 15_000 });
+    await expect(category("Most Stars").first()).toContainText("Bot 1");
+    await expect(category("Most Coins").first()).toContainText("Grace");
+    await expect(category("Most Coins").first()).toContainText("20 coins");
+    await expect(category("Most Mini-games").first()).toContainText("Grace");
+    await expect(category("Most Mini-games").first()).toContainText("2 won");
+    await expect(category("Overall Leaderboard")).toHaveCount(4);
+    await expect(category("Overall Leaderboard").nth(1)).toContainText("2.");
+    await expect(category("Overall Leaderboard").nth(1)).toContainText("Ada");
     await page.close();
   });
 

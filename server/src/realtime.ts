@@ -1,4 +1,10 @@
-import { type MessageInfo, type NotificationInfo, type TournamentInfo } from "@gamenite/shared";
+import {
+  type MessageInfo,
+  type NotificationInfo,
+  type TournamentGamePreview,
+  type TournamentInfo,
+  type TournamentLeaderboard,
+} from "@gamenite/shared";
 import { type GameServer } from "./types.ts";
 
 let io: GameServer | null = null;
@@ -59,6 +65,26 @@ export function tournamentRoom(tournamentId: string): string {
 export function sendTournamentUpdate(tournament: TournamentInfo) {
   if (!io) return;
   io.to(tournamentRoom(tournament.tournamentId)).emit("tournamentUpdated", tournament);
+}
+
+/**
+ * Sends the latest preview of a tournament game to everyone viewing the
+ * tournament's live lobby.
+ * @param tournamentId - The tournament the game is part of
+ * @param game - The game's preview, as it is now
+ */
+export function sendTournamentGameUpdate(tournamentId: string, game: TournamentGamePreview) {
+  if (!io) return;
+  io.to(tournamentRoom(tournamentId)).emit("tournamentGameUpdated", { tournamentId, game });
+}
+
+/**
+ * Sends a tournament's latest leaderboard to everyone viewing its live lobby.
+ * @param leaderboard - The leaderboard, as it is now
+ */
+export function sendTournamentLeaderboardUpdate(leaderboard: TournamentLeaderboard) {
+  if (!io) return;
+  io.to(tournamentRoom(leaderboard.tournamentId)).emit("tournamentLeaderboardUpdated", leaderboard);
 }
 
 /**

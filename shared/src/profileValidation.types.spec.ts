@@ -154,7 +154,7 @@ describe("describeProfileUpdateError", () => {
     expect(message({ avatar: `https://example.com/${"a".repeat(MAX_AVATAR_URL_LENGTH)}` })).toBe(
       "The avatar link is too long",
     );
-    expect(message({ theme: "neon" })).toBe("Unknown theme");
+    expect(message({ theme: "plaid" })).toBe("Unknown theme");
   });
 
   it("names a field that should not be there", () => {

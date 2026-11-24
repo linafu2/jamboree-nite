@@ -8,6 +8,7 @@ import * as chat from "./controllers/chat.controller.ts";
 import * as game from "./controllers/game.controller.ts";
 import * as profile from "./controllers/profile.controller.ts";
 import * as user from "./controllers/user.controller.ts";
+import * as leaderboard from "./controllers/leaderboard.controller.ts";
 import * as thread from "./controllers/thread.controller.ts";
 import * as friend from "./controllers/friend.controller.ts";
 import * as tournament from "./controllers/tournament.controller.ts";
@@ -56,6 +57,12 @@ app.use(
         .post("/:id/comment", thread.postByIdComment),
     )
     .use(
+      "/leaderboard",
+      express
+        .Router() //
+        .get("/", leaderboard.getGlobal),
+    )
+    .use(
       "/tournament",
       express
         .Router() //
@@ -66,6 +73,10 @@ app.use(
         .get("/invite/:inviteId/tournament", tournament.getInviteTournament)
         .get("/list", tournament.getList)
         .get("/:id", tournament.getById)
+        .get("/:id/games", tournament.getGames)
+        .get("/:id/leaderboard", tournament.getLeaderboard)
+        .get("/:id/schedule", tournament.getSchedule)
+        .get("/:id/leaderboard/full", leaderboard.getTournament)
         .post("/:id/edit", tournament.postByIdEdit)
         .post("/:id/delete", tournament.postByIdDelete)
         .post("/:id/join", tournament.postByIdJoin)
@@ -78,7 +89,11 @@ app.use(
         .post("/:id/leave-request/cancel", tournament.postLeaveRequestCancel)
         .post("/:id/leave-request/interest", tournament.postLeaveRequestInterest)
         .post("/:id/leave-request/elect", tournament.postLeaveRequestElect)
-        .post("/:id/leave-request/bot", tournament.postLeaveRequestBot),
+        .post("/:id/leave-request/bot", tournament.postLeaveRequestBot)
+        .post("/:id/schedule/start", tournament.postScheduleStart)
+        .post("/:id/schedule/result", tournament.postScheduleResult)
+        .post("/:id/schedule/abandon", tournament.postScheduleAbandon)
+        .post("/:id/schedule/complete-round", tournament.postScheduleCompleteRound),
     )
     .use(
       "/user",

@@ -2,6 +2,8 @@ import { api } from "./api.ts";
 import type {
   ErrorMsg,
   TournamentCreatePayload,
+  TournamentGamePreview,
+  TournamentLeaderboard,
   TournamentInfo,
   TournamentInviteAudience,
   TournamentInviteInfo,
@@ -43,6 +45,40 @@ export const getTournamentById = async (tournamentId: string): Promise<Tournamen
   const res = await api.get<TournamentInfo | ErrorMsg>(`${TOURNAMENT_API_URL}/${tournamentId}`, {
     validateStatus: (status) => status < 500,
   });
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a GET request for the board games being played in a tournament
+ *
+ * @param tournamentId - The tournament's id
+ * @returns A preview of each game that has started, oldest first
+ */
+export const getTournamentGames = async (
+  tournamentId: string,
+): Promise<TournamentGamePreview[]> => {
+  const res = await api.get<TournamentGamePreview[] | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/games`,
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a GET request for a tournament's leaderboard
+ *
+ * @param tournamentId - The tournament's id
+ * @returns Each player's totals across the tournament's games, best first
+ */
+export const getTournamentLeaderboard = async (
+  tournamentId: string,
+): Promise<TournamentLeaderboard> => {
+  const res = await api.get<TournamentLeaderboard | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/leaderboard`,
+    { validateStatus: (status) => status < 500 },
+  );
   if ("error" in res.data) throw new Error(res.data.error);
   return res.data;
 };

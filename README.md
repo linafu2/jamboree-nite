@@ -126,11 +126,11 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/game`
 
-| Endpoint  | Method | Description                           |
-| --------- | ------ | ------------------------------------- |
-| `/create` | POST   | Create new game                       |
-| `/list`   | GET    | List all games                        |
-| `/:id`    | GET    | Get information about a specific game |
+| Endpoint  | Method | Description                            |
+| --------- | ------ | -------------------------------------- |
+| `/create` | POST   | Create new game                        |
+| `/list`   | GET    | List all games except tournament games |
+| `/:id`    | GET    | Get information about a specific game  |
 
 #### `/api/thread`
 
@@ -153,20 +153,26 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/profile`
 
-| Endpoint                            | Method | Description                                                                 |
-| ----------------------------------- | ------ | --------------------------------------------------------------------------- |
-| `/:username`                        | GET    | Get a user's profile page: details, statistics, achievements, and activity  |
-| `/:username`                        | POST   | Update the signed-in user's bio, avatar, or theme (any subset of the three) |
-| `/:username/trend`                  | GET    | Get how a statistic changed over time, for the line chart                   |
-| `/:username/compare`                | GET    | Compare how a user did in two time periods                                  |
-| `/:username/activities`             | GET    | List a user's most recent activities (up to 100)                            |
-| `/:username/activities/:activityId` | GET    | Get one activity's metrics next to the user's averages                      |
-| `/:username/history`                | GET    | Get one page of a user's activity history, filtered and sorted              |
+| Endpoint                            | Method | Description                                                                |
+| ----------------------------------- | ------ | -------------------------------------------------------------------------- |
+| `/:username`                        | GET    | Get a user's profile page: details, statistics, achievements, and activity |
+| `/:username`                        | POST   | Update the signed-in user's bio, avatar, or appearance (any subset)        |
+| `/:username/trend`                  | GET    | Get how a statistic changed over time, for the line chart                  |
+| `/:username/compare`                | GET    | Compare how a user did in two time periods                                 |
+| `/:username/activities`             | GET    | List a user's most recent activities (up to 100)                           |
+| `/:username/activities/:activityId` | GET    | Get one activity's metrics next to the user's averages                     |
+| `/:username/history`                | GET    | Get one page of a user's activity history, filtered and sorted             |
 
 `GET` returns 404 for an unknown username. `POST` takes `auth` and a `payload`
 with optional `bio`, `avatar` (an `http://` or `https://` link, or `null` to
-remove it), and `theme` (one of `ocean`, `forest`, `sunset`, `midnight`, or
-`null` for the default). Display name and password are still changed through
+remove it), `theme` (one of `neon`, `kawaii`, `sketchbook`, `arcade`,
+`cottagecore`, `academia`, or `null` for the default), `banner` (one of
+`stars`, `waves`, `pines`, `dunes`, `synthwave`, `clouds`, or `null` for
+none), and `decorations` (a list of `confetti`, `sparkles`, `snowfall`,
+`bubbles`, `hearts`, and `petals`; the list replaces the old one, and an empty
+list removes them all), and `showcase` (a list of achievement ids to feature,
+in order; the list replaces the old one, and an empty list removes the
+showcase). Display name and password are still changed through
 `/api/user/:username`.
 
 Profile updates are checked before anything is saved, and a rejected update
@@ -178,7 +184,19 @@ saves nothing:
   person sees them, so an emoji counts once.
 - An avatar link cannot be longer than 2048 characters or contain a username
   or password. Whitespace around it is dropped.
-- Fields other than `bio`, `avatar`, and `theme` are rejected.
+- A decoration that is listed twice counts once, and at most 2 decorations can
+  be chosen. An unknown banner or decoration is rejected, with "Unknown
+  banner" or "Unknown decoration" as the error.
+- A decoration has to be unlocked. Each one is the reward of an achievement,
+  and one that is still locked is rejected with a message that names the
+  achievement, such as "The Confetti decoration is locked. Unlock it with the
+  First Win achievement." The 400 is checked after the credentials, and a
+  rejected update saves nothing.
+- The showcase has at most 3 achievements. Each has to exist ("Unknown
+  achievement") and has to be unlocked ("You haven't unlocked the Veteran
+  achievement yet."), a repeated one counts once, and the order is kept.
+- Fields other than `bio`, `avatar`, `theme`, `banner`, `decorations`, and
+  `showcase` are rejected.
 - The response is 400 with an `error` that names the rule that was broken (for
   example, "Bios can be at most 300 characters"), or "Poorly-formed request"
   for a request of the wrong shape, and 403 for wrong credentials or another
@@ -198,6 +216,15 @@ username or display name), `from` and `to` (UTC dates like `2026-01-31`; the
 or `desc`), `page`, and `pageSize` (at most 50). It returns the page's `items`
 along with `total`, `page`, `pageSize`, and `pageCount`; a page past the end
 returns the last page.
+
+#### `/api/leaderboard`
+
+| Endpoint | Method | Description                                                   |
+| -------- | ------ | ------------------------------------------------------------- |
+| `/`      | GET    | One page of the global leaderboard: every user, by total wins |
+
+It takes `page`, `pageSize` (at most 50, default 20), and `viewer` (a
+username, whose own row comes back as `you` even when it isn't on the page).
 
 #### `/api/friend`
 
@@ -234,6 +261,9 @@ returns the last page.
 | `/:id/leave-request/elect`     | POST   | Host or cohost elects a waitlisted player to take an open spot                         |
 | `/:id/leave-request/bot`       | POST   | Host or cohost gives an open spot to an AI bot                                         |
 | `/invite/:inviteId/tournament` | GET    | Which tournament an invite link is for                                                 |
+| `/:id/games`                   | GET    | The tournament preview of each board game being played in the tournament               |
+| `/:id/leaderboard`             | GET    | Each player's stars, coins, and mini-game wins across the tournament's games, ranked   |
+| `/:id/leaderboard/full`        | GET    | Every player in the tournament, ranked, with achievements (`?viewer=` marks your row)  |
 
 ### Websockets
 
@@ -406,13 +436,13 @@ Design decisions:
     same activities, so the game that finishes a match changes the statistics,
     the recent activity, the achievement status, and what the player may show
     on their profile in one step, with nothing to keep in sync. A profile page
-    reports the titles, badges, and showcase items the player's unlocked
-    achievements allow as `eligible`, and `details.customization` never
-    contains anything outside it (`customization.service.ts`). Players start
-    with the seeded matches only because the example data needs something to
-    show; real games are recorded the same way and count the same. Progress
-    that comes from other features (friends, theme changes) is still recorded
-    by those features, and tournaments do not report wins yet.
+    reports the titles, badges, showcase items, and decorations the player's
+    unlocked achievements allow as `eligible`, and `details.customization`
+    never contains anything outside it (`customization.service.ts`). Players
+    start with the seeded matches only because the example data needs
+    something to show; real games are recorded the same way and count the
+    same. Progress that comes from other features (friends, theme changes) is
+    still recorded by those features, and tournaments do not report wins yet.
 - **Levels are not stored.** Only `xp` is, so level thresholds can change
   without a migration.
 - **The achievement catalog is code, not data.** `AchievementDefinition`s are
@@ -439,17 +469,66 @@ Design decisions:
   states instead. Only the signed-in user sees an edit button on their own
   profile.
 - `/profile/:username/edit` is the Edit Profile form for display name, bio,
-  avatar link, theme, and password. It edits a draft: a preview lists the
-  pending changes and shows the chosen theme, and nothing is saved until the
-  form is submitted. Discard resets the draft. Profile fields are saved first
-  through `/api/profile`, then display name or password through `/api/user`.
-  Changing the display name or password logs the user out, so they sign in
-  again with the new details.
-- Themes are `ocean`, `forest`, `sunset`, and `midnight`, applied on the
-  profile page through a `data-profile-theme` attribute and CSS variables in
-  `client/src/components/Profile.css`. The first time a user's theme actually
-  changes, the server records progress for the Customizer achievement; saving
-  the same theme again does not count.
+  avatar link, appearance, and password. It edits a draft: a preview shows the
+  chosen theme, banner, and decorations and lists the pending changes, and
+  nothing is saved until the form is submitted. Discard resets the draft.
+  Profile fields are saved first through `/api/profile`, then display name or
+  password through `/api/user`. Changing the display name or password logs the
+  user out, so they sign in again with the new details.
+- Themes are `neon`, `kawaii`, `sketchbook`, `arcade`, `cottagecore`, and
+  `academia`, applied on the profile page through a `data-profile-theme`
+  attribute and the CSS in `client/src/components/ProfileThemes.css`. The
+  first time a user's theme actually changes, the server records progress for
+  the Customizer achievement; saving the same theme again does not count. A
+  profile saved with a theme that is no longer offered (an older version had
+  `ocean`, `forest`, `sunset`, and `midnight`) reads as having no theme.
+- **Appearance.** The Edit Profile form shows every option at once as a card
+  with a picture and a description, so players can compare before choosing. A
+  player picks one theme, one banner, and up to 2 decorations. Banners are
+  `stars` (the "Star banner"), `waves`, `pines`, `dunes`, `synthwave`, and
+  `clouds`, drawn as a strip across the top of the profile header. Decorations
+  are `confetti`, `sparkles`, `snowfall`, `bubbles`, `hearts`, and `petals`,
+  small animated pieces drawn over the header; they stand still for players
+  whose device asks for reduced motion. The names, descriptions, and ids are
+  in `shared/src/appearance.catalog.ts`, and the styles are in
+  `client/src/components/Appearance.css`. Themes and banners are open to every
+  player, but **decorations are earned**: each is the reward of one
+  achievement, so a new player has none, and the picker shows the others
+  locked with what unlocks them. Confetti comes with First Win, Sparkles with
+  Hot Streak, Snowfall with Veteran, Hearts with Social Butterfly, Bubbles
+  with Winner, and Petals with Customizer. Changing the banner or decorations
+  does not count toward Customizer.
+- **Achievement showcase.** A player picks up to 3 of their unlocked
+  achievements to feature, in an order they choose, in the Showcase section of
+  Edit Profile. The picker lists all six achievements, with the locked ones
+  disabled and showing what they need and how far along the player is (for
+  example "Locked. Complete 25 matches. (11/25)"), and shows the chosen ones
+  in an ordered list with buttons to move them up and down. The profile page
+  shows the showcase as tiles between the header and the statistics, each with
+  the achievement's icon, name, description, and when it was unlocked, and
+  shows nothing if the showcase is empty. The full Achievements section with
+  progress is still below it. The server refuses a locked achievement, and the
+  profile never shows a saved one that is not unlocked. Changing the showcase
+  does not count toward Customizer.
+- **Themes are whole aesthetics.** A theme restyles everything inside the
+  themed part of the page (the profile, statistics, history, and activity
+  pages and the edit preview), including the font, the page background, cards
+  and tiles, borders and glow, buttons and form fields, progress bars, the
+  avatar frame, and the charts. The site's navigation and header are not
+  themed. Neon is glowing pink and cyan on black in a mono font. Kawaii is
+  pastel pink polka dots with dashed borders and round corners. Sketchbook is
+  ruled notebook paper with blue ink, a handwriting font, and highlighted
+  headings. Arcade is chunky yellow borders and scanlines on navy with a
+  blinking cursor. Cottagecore is sage gingham with cream cards, double
+  borders, and an italic storybook serif. Dark Academia is a candlelit dark
+  wood page with gold double-line borders, a classic serif in small capitals,
+  and a wax-seal avatar. To add a theme, add its id to `PROFILE_THEMES` and
+  its description to the catalog, set the variables listed at the top of
+  `client/src/components/ProfileThemes.css` in a new
+  `[data-profile-theme="..."]` block, and add the id to the `:is(...)` list
+  that turns the shared rules on. `server/tests/appearanceStyles.spec.ts`
+  fails if an id has no styles, a theme is missing a variable, or two themes
+  share a background, font, border, or accent.
 - The seed data (`server/src/initRepository.ts`) gives user0 through user2
   match histories, plus recorded friends and tournament progress, so every
   achievement state can be seen when running locally.
@@ -770,9 +849,71 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   invite links, and the waiting room URL all go there, and anyone with the
   waiting room open is moved there when the start time arrives. Before the
   start, the live lobby sends visitors back to the waiting room.
-- The live lobby shows the tournament's name, hosts, start time, contestants
-  (with bots, and an "asked to leave" tag), open spots, and the waitlist. It
-  is a first version, to grow once tournaments run their games.
+- On the left, the live lobby shows the tournament's name, hosts, start time,
+  and the **tournament preview**: a live map of each board game being played
+  in the tournament, with a numbered token for each contestant on the space
+  they're on, the star, the game round, and each seat's stars and coins. Dummy
+  Jamboree games have no board, so they show the scores only. The preview
+  updates live as the games are played. A tournament whose date has passed
+  with no games says "Games have concluded." (tournaments don't launch games
+  yet, so for now every live lobby says this). Games are linked to their
+  tournament by the game's `tournamentId`.
+- Under the tournament preview is the **leaderboard preview**, built from
+  every game the tournament has played so far: the top 3 players for **Most
+  Stars**, **Most Coins**, and **Most Mini-games** (wins, with ties counted as
+  wins, as the game's finale does), and the top 6 of the **Overall
+  Leaderboard**, which ranks by total stars, then total coins (players with
+  equal stars and coins share a rank). Each bot seat in each game counts as
+  its own bot ("Bot N"). It updates live: after every move in a tournament
+  game, the server sends the new leaderboard to the live lobby
+  (`tournamentLeaderboardUpdated`), and the page reloads it after
+  reconnecting.
+- Tournaments don't launch their games yet. To give a tournament data for the
+  previews, run
+  `node ./src/seedTournamentGames.ts "<tournament id or name>" [ongoing|concluded]`
+  from the `server` folder. It adds real Jamboree games linked to the
+  tournament, one per four of its contestants and bots (people spread evenly,
+  bots in the other seats), played by Jamboree's rules: partway through
+  (`ongoing`, the default) or finished with the finale's bonus stars
+  (`concluded`). Add `--clear` to delete the tournament's games first (on its
+  own, it only deletes them). Seeded games have no finish time, so they never
+  appear in anyone's activity history or achievements. It uses the database in
+  `server/.env`.
+- On the right are the contestants (with bots, and an "asked to leave" tag),
+  the waitlist, and the open spots.
+
+#### Leaderboard
+
+- The waiting room and the live lobby both have a **Full Leaderboard** button
+  under the waitlist, which opens `/tournament/:tournamentId/leaderboard`.
+- It shows one leaderboard at a time, chosen with two tabs, **Local** (left,
+  the default) and **Global** (right). The arrow keys move between the tabs,
+  and the choice and page are kept in the URL (`?view=global&page=2`).
+- **Local:** the tournament's players. Before the start, contestants (and any
+  AI bots) are ranked by their total wins across GameNite. After the start,
+  everyone in the tournament's games is ranked by stars, then coins (how
+  Jamboree ranks a game), with contestants who haven't played yet at 0. A
+  tournament that has started without any games says "No tournament results
+  yet." Bots appear as "🤖 Bot N · AI player". It updates live as the
+  tournament or its games change. Tournaments have no eliminations yet, so
+  nobody is marked eliminated.
+- **Global:** every GameNite user (never bots) ranked by total wins, 20 to a
+  page. Only Nim and Number Guesser record wins; Jamboree games don't count
+  yet. If your own row isn't on the page, it's pinned below the table.
+- **Ties:** players with equal scores share a rank (1, 1, 3). Within a tie,
+  fewer games played comes first, then alphabetical order, so the order never
+  changes between pages.
+- **Each row:** rank, the player (linking to their profile), wins, games
+  played and win rate (or the tournament's stars, coins, mini-games, and
+  games), and achievements. Your own row is highlighted and tagged "You". On
+  narrow screens the less important columns are hidden.
+- **Achievements:** the three rarest a player has unlocked (fewest users have
+  them; ties go to the most recent) show as icons, then "+N" for the rest.
+  Hovering over, focusing, or tapping an icon shows its name and description;
+  clicking an icon or "+N" opens a list of all their unlocked achievements.
+  They come in the leaderboard response, worked out for every player at once
+  from one read each of the users, activities, and achievement progress, with
+  the same code as profiles.
 
 #### Leaving After the Lineup Locks
 

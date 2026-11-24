@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import supertest, { type Response } from "supertest";
 import { app } from "../src/app.ts";
+import { GameRepo } from "../src/repository.ts";
 import { randomUUID } from "crypto";
 
 let response: Response;
@@ -181,5 +182,21 @@ describe("GET /api/game/list", () => {
         players: [{ username: "user2" }, { username: "user3" }],
       },
     ]);
+  });
+
+  it("leaves out games played as part of a tournament", async () => {
+    const created = await supertest(app)
+      .post("/api/game/create")
+      .send({ auth: { username: "user0", password: "pwd0000" }, payload: "nim" });
+    const { gameId } = created.body as { gameId: string };
+    const record = await GameRepo.get(gameId);
+    await GameRepo.set(gameId, { ...record, tournamentId: "some-tournament" });
+
+    response = await supertest(app).get(`/api/game/list`);
+    expect(response.status).toBe(200);
+    const ids = (response.body as { gameId: string }[]).map((game) => game.gameId);
+    expect(ids).not.toContain(gameId);
+    // The game itself can still be opened
+    expect((await supertest(app).get(`/api/game/${gameId}`)).status).toBe(200);
   });
 });

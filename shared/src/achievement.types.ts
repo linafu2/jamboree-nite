@@ -50,14 +50,16 @@ export const zAchievementCondition = z
   });
 
 /**
- * Players can choose to show any unlocked badges on their profile
+ * What unlocking an achievement lets a player show on their profile
  * - `title`: a title to display next to their name
  * - `badge`: the id of a badge to display
+ * - `decoration`: the id of a profile decoration (like `confetti`) that becomes available
  */
 export type AchievementReward = z.infer<typeof zAchievementReward>;
 export const zAchievementReward = z.object({
   title: z.string().optional(),
   badge: z.string().optional(),
+  decoration: z.string().optional(),
 });
 
 /**
@@ -110,9 +112,11 @@ export interface AchievementStatus {
  * - `titles`: titles that can be shown next to their name
  * - `badges`: ids of badges that can be shown
  * - `showcase`: ids of achievements that can be featured at the top of the profile
+ * - `decorations`: ids of the profile decorations that have been unlocked
  */
 export interface EligibleCustomization {
   titles: string[];
   badges: string[];
   showcase: string[];
+  decorations: string[];
 }

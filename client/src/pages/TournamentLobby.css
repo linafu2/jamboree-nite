@@ -184,3 +184,9 @@
 .lobbyJoined {
   font-weight: 600;
 }
+
+/* The Full Leaderboard button, under the waitlist */
+.lobbyFullLeaderboard {
+  align-self: stretch;
+  min-height: 2.75rem;
+}
