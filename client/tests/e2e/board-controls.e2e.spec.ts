@@ -6,6 +6,95 @@ import {
   BOARD_GAME_STAR_PURCHASE_ANIMATION_MS,
 } from "@gamenite/shared";
 
+test("directions appear at entry and activity log opens on demand", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/board-controls.tsx";
+    const fixture: typeof import("./fixtures/board-controls") = await import(
+      /* @vite-ignore */ path
+    );
+    fixture.mount("landing-gain");
+  });
+
+  const directions = page.getByRole("dialog", { name: "How to play" });
+  await expect(directions).toBeVisible();
+  await expect(directions.locator("li")).toHaveText([
+    "Roll a 10-sided dice, then choose to move forward or backward.",
+    "Blue spaces give 3 coins. Red spaces take 3 coins.",
+    "One space has a star. Land on it, and spend 20 coins to get the star.",
+    "After each round, play a random minigame (Digging Dash, Fishing Frenzy, Lumber Tumble). Winners earn 10 coins.",
+    "Most stars wins!",
+  ]);
+  const directionsBounds = await directions.evaluate((element) => {
+    const bounds = element.parentElement!.getBoundingClientRect();
+    return { top: bounds.top, left: bounds.left, width: bounds.width, height: bounds.height };
+  });
+  const viewport = page.viewportSize()!;
+  expect(directionsBounds).toEqual({
+    top: 0,
+    left: 0,
+    width: viewport.width,
+    height: viewport.height,
+  });
+  await expect(page.getByRole("button", { name: "Directions" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start playing" }).click();
+  await expect(directions).toHaveCount(0);
+
+  const activityButton = page.getByRole("button", { name: "Activity log" });
+  await expect(activityButton.locator("svg")).toHaveCount(1);
+  const centerBounds = await page.locator(".jamboreeBoardCenter").boundingBox();
+  const activityButtonBounds = await activityButton.boundingBox();
+  expect(centerBounds).not.toBeNull();
+  expect(activityButtonBounds).not.toBeNull();
+  expect(activityButtonBounds!.x).toBeGreaterThanOrEqual(centerBounds!.x);
+  expect(activityButtonBounds!.y).toBeGreaterThanOrEqual(centerBounds!.y);
+  expect(activityButtonBounds!.x + activityButtonBounds!.width).toBeLessThanOrEqual(
+    centerBounds!.x + centerBounds!.width,
+  );
+  expect(activityButtonBounds!.y + activityButtonBounds!.height).toBeLessThanOrEqual(
+    centerBounds!.y + centerBounds!.height,
+  );
+  const topInset = activityButtonBounds!.y - centerBounds!.y;
+  const rightInset =
+    centerBounds!.x + centerBounds!.width - activityButtonBounds!.x - activityButtonBounds!.width;
+  expect(Math.abs(topInset - rightInset)).toBeLessThan(3);
+  await expect(activityButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("dialog", { name: "Activity log" })).toHaveCount(0);
+
+  await activityButton.click();
+  const activityLog = page.getByRole("dialog", { name: "Activity log" });
+  await expect(activityLog).toBeVisible();
+  await expect(activityLog.getByRole("listitem")).toHaveCount(4);
+  await expect(activityLog).toContainText("Player 1 rolled 2.");
+  await expect(activityLog).toContainText("Player 1 moved from space 24 to space 2.");
+  await expect(activityLog).toContainText("Player 1 gained 3 coins (blue space).");
+  await expect(activityLog).toContainText("Player 1 tied Fishing Frenzy and earned 10 coins.");
+  await expect(activityLog).not.toContainText("gained 10 coins (minigame)");
+
+  await expect(activityLog.getByRole("button")).toHaveCount(0);
+  await activityButton.click();
+  await expect(activityLog).toHaveCount(0);
+  await expect(activityButton).toBeFocused();
+  await activityButton.click();
+  await expect(page.getByRole("dialog", { name: "Activity log" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(activityLog).toHaveCount(0);
+});
+
+test("activity log control is hidden during minigames and results", async ({ page }) => {
+  for (const phase of ["minigame", "minigame-results"] as const) {
+    await page.goto("/login");
+    await page.evaluate(async (currentPhase) => {
+      const path = "/tests/e2e/fixtures/board-controls.tsx";
+      const fixture: typeof import("./fixtures/board-controls") = await import(
+        /* @vite-ignore */ path
+      );
+      fixture.mount(currentPhase);
+    }, phase);
+    await expect(page.locator(".jamboreeActivityButton")).toHaveCount(0);
+  }
+});
+
 for (const [phase, name] of [
   ["next-turn", "Player 2"],
   ["bot-turn", "Bot 2"],
