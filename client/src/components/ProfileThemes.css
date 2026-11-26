@@ -241,6 +241,7 @@
 
   & .smallAndGray,
   & .unlockedTag,
+  & .collectionStatus,
   & .positionChip,
   & .barValue {
     font-size: 0.875rem;
@@ -297,6 +298,45 @@
     color: var(--profile-tag);
   }
 
+  /* The achievement collection: cards drawn like the profile's other cards. Unlocked ones are
+     edged in the theme's tag color, the same color as their "Unlocked" label, and locked ones
+     keep a dashed edge and no glow */
+  & .collectionCard {
+    border: var(--profile-border);
+    border-radius: var(--profile-radius);
+    background: var(--profile-surface);
+    box-shadow: var(--profile-shadow);
+  }
+
+  & .collectionCard.unlocked {
+    border-color: var(--profile-tag);
+  }
+
+  & .collectionCard.locked {
+    border-style: dashed;
+    box-shadow: none;
+  }
+
+  & .collectionStatus.unlocked {
+    color: var(--profile-tag);
+  }
+
+  & .collectionStatus.locked {
+    color: var(--profile-muted);
+  }
+
+  /* All / Unlocked / Locked: the chosen filter looks like the theme's buttons */
+  & .collectionFilters button {
+    color: var(--profile-text);
+    border-color: var(--profile-line);
+  }
+
+  & .collectionFilters button.selected {
+    color: var(--profile-button-text);
+    background-color: var(--profile-button);
+    border-color: var(--profile-button);
+  }
+  
   & .outcome-win {
     color: var(--profile-win);
   }
