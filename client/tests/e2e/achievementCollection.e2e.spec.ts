@@ -33,15 +33,23 @@ test.describe("The achievement collection page", () => {
 
   test("should show overall progress", async ({ page }) => {
     await expect(page.getByText("3 of 6 unlocked")).toBeVisible();
-    await expect(
-      page.getByRole("progressbar", { name: "Achievements unlocked" }),
-    ).toHaveJSProperty("value", 3);
+    await expect(page.getByRole("progressbar", { name: "Achievements unlocked" })).toHaveJSProperty(
+      "value",
+      3,
+    );
   });
 
   test("should show every achievement in the catalog, in order", async ({ page }) => {
     await expect(
       page.getByRole("list", { name: "Achievement collection" }).getByRole("listitem"),
-    ).toHaveText([/First Win/, /Hot Streak/, /Veteran/, /Social Butterfly/, /Winner/, /Customizer/]);
+    ).toHaveText([
+      /First Win/,
+      /Hot Streak/,
+      /Veteran/,
+      /Social Butterfly/,
+      /Winner/,
+      /Customizer/,
+    ]);
   });
 
   test("should show an unlocked achievement with its date, requirement, and progress", async ({

@@ -119,7 +119,9 @@ export default function AchievementCollection() {
 
       {shown.length === 0 ? (
         <p className="smallAndGray">
-          {filter === "unlocked" ? "No achievements unlocked yet." : "Every achievement is unlocked!"}
+          {filter === "unlocked"
+            ? "No achievements unlocked yet."
+            : "Every achievement is unlocked!"}
         </p>
       ) : (
         <ul className="collectionGrid" aria-label="Achievement collection">
