@@ -14,11 +14,15 @@ describe("progressUnit", () => {
     expect(progressUnit({ metric: "themeChanges", target: 1 })).toBe("theme changes");
   });
 
-  it("names the game when only one game counts", () => {
-    expect(progressUnit({ metric: "wins", game: "nim", target: 5 })).toBe("wins in Nim");
-    expect(progressUnit({ metric: "played", game: "guess", target: 2 })).toBe(
+  it("names the game when one is given", () => {
+    expect(progressUnit({ metric: "wins", game: "nim", target: 5 }, "Nim")).toBe("wins in Nim");
+    expect(progressUnit({ metric: "played", game: "guess", target: 2 }, "Number Guesser")).toBe(
       "matches played in Number Guesser",
     );
+  });
+
+  it("leaves the game out when no name is given", () => {
+    expect(progressUnit({ metric: "wins", game: "nim", target: 5 })).toBe("wins");
   });
 
   it("has a unit for every achievement in the catalog", () => {

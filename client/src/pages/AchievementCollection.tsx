@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 import type { AchievementStatus } from "@gamenite/shared";
 import useProfile from "../hooks/useProfile.ts";
 import { progressUnit, rewardText } from "../util/achievementFormat.ts";
+import { gameNames } from "../util/consts.ts";
 
 type Filter = "all" | "unlocked" | "locked";
 
@@ -53,7 +54,12 @@ function AchievementCard({ definition, progress }: AchievementStatus) {
         aria-label={`${definition.name} progress: ${shown} of ${target}`}
       />
       <div className="smallAndGray">
-        {shown} / {target} {progressUnit(definition.condition)} · {percent}%
+        {shown} / {target}{" "}
+        {progressUnit(
+          definition.condition,
+          definition.condition.game && gameNames[definition.condition.game],
+        )}{" "}
+        · {percent}%
       </div>
       {reward && <div className="smallAndGray">Reward: {reward}</div>}
     </li>

@@ -4,7 +4,6 @@ import {
   type AchievementMetric,
   type AchievementReward,
 } from "@gamenite/shared";
-import { gameNames } from "./consts.ts";
 
 /** What each metric counts, as it reads after a number: "2 / 3 wins in a row" */
 const metricUnits: { [metric in AchievementMetric]: string } = {
@@ -22,10 +21,11 @@ const metricUnits: { [metric in AchievementMetric]: string } = {
  * What an achievement's progress counts, including the game when it only
  * counts one game, like "wins in Nim".
  * @param condition - The achievement's condition
+ * @param gameName - The name of the game it counts, when it only counts one
  * @returns the unit to show after the progress numbers
  */
-export function progressUnit({ metric, game }: AchievementCondition): string {
-  return game ? `${metricUnits[metric]} in ${gameNames[game]}` : metricUnits[metric];
+export function progressUnit({ metric }: AchievementCondition, gameName?: string): string {
+  return gameName ? `${metricUnits[metric]} in ${gameName}` : metricUnits[metric];
 }
 
 /**
