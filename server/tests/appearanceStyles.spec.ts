@@ -10,6 +10,7 @@ function stylesheet(name: string): string {
 const PROFILE_CSS = stylesheet("Profile.css");
 const THEMES_CSS = stylesheet("ProfileThemes.css");
 const APPEARANCE_CSS = stylesheet("Appearance.css");
+const APP_CSS = stylesheet("AppThemes.css");
 
 /** The variables that make up a theme, which the shared rules in ProfileThemes.css use */
 const THEME_VARIABLES = [
@@ -107,6 +108,17 @@ describe("the styles for every appearance option", () => {
     expect(PROFILE_CSS).not.toMatch(/\[data-profile-theme="[a-z0-9]+"\] \{/);
   });
 
+  it("keeps the extras of one theme out of a different theme inside it", () => {
+    // The app wears the player's theme, and a profile or the edit preview can wear another one,
+    // so no extra may be a plain "anywhere inside this theme" rule
+    expect(THEMES_CSS).not.toMatch(/^(:root\s+)?\[data-profile-theme="[a-z]+"\]\s+[^{\s][^{]*\{/m);
+    for (const theme of ["neon", "kawaii", "sketchbook", "cottagecore", "academia", "arcade"]) {
+      expect(THEMES_CSS, theme).toContain(
+        `@scope ([data-profile-theme="${theme}"]) to ([data-profile-theme]:not([data-profile-theme="${theme}"]))`,
+      );
+    }
+  });
+
   it("makes every theme different from the others", () => {
     // Two themes with the same background, font, or border would look alike
     for (const variable of [
@@ -171,6 +183,37 @@ describe("the styles for every appearance option", () => {
         ).toBeGreaterThanOrEqual(minimum);
       }
     }
+  });
+
+  it("gives the rest of the app the themes, with the same list of themes", () => {
+    // The header, sidebar, and every page in the sidebar get their look from AppThemes.css
+    for (const theme of PROFILE_THEMES) {
+      expect(APP_CSS, `${theme} is not in the list of themes`).toMatch(
+        new RegExp(`:is\\([^)]*\\[data-profile-theme="${theme}"\\]`),
+      );
+    }
+    expect(APP_CSS).not.toMatch(/^\[data-profile-theme/m);
+    // Pages sit on a calm surface, and small print is as big as on a profile
+    for (const page of ["friendsPage", "chatsPage", "gamePanel", "chatContainer"]) {
+      expect(APP_CSS, page).toMatch(new RegExp(`\\.${page}[^{]*\\{[^}]*--profile-read`));
+    }
+    expect(APP_CSS).toContain("font-size: 0.875rem");
+  });
+
+  it("keeps the Jamboree table readable, whatever the theme", () => {
+    // The board, scoreboard, and minigames are drawn in their own light colors, so the table they
+    // sit on is the same light color in every theme, with the text colors it hands down to them
+    const table = blockOf(APP_CSS, "& .jamboreeFrame > *") ?? "";
+    expect(table).not.toBe("");
+    const value = (variable: string) =>
+      (table.split(`${variable}:`)[1]?.split(";")[0] ?? "").trim();
+    const surface = colorOf(value("--profile-surface"), [0, 0, 0]);
+    for (const text of ["text", "muted", "link"]) {
+      const color = colorOf(value(`--profile-${text}`), surface);
+      expect(contrast(color, surface), `the table's ${text}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The themes' own buttons, headings, and extras are all kept off the table
+    expect(THEMES_CSS).toContain(".jamboreeFrame *");
   });
 
   it("has a style for every banner", () => {

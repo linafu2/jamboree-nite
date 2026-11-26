@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import useLoginContext from "./useLoginContext.ts";
 import useAuth from "./useAuth.ts";
+import useViewerTheme from "./useViewerTheme.ts";
 import { updateUser } from "../services/userService.ts";
 import { updateProfile } from "../services/profileService.ts";
 import {
@@ -50,6 +51,7 @@ export default function useEditProfileForm(saved: ProfileDetails) {
   const { user, reset } = useLoginContext();
   const auth = useAuth();
   const navigate = useNavigate();
+  const viewerTheme = useViewerTheme();
   const savedAvatar = saved.avatar ?? "";
   const savedTheme = saved.customization.theme ?? "";
   const savedBanner = knownBanner(saved.customization.banner);
@@ -158,6 +160,8 @@ export default function useEditProfileForm(saved: ProfileDetails) {
     try {
       // The profile is saved first because changing the password would make `auth` out of date
       if (Object.keys(profileUpdates).length > 0) await updateProfile(auth, profileUpdates);
+      // The pages around the profile take its theme, so they change as soon as it is saved
+      if (themeChanged) viewerTheme.setTheme(theme === "" ? undefined : (theme as ProfileTheme));
       if (Object.keys(userUpdates).length > 0) await updateUser(auth, userUpdates);
     } catch (err) {
       setErr(`${err}`);
