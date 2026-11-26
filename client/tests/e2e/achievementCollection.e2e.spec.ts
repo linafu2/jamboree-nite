@@ -95,18 +95,17 @@ test.describe("The achievement collection page", () => {
 
   test("should filter to unlocked or locked achievements", async ({ page }) => {
     const items = page.getByRole("list", { name: "Achievement collection" }).getByRole("listitem");
+    const filter = (name: string) => page.getByRole("button", { name, exact: true });
 
-    await page.getByRole("button", { name: "Unlocked (3)" }).click();
-    await expect(page.getByRole("button", { name: "Unlocked (3)" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await filter("Unlocked (3)").click();
+    await expect(filter("Unlocked (3)")).toHaveAttribute("aria-pressed", "true");
     await expect(items).toHaveText([/First Win/, /Hot Streak/, /Social Butterfly/]);
 
-    await page.getByRole("button", { name: "Locked (3)" }).click();
+    await filter("Locked (3)").click();
+    await expect(filter("Locked (3)")).toHaveAttribute("aria-pressed", "true");
     await expect(items).toHaveText([/Veteran/, /Winner/, /Customizer/]);
 
-    await page.getByRole("button", { name: "All (6)" }).click();
+    await filter("All (6)").click();
     await expect(items).toHaveCount(6);
   });
 });
@@ -117,7 +116,7 @@ test.describe("An empty achievement collection", () => {
     await openCollection(page, "user3", "pwd3333");
     await expect(page.getByText("0 of 6 unlocked")).toBeVisible();
 
-    await page.getByRole("button", { name: "Unlocked (0)" }).click();
+    await page.getByRole("button", { name: "Unlocked (0)", exact: true }).click();
     await expect(page.getByText("No achievements unlocked yet.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Achievement collection" })).toHaveCount(0);
   });
