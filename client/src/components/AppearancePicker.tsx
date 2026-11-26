@@ -116,40 +116,50 @@ export function ChoiceGroup<Id extends string>({
   );
 }
 
-/** One decoration in the picker, and whether the player has earned it */
-export type DecorationChoice = AppearanceOption<ProfileDecoration> & {
+/** One earnable option in a picker (a decoration or a badge), and whether the player has earned it */
+export type LockedChoice<Id extends string> = AppearanceOption<Id> & {
   icon: string;
   unlocked: boolean;
   /** What unlocks it, like "First Win: Win 1 match." */
   unlockedBy?: string;
 };
 
-interface DecorationGroupProps {
+/** One decoration in the picker, and whether the player has earned it */
+export type DecorationChoice = LockedChoice<ProfileDecoration>;
+
+interface DecorationGroupProps<Id extends string> {
   legend: string;
-  chosen: ProfileDecoration[];
-  options: DecorationChoice[];
-  onChange: (chosen: ProfileDecoration[]) => void;
+  chosen: Id[];
+  options: LockedChoice<Id>[];
+  onChange: (chosen: Id[]) => void;
+  /** The most that can be turned on at once; decorations by default */
+  max?: number;
 }
 
 /**
- * Lets the player turn decorations on and off, up to `MAX_PROFILE_DECORATIONS` at once.
- * Decorations are earned, so one that has not been unlocked yet is shown with a lock and
- * what unlocks it, and cannot be turned on. When the limit is reached, the others can't be
- * turned on until one is turned off.
+ * Lets the player turn earned options (decorations or badges) on and off, up to `max` at
+ * once. An option that has not been unlocked yet is shown with a lock and what unlocks it,
+ * and cannot be turned on. When the limit is reached, the others can't be turned on until
+ * one is turned off.
  */
-export function DecorationGroup({ legend, chosen, options, onChange }: DecorationGroupProps) {
+export function DecorationGroup<Id extends string>({
+  legend,
+  chosen,
+  options,
+  onChange,
+  max = MAX_PROFILE_DECORATIONS,
+}: DecorationGroupProps<Id>) {
   const group = useId();
-  const full = chosen.length >= MAX_PROFILE_DECORATIONS;
+  const full = chosen.length >= max;
   const unlockedCount = options.filter(({ unlocked }) => unlocked).length;
-  const toggle = (id: ProfileDecoration) =>
+  const toggle = (id: Id) =>
     onChange(chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]);
 
   return (
     <fieldset className="optionGroup">
       <legend>{legend}</legend>
       <div className="smallAndGray" role="status">
-        {chosen.length} of {MAX_PROFILE_DECORATIONS} selected · {unlockedCount} of {options.length}{" "}
-        unlocked
+        {chosen.length} of {max} selected · {unlockedCount} of {options.length} unlocked
         {full && ". Turn one off to choose another."}
       </div>
       <div className="optionGrid">

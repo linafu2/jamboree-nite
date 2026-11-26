@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ACHIEVEMENT_CATALOG,
   MAX_BIO_LENGTH,
+  MAX_PROFILE_BADGES,
   MAX_SHOWCASED_ACHIEVEMENTS,
   PROFILE_BANNER_OPTIONS,
   PROFILE_DECORATION_OPTIONS,
@@ -20,12 +21,18 @@ import useLoginContext from "../hooks/useLoginContext.ts";
 import ProfileHeader from "./ProfileHeader.tsx";
 import AchievementShowcase from "./AchievementShowcase.tsx";
 import ShowcasePicker from "./ShowcasePicker.tsx";
-import { ChoiceGroup, DecorationGroup, type DecorationChoice } from "./AppearancePicker.tsx";
+import {
+  ChoiceGroup,
+  DecorationGroup,
+  type DecorationChoice,
+  type LockedChoice,
+} from "./AppearancePicker.tsx";
 
 /**
  * A form for editing the logged-in user's display name, bio, avatar, appearance (theme,
- * banner, and decorations), and password. Next to the form is a preview of the profile
- * header as it will look after saving, and a list of the fields that have been changed.
+ * banner, and decorations), title, badges, showcase, and password. Next to the form is a
+ * preview of the profile header as it will look after saving, and a list of the fields that
+ * have been changed.
  */
 export default function EditProfileForm({
   details,
@@ -50,6 +57,35 @@ export default function EditProfileForm({
       unlocked: eligible.decorations.includes(option.id),
       unlockedBy: achievement && `${achievement.name}: ${achievement.description}`,
     };
+  });
+
+  // Titles are earned, so only unlocked ones can be picked; the rest are listed below them
+  const titleOptions = eligible.titles.map((title) => {
+    const achievement = ACHIEVEMENT_CATALOG.find(({ reward }) => reward?.title === title);
+    return {
+      id: title,
+      name: title,
+      description: achievement ? `From ${achievement.name}` : "Unlocked",
+    };
+  });
+  const lockedTitles = ACHIEVEMENT_CATALOG.filter(
+    ({ reward }) => reward?.title !== undefined && !eligible.titles.includes(reward.title),
+  );
+
+  // Each badge is the reward of an achievement, and looks like that achievement's icon
+  const badgeChoices: LockedChoice<string>[] = ACHIEVEMENT_CATALOG.flatMap((achievement) => {
+    const badge = achievement.reward?.badge;
+    if (!badge) return [];
+    return [
+      {
+        id: badge,
+        name: achievement.name,
+        description: "Shown next to your name",
+        icon: achievement.icon,
+        unlocked: eligible.badges.includes(badge),
+        unlockedBy: `${achievement.name}: ${achievement.description}`,
+      },
+    ];
   });
 
   return (
@@ -132,6 +168,45 @@ export default function EditProfileForm({
             onChange={form.setDecorations}
           />
           <hr />
+          <h3>Title and badges</h3>
+          <div className="smallAndGray">
+            Earn these by unlocking achievements. They're shown next to your name.
+          </div>
+          <ChoiceGroup
+            legend="Title"
+            value={form.title}
+            noneName="No title"
+            noneDescription="Just your name"
+            options={titleOptions}
+            onChange={form.setTitle}
+            preview={(id) =>
+              id === "" ? (
+                <span className="optionPreview noneSwatch" aria-hidden="true" />
+              ) : (
+                <span className="optionPreview iconPreview" aria-hidden="true">
+                  <span className="decorationIcon">🏷️</span>
+                </span>
+              )
+            }
+          />
+          {lockedTitles.length > 0 && (
+            <div className="smallAndGray">
+              Still locked:{" "}
+              {lockedTitles
+                .map(
+                  ({ reward, name, description }) => `${reward?.title} (${name}: ${description})`,
+                )
+                .join(", ")}
+            </div>
+          )}
+          <DecorationGroup
+            legend="Badges"
+            chosen={form.badges}
+            options={badgeChoices}
+            onChange={form.setBadges}
+            max={MAX_PROFILE_BADGES}
+          />
+          <hr />
           <h3>Showcase</h3>
           <div className="smallAndGray">
             Pick up to {MAX_SHOWCASED_ACHIEVEMENTS} unlocked achievements to feature at the top of
@@ -186,6 +261,8 @@ export default function EditProfileForm({
             createdAt={user.createdAt}
             banner={form.banner}
             decorations={form.decorations}
+            title={form.title || undefined}
+            badges={form.badges}
           />
           <AchievementShowcase achievements={achievements} chosen={form.showcase} />
           <h4>Unsaved changes</h4>

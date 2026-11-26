@@ -1,7 +1,7 @@
 import "./Profile.css";
 import "./Appearance.css";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { PROFILE_BANNERS, PROFILE_DECORATIONS } from "@gamenite/shared";
+import { ACHIEVEMENT_CATALOG, PROFILE_BANNERS, PROFILE_DECORATIONS } from "@gamenite/shared";
 import useTimeSince from "../hooks/useTimeSince.ts";
 
 interface ProfileHeaderProps {
@@ -14,6 +14,8 @@ interface ProfileHeaderProps {
   banner?: string | null;
   /** The chosen decorations. Ones this version does not know are not shown. */
   decorations?: string[];
+  title?: string;
+  badges?: string[];
   children?: ReactNode;
 }
 
@@ -63,11 +65,17 @@ export default function ProfileHeader({
   createdAt,
   banner,
   decorations = [],
+  title,
+  badges = [],
   children,
 }: ProfileHeaderProps) {
   const timeSince = useTimeSince();
   const shownBanner = PROFILE_BANNERS.find((known) => known === banner);
   const shownDecorations = PROFILE_DECORATIONS.filter((known) => decorations.includes(known));
+  // Each badge looks like the icon of the achievement that rewards it
+  const shownBadges = ACHIEVEMENT_CATALOG.flatMap(({ name, icon, reward }) =>
+    reward?.badge && badges.includes(reward.badge) ? [{ id: reward.badge, name, icon }] : [],
+  );
   return (
     <header className="profileHeader">
       {shownBanner && (
@@ -76,7 +84,19 @@ export default function ProfileHeader({
       <div className="profileHeaderBody">
         <Avatar display={display} avatar={avatar} />
         <div className="spacedSection">
-          <h2>{display}</h2>
+          <div className="profileNameRow">
+            <h2>{display}</h2>
+            {shownBadges.length > 0 && (
+              <span className="profileBadges">
+                {shownBadges.map(({ id, name, icon }) => (
+                  <span key={id} role="img" aria-label={`${name} badge`} title={`${name} badge`}>
+                    {icon}
+                  </span>
+                ))}
+              </span>
+            )}
+            {title && <span className="profileTitle">{title}</span>}
+          </div>
           <div className="smallAndGray">
             @{username} · Account created {timeSince(createdAt)}
           </div>

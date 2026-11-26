@@ -185,3 +185,25 @@ button.primary:disabled {
 .showcaseIcon {
   font-size: 2rem;
 }
+
+/* Title and badges next to the display name */
+.profileNameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profileBadges {
+  display: inline-flex;
+  gap: 0.25rem;
+  font-size: 1.25rem;
+}
+
+.profileTitle {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}

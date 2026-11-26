@@ -16,6 +16,7 @@ let response: Response;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const auth0 = { username: "user0", password: "pwd0000" };
 const auth1 = { username: "user1", password: "pwd1111" };
+const auth2 = { username: "user2", password: "pwd2222" };
 const auth3 = { username: "user3", password: "pwd3333" };
 
 /** The ids of the unlocked achievements in a profile, sorted */
@@ -37,6 +38,13 @@ function progressById({ achievements }: ProfileInfo): { [id: string]: Achievemen
 function isDaysAgo(date: Date | string | null, days: number): boolean {
   if (date === null) return false;
   return Math.abs(new Date(date).getTime() - (Date.now() - days * DAY_MS)) < 60 * 1000;
+}
+
+/** A player's profile page, as anyone sees it */
+async function profileOf(username: string): Promise<ProfileInfo> {
+  response = await supertest(app).get(`/api/profile/${username}`);
+  expect(response.status).toBe(200);
+  return response.body as ProfileInfo;
 }
 
 describe("GET /api/profile/:username", () => {
@@ -681,5 +689,166 @@ describe("The achievement showcase", () => {
 
     response = await supertest(app).get("/api/profile/user3");
     expect(response.body.details.customization.showcase).toStrictEqual([]);
+  });
+});
+
+describe("Choosing a title", () => {
+  // user2 has unlocked the Winner title. user0 and user3 have unlocked no titles
+  const post = (payload: unknown, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should list the titles a player has unlocked", async () => {
+    expect((await profileOf("user2")).eligible.titles).toContain("Winner");
+    expect((await profileOf("user0")).eligible.titles).toStrictEqual([]);
+    expect((await profileOf("user3")).eligible.titles).toStrictEqual([]);
+  });
+
+  it("should save an unlocked title and show it to everyone", async () => {
+    response = await post({ title: "Winner" }, auth2);
+    expect(response.status).toBe(200);
+    expect(response.body.customization.title).toBe("Winner");
+    expect((await profileOf("user2")).details.customization.title).toBe("Winner");
+  });
+
+  it("should remove the title when it is set to null", async () => {
+    await post({ title: "Winner" }, auth2);
+    response = await post({ title: null }, auth2);
+    expect(response.status).toBe(200);
+    expect(response.body.customization).not.toHaveProperty("title");
+    expect((await profileOf("user2")).details.customization).not.toHaveProperty("title");
+  });
+
+  it("should refuse a locked title, and say which achievement unlocks it", async () => {
+    response = await post({ title: "Veteran" }, auth2);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Veteran title is locked. Unlock it with the Veteran achievement.",
+    );
+
+    response = await post({ title: "Winner" }, auth3);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Winner title is locked. Unlock it with the Winner achievement.",
+    );
+  });
+
+  it("should return 400 for titles that don't exist or aren't text", async () => {
+    for (const title of ["Legend", ""]) {
+      response = await post({ title });
+      expect(response.status, title).toBe(400);
+      expect(response.body.error).toBe("Unknown title");
+    }
+    response = await post({ title: 3 });
+    expect(response.status).toBe(400);
+  });
+
+  it("should refuse the whole update when the title is locked", async () => {
+    response = await post({ bio: "Should not stick", title: "Winner" });
+    expect(response.status).toBe(400);
+    expect((await profileOf("user0")).details.bio).toBe(
+      "Nim enthusiast and proud knight of games.",
+    );
+  });
+});
+
+describe("Choosing badges", () => {
+  // user0 has unlocked the flame and butterfly badges. user3 has unlocked none
+  const post = (payload: unknown, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should list the badges a player has unlocked", async () => {
+    expect([...(await profileOf("user0")).eligible.badges].sort()).toStrictEqual([
+      "butterfly",
+      "flame",
+    ]);
+    expect((await profileOf("user3")).eligible.badges).toStrictEqual([]);
+  });
+
+  it("should save unlocked badges and show them to everyone", async () => {
+    response = await post({ badges: ["butterfly", "flame"] });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.badges).toStrictEqual(["butterfly", "flame"]);
+    expect((await profileOf("user0")).details.customization.badges).toStrictEqual([
+      "butterfly",
+      "flame",
+    ]);
+  });
+
+  it("should drop repeated badges, and clear them with the empty list", async () => {
+    response = await post({ badges: ["flame", "flame"] });
+    expect(response.body.customization.badges).toStrictEqual(["flame"]);
+
+    response = await post({ badges: [] });
+    expect(response.body.customization.badges).toStrictEqual([]);
+  });
+
+  it("should refuse a locked badge, and say which achievement unlocks it", async () => {
+    response = await post({ badges: ["flame", "trophy"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Winner badge is locked. Unlock it with the Winner achievement.",
+    );
+
+    response = await post({ badges: ["flame"] }, auth3);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Hot Streak badge is locked. Unlock it with the Hot Streak achievement.",
+    );
+  });
+
+  it("should return 400 for badges that don't exist or aren't a list of text", async () => {
+    response = await post({ badges: ["crown"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown badge");
+
+    for (const payload of [{ badges: "flame" }, { badges: null }, { badges: [3] }]) {
+      response = await post(payload);
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+  });
+});
+
+describe("Saved titles and badges", () => {
+  const post = (payload: unknown, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should keep the title and badges when something else is saved", async () => {
+    await post({ title: "Winner", badges: ["trophy"] }, auth2);
+    response = await post({ bio: "A new bio", banner: "stars" }, auth2);
+    expect(response.body).toMatchObject({
+      bio: "A new bio",
+      customization: { title: "Winner", badges: ["trophy"], banner: "stars" },
+    });
+  });
+
+  it("should not count toward the Customizer achievement", async () => {
+    await post({ badges: ["flame"] });
+    const customizer = (await profileOf("user0")).achievements.find(
+      ({ definition }) => definition.id === "customizer",
+    );
+    expect(customizer?.progress.unlockedAt).toBeNull();
+  });
+
+  it("should not let a player change someone else's title or badges", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user2")
+      .send({ auth: auth0, payload: { title: null, badges: [] } });
+    expect(response.status).toBe(403);
+  });
+
+  it("should not show a saved title or badge that is not unlocked", async () => {
+    await ProfileRepo.set((await getUserByUsername("user3"))!.userId, {
+      bio: "",
+      customization: {
+        title: "Winner",
+        badges: ["trophy", "flame"],
+        showcase: [],
+        decorations: [],
+      },
+    });
+
+    const { customization } = (await profileOf("user3")).details;
+    expect(customization).not.toHaveProperty("title");
+    expect(customization.badges).toStrictEqual([]);
   });
 });
