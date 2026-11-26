@@ -2,7 +2,12 @@ import "./MessageList.css";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import type { ChatMessage } from "../util/types.ts";
 import { useEffect, useRef, useState } from "react";
-import type { MessageInfo, TournamentSpotOffer } from "@gamenite/shared";
+import {
+  REACTION_EMOJIS,
+  type MessageInfo,
+  type ReactionEmoji,
+  type TournamentSpotOffer,
+} from "@gamenite/shared";
 import useAuth from "../hooks/useAuth.ts";
 import { expressInterestInSpot } from "../services/tournamentService.ts";
 import useMessageTime from "../hooks/useMessageTime.ts";
@@ -12,6 +17,7 @@ import { findInviteId } from "../util/inviteLinks.ts";
 interface MessageListProps {
   messages: ChatMessage[];
   friendReadCount?: number;
+  onReact?: (messageId: string, emoji: ReactionEmoji) => void;
 }
 
 /**
@@ -76,7 +82,74 @@ function MessageContent({ message }: { message: MessageInfo }) {
   );
 }
 
-export default function MessageList({ messages, friendReadCount }: MessageListProps) {
+/**
+ * A message's reactions: a chip for each emoji with how many reacted, and a
+ * button that opens the emoji to pick from. Clicking a chip adds or removes
+ * the user's own reaction, which is highlighted.
+ */
+function Reactions({
+  message,
+  onReact,
+}: {
+  message: MessageInfo;
+  onReact: (emoji: ReactionEmoji) => void;
+}) {
+  const { user } = useLoginContext();
+  const [picking, setPicking] = useState(false);
+  const reactions = message.reactions ?? [];
+
+  return (
+    <div className="chatReactions">
+      {reactions.map(({ emoji, users }) => {
+        const mine = users.some(({ username }) => username === user.username);
+        const names = users
+          .map(({ username, display }) => (username === user.username ? "You" : display))
+          .join(", ");
+        return (
+          <button
+            key={emoji}
+            type="button"
+            className={`reactionChip${mine ? " mine" : ""}`}
+            aria-pressed={mine}
+            aria-label={`${emoji} ${users.length}: ${names}`}
+            title={names}
+            onClick={() => onReact(emoji)}
+          >
+            {emoji} {users.length}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        className="reactionAdd"
+        aria-label="Add a reaction"
+        aria-expanded={picking}
+        onClick={() => setPicking(!picking)}
+      >
+        ☺+
+      </button>
+      {picking && (
+        <div className="reactionPicker" role="group" aria-label="Pick a reaction">
+          {REACTION_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`React with ${emoji}`}
+              onClick={() => {
+                onReact(emoji);
+                setPicking(false);
+              }}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function MessageList({ messages, friendReadCount, onReact }: MessageListProps) {
   const { user } = useLoginContext();
   const chatWindowRef = useRef<HTMLDivElement | null>(null);
   const messageTime = useMessageTime();
@@ -93,7 +166,7 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
   useEffect(() => {
     if (!chatWindowRef.current) return;
     chatWindowRef.current.scrollTop = chatWindowRef.current.scrollHeight;
-  }, [messages]);
+  }, [messages.length]);
 
   return (
     <div className="chatWindow" ref={chatWindowRef}>
@@ -117,6 +190,12 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
                   {messageTime(message.createdAt)}
                 </div>
                 <MessageContent message={message} />
+                {onReact && (
+                  <Reactions
+                    message={message}
+                    onReact={(emoji) => onReact(message.messageId, emoji)}
+                  />
+                )}
                 {friendReadCount !== undefined && index === lastMineIndex && (
                   <div className="chatStatus">{friendReadCount > index ? "Read" : "Sent"}</div>
                 )}
@@ -131,6 +210,12 @@ export default function MessageList({ messages, friendReadCount }: MessageListPr
                 {messageTime(message.createdAt)}
               </div>
               <MessageContent message={message} />
+              {onReact && (
+                <Reactions
+                  message={message}
+                  onReact={(emoji) => onReact(message.messageId, emoji)}
+                />
+              )}
             </div>
           );
         })}

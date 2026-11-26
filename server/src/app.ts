@@ -149,6 +149,7 @@ io.on("connection", (socket) => {
   socket.on("chatSendMessage", chat.socketSendMessage(socket, io));
   socket.on("userSubscribe", chat.socketUserSubscribe(socket, io));
   socket.on("chatRead", chat.socketChatRead(socket, io));
+  socket.on("chatReact", chat.socketReact(socket, io));
 
   socket.on("gameJoinAsPlayer", game.socketJoinAsPlayer(socket, io));
   socket.on("gameSelectCharacter", game.socketSelectCharacter(socket, io));

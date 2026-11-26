@@ -8,6 +8,7 @@ import type {
   OutcomeCounts,
   ParticipantStatus,
   ProfileCustomization,
+  ReactionEmoji,
   TournamentFormat,
   TournamentScheduledRound,
   XpSource,
@@ -105,6 +106,8 @@ export interface GameRecord {
  * - `automated`: the app posted it on the sender's behalf
  * - `tournamentSpot`: for an automated offer of a tournament spot to a
  *   waitlisted player, which spot and which player
+ * - `reactions`: for each emoji, the user ids of the players who reacted with
+ *   it, in the order they reacted; an emoji nobody uses is left out
  */
 export interface MessageRecord {
   text: string;
@@ -112,6 +115,7 @@ export interface MessageRecord {
   createdAt: DateISO;
   automated?: boolean;
   tournamentSpot?: { tournamentId: RecordId; requestId: string; forUserId: RecordId };
+  reactions?: Partial<Record<ReactionEmoji, RecordId[]>>; // References User records
 }
 
 /**

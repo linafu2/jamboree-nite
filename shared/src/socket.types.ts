@@ -1,11 +1,12 @@
 import {
   type ChatInfo,
+  type ChatMessageUpdatedPayload,
   type ChatNewMessagePayload,
   type ChatUserJoinedPayload,
   type ChatUserLeftPayload,
   type ChatReadUpdatePayload,
 } from "./chat.types.ts";
-import { type NewMessagePayload } from "./message.types.ts";
+import { type NewMessagePayload, type ReactionPayload } from "./message.types.ts";
 import { type WithAuth } from "./auth.types.ts";
 import {
   type GameMakeMovePayload,
@@ -29,6 +30,8 @@ export interface ClientToServerEvents {
   chatJoin: (payload: WithAuth<string>) => void;
   chatLeave: (payload: WithAuth<string>) => void;
   chatSendMessage: (payload: WithAuth<NewMessagePayload>) => void;
+  chatRead: (payload: WithAuth<string>) => void;
+  chatReact: (payload: WithAuth<ReactionPayload>) => void;
   gameJoinAsPlayer: (payload: WithAuth<string>) => void;
   gameSelectCharacter: (
     payload: WithAuth<GameSelectCharacterPayload>,
@@ -41,7 +44,6 @@ export interface ClientToServerEvents {
   gameStart: (payload: WithAuth<string>) => void;
   gameWatch: (payload: WithAuth<string>) => void;
   userSubscribe: (payload: WithAuth<null>) => void;
-  chatRead: (payload: WithAuth<string>) => void;
   tournamentWatch: (payload: WithAuth<string>) => void;
   tournamentUnwatch: (payload: WithAuth<string>) => void;
 }
@@ -52,6 +54,8 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   chatJoined: (payload: ChatInfo) => void;
   chatNewMessage: (payload: ChatNewMessagePayload) => void;
+  chatReadUpdate: (payload: ChatReadUpdatePayload) => void;
+  chatMessageUpdated: (payload: ChatMessageUpdatedPayload) => void;
   chatUserJoined: (payload: ChatUserJoinedPayload) => void;
   chatUserLeft: (payload: ChatUserLeftPayload) => void;
   gamePlayersUpdated: (payload: SafeUserInfo[]) => void;
@@ -59,7 +63,6 @@ export interface ServerToClientEvents {
   gameStateUpdated: (payload: TaggedGameView & { forPlayer: boolean }) => void;
   gameWatched: (payload: GamePlayInfo) => void;
   conversationUpdated: (payload: { chatId: string }) => void;
-  chatReadUpdate: (payload: ChatReadUpdatePayload) => void;
   notificationNew: (payload: NotificationInfo) => void;
   tournamentUpdated: (payload: TournamentInfo) => void;
   tournamentGameUpdated: (payload: { tournamentId: string; game: TournamentGamePreview }) => void;
