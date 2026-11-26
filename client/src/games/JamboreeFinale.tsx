@@ -5,6 +5,7 @@ import {
   type BoardGameView,
 } from "@gamenite/shared";
 import { jamboreeCharacterColors } from "./jamboreeCharacterColors.ts";
+import { jamboreeCharacterImages } from "./jamboreeCharacterImages.ts";
 import "./JamboreeFinale.css";
 
 const categoryLabels: Record<BoardGameBonusCategory, string> = {
@@ -101,14 +102,14 @@ export default function JamboreeFinale({
               className={stage === "podium" && order < champions.length ? "is-champion" : undefined}
             >
               <span className="jamboreeFinaleRank">{rank}</span>
-              <span
+              <img
                 className="jamboreePlayerMarker"
+                src={jamboreeCharacterImages[view.players[player.index].characterId]}
+                alt=""
                 style={{
                   backgroundColor: jamboreeCharacterColors[view.players[player.index].characterId],
                 }}
-              >
-                {player.index + 1}
-              </span>
+              />
               <strong>{getPlayerName(player.index)}</strong>
               <span>
                 <span className="jamboreeStarIcon">★</span> {player.stars}{" "}

@@ -82,18 +82,86 @@ Writing the same activity twice replaces it, so nothing is double counted.
   stored.
 - An achievement unlocks the first time progress reaches its target.
   `unlockedAt` is then fixed and is not cleared if progress later drops.
-- `customization.service.ts` works out the titles, badges and showcase items
-  an unlocked achievement allows (`eligible`), and the profile never reports a
-  customization outside of that list.
+- `customization.service.ts` works out the titles, badges, showcase items and
+  decorations an unlocked achievement allows (`eligible`), and the profile
+  never reports a customization outside of that list. Themes and banners are
+  not in it, because they are open to everyone.
+
+### XP and levels
+
+Players earn **XP** for what they do, and levels come from their total XP.
+
+- **The amounts** are in one file, `shared/src/xp.catalog.ts`:
+
+  | What                                         | XP                                 |
+  | -------------------------------------------- | ---------------------------------- |
+  | Finish a game: win / draw / loss             | 50 / 30 / 20                       |
+  | Unlock an achievement (`achievementXpTable`) | 50 to 250, each has its own amount |
+  | Win a tournament                             | 300                                |
+  | Take part in a tournament, not winning       | 75                                 |
+
+  Every achievement has to have an amount there (a shared test checks it), so
+  adding an achievement means choosing what it is worth.
+
+- **The curve** is a pure function in `shared/src/xp.types.ts`. `levelFromXp`
+  gives the level, the XP earned into it, the XP the level takes, and the XP
+  left to the next one. Level 1 to 2 takes 100 XP and each level takes 25 more
+  than the one before (125, 150, ...), so level 2 starts at 100 XP, level 3 at
+  225 and level 6 at 750. Levels are never stored, so changing the constants
+  changes everyone's level together.
+- **Awards are stored** as one record per player per thing in the `xpAward`
+  repo, keyed `source:sourceId:userId` (`xp.service.ts`). The key is why
+  nothing is paid twice: awarding the same game, achievement or tournament to
+  a player again finds the record and changes nothing, and an earlier award
+  keeps its amount even if the catalog changes. A player's XP is the total of
+  their records, so it can be rebuilt from the games, achievements and
+  tournaments that gave it.
+- **Where awards are made**, reusing the places that already record things:
+  - `recordFinishedGame` (`game.service.ts`) awards each player for the
+    finished game, then for any achievement it unlocked. So games recorded
+    late by `recordUnrecordedGames` are awarded too.
+  - `recordAchievementProgress` (`achievement.service.ts`) awards when an
+    achievement that another feature reports (friends, tournament wins, theme
+    changes) unlocks. Achievements from statistics are awarded by
+    `awardUnlockedAchievementXp` (`xpSync.service.ts`), which finds the ones a
+    player has unlocked.
+  - `completeScheduledRound` (`tournamentRound.service.ts`) awards when the
+    last round finishes: the winner the win amount, and every other player who
+    held a slot at the end the participation amount. AI bots earn nothing.
+    Nothing is awarded for the tournament if awarding fails; the result is
+    still saved.
+  - `awardAllMissingXp` runs when the server starts and when the example data
+    is reset. It awards anything a player is owed for games and achievements
+    that was not awarded yet, which is how players who were already playing
+    before XP existed get theirs, and it is safe to run any number of times.
+- **The profile API** returns `level` (a `LevelInfo`: `xp`, `level`,
+  `xpIntoLevel`, `xpForNextLevel`, `xpToNextLevel` and `progress`) and sets
+  `statistics.xp` to the same total. A player with no XP is level 1 with
+  `xp: 0` and `progress: 0`.
+- Not done yet: nothing records `tournamentWins` for the Winner achievement,
+  so winning a tournament gives the tournament's XP but does not unlock Winner
+  (and its XP) until that feature calls `incrementAchievementProgress`.
 
 ### Profile and validation (3.1, 3.2)
 
-- `profile.service.ts` builds the profile page: details, statistics,
-  achievements, the five most recent activities, and `eligible`.
+- `profile.service.ts` builds the profile page: details, statistics, level and
+  XP, achievements, the five most recent activities, and `eligible`.
 - Profile updates are validated before anything is saved, and a rejected
   update saves nothing. The rules are in the root README and in
   `shared/README.md`. Changes to one user's profile are applied one at a time
   so that two saves at once keep both.
+- A profile's appearance is its theme, banner, and decorations. Saving
+  replaces the whole list of decorations, keeps what is not mentioned, and
+  removes the banner or theme when given `null`. Themes and banners are open
+  to every player, but a decoration has to be unlocked: the controller refuses
+  a locked one with a 400 that names the achievement (`findLockedDecoration`),
+  and the profile page never shows a saved one that is not unlocked. Only a
+  theme change counts toward the Customizer achievement.
+- The achievement showcase is a list of achievement ids, saved in order, that
+  replaces the old one. The controller refuses an achievement that is not
+  unlocked with a 400 that names it (`findLockedShowcase`), and the profile
+  page never shows a saved one that is not unlocked. Changing it does not
+  count toward Customizer.
 - Display names are changed through `/api/user/:username`.
 
 ### Activity history, detail view, and charts (3.5)
@@ -182,6 +250,7 @@ and an unknown username or user gets 404.
 | Activity recording      | `service/activityRecording.spec.ts`                                                                                                               |
 | Statistics              | `service/statistics.service.spec.ts`                                                                                                              |
 | Achievements            | `service/achievement.service.spec.ts`, `service/customization.service.spec.ts`                                                                    |
+| XP and levels           | `service/xp.service.spec.ts`, `xp.api.spec.ts` (and `shared/src/xp.*.spec.ts` for the amounts and the curve)                                      |
 | One game updates it all | `service/matchIntegration.spec.ts` plays real games and checks statistics, achievements and eligible items together                               |
 | Profile and validation  | `profile.api.spec.ts`, `profileValidation.api.spec.ts`, `service/profile.service.spec.ts`                                                         |
 | History                 | `history.api.spec.ts`, `service/history.service.spec.ts`                                                                                          |

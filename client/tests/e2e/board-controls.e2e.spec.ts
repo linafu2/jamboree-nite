@@ -631,7 +631,7 @@ for (const [phase, positions, delta] of [
     const settledMarker = page
       .locator(".jamboreeSpace")
       .nth(Number(positions[2]))
-      .locator(".jamboreePlayerMarker", { hasText: "1" });
+      .locator('.jamboreePlayerMarker[data-player-number="1"]');
     await expect(settledMarker).toHaveCSS("animation-name", "none");
     await expect(settledMarker).toHaveCSS("opacity", "1");
     await expect(page.locator(".jamboreeStarLocation")).toHaveCount(1);

@@ -56,10 +56,11 @@
 }
 
 .jamboreeCharacterOption {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
-  min-height: 3rem;
+  min-height: 4rem;
   padding: 0.5rem;
   border: 2px solid #b1d5bc;
   border-radius: 0.5rem;
@@ -82,12 +83,20 @@
 }
 
 .jamboreeCharacterOption small {
-  margin-left: auto;
+  grid-column: 2;
+  min-width: 0;
+  line-height: 1.2;
 }
 
-.jamboreeCharacterSwatch {
-  flex: 0 0 1.25rem;
-  height: 1.25rem;
-  border: 1px solid #555;
-  border-radius: 50%;
+.jamboreeCharacterLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jamboreeCharacterImage {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
 }

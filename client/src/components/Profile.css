@@ -1,36 +1,24 @@
 /* Styles shared by the profile overview and edit pages */
 
-/* Themes: a theme sets the accent color that the profile's highlights use.
-   The default look has no data-profile-theme, so it uses the fallbacks. */
-[data-profile-theme="ocean"] {
-  --profile-accent: oklch(0.55 0.12 230);
-  --profile-tint: oklch(0.95 0.03 230);
-}
-
-[data-profile-theme="forest"] {
-  --profile-accent: oklch(0.5 0.12 150);
-  --profile-tint: oklch(0.95 0.03 150);
-}
-
-[data-profile-theme="sunset"] {
-  --profile-accent: oklch(0.62 0.17 45);
-  --profile-tint: oklch(0.96 0.04 60);
-}
-
-[data-profile-theme="midnight"] {
-  --profile-accent: oklch(0.4 0.14 280);
-  --profile-tint: oklch(0.93 0.03 280);
-}
+/* Themes (neon, kawaii, sketchbook, arcade, cottagecore, and academia) are in ProfileThemes.css.
+   The default look has no data-profile-theme, so it uses the fallbacks given in the rules. */
 
 .profileHeader {
-  padding: 0.75rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-left: 0.35rem solid var(--profile-accent, transparent);
   border-radius: 0.25rem;
   background-color: var(--profile-tint, transparent);
+}
+
+.profileHeaderBody {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: 1rem;
+  padding: 0.75rem;
 }
 
 .avatar {
@@ -69,6 +57,16 @@
 .statValue {
   font-size: 1.5rem;
   font-weight: 600;
+}
+
+.levelSummary .tightSection {
+  gap: 0.25rem;
+}
+
+.levelBar {
+  width: 100%;
+  max-width: 24rem;
+  height: 0.9rem;
 }
 
 .plainList {
@@ -163,4 +161,27 @@ button.primary:disabled {
   color: oklch(0.9 0 0);
   background-color: oklch(0.75 0 0);
   cursor: not-allowed;
+}
+
+/* The showcase: the achievements a player has chosen to feature */
+.showcaseGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.showcaseTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+  background-color: var(--profile-tint, var(--gray-background));
+  text-align: center;
+}
+
+.showcaseIcon {
+  font-size: 2rem;
 }

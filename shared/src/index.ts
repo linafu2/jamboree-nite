@@ -7,6 +7,7 @@ export interface ErrorMsg {
   error: string;
 }
 export * from "./achievement.catalog.ts";
+export * from "./appearance.catalog.ts";
 export * from "./achievement.types.ts";
 export * from "./activity.types.ts";
 export * from "./auth.types.ts";
@@ -26,3 +27,5 @@ export * from "./friends.types.ts";
 export * from "./conversation.types.ts";
 export * from "./notification.types.ts";
 export * from "./presence.types.ts";
+export * from "./xp.catalog.ts";
+export * from "./xp.types.ts";

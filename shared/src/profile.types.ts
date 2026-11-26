@@ -1,16 +1,51 @@
 import { z } from "zod";
+import { ACHIEVEMENT_CATALOG } from "./achievement.catalog.ts";
 import { type AchievementStatus, type EligibleCustomization } from "./achievement.types.ts";
 import { type ActivityInfo } from "./activity.types.ts";
 import { type StatisticsInfo } from "./statistics.types.ts";
 import { type SafeUserInfo } from "./user.types.ts";
+import { type LevelInfo } from "./xp.types.ts";
 
 export const MAX_BIO_LENGTH = 300;
 export const MAX_AVATAR_URL_LENGTH = 2048;
-export const MAX_SHOWCASED_ACHIEVEMENTS = 5;
+/** The most achievements a profile can feature in its showcase, so it stays a short list of highlights */
+export const MAX_SHOWCASED_ACHIEVEMENTS = 3;
 
-/** The profile themes a player can choose from. Having no theme is the default look. */
-export const PROFILE_THEMES = ["ocean", "forest", "sunset", "midnight"] as const;
+/**
+ * The profile themes a player can choose from. Having no theme is the default look.
+ * Each one is a whole aesthetic: it changes the profile's fonts, surfaces, borders, glow,
+ * buttons, and charts, not only its colors.
+ */
+export const PROFILE_THEMES = [
+  "neon",
+  "kawaii",
+  "sketchbook",
+  "arcade",
+  "cottagecore",
+  "academia",
+] as const;
 export type ProfileTheme = (typeof PROFILE_THEMES)[number];
+
+/** The banners a player can choose from. Having no banner is the default look. */
+export const PROFILE_BANNERS = ["stars", "waves", "pines", "dunes", "synthwave", "clouds"] as const;
+export type ProfileBanner = (typeof PROFILE_BANNERS)[number];
+
+/** The decorative elements a player can show on their profile. Having none is the default look. */
+export const PROFILE_DECORATIONS = [
+  "confetti",
+  "sparkles",
+  "snowfall",
+  "bubbles",
+  "hearts",
+  "petals",
+] as const;
+export type ProfileDecoration = (typeof PROFILE_DECORATIONS)[number];
+
+/**
+ * The most decorations a profile can show at once, so a profile never gets too busy. A
+ * decoration also has to be unlocked: each one is the reward for an achievement.
+ */
+export const MAX_PROFILE_DECORATIONS = 2;
 
 /**
  * Which items a player has chosen to show on their profile. Each item has to
@@ -50,7 +85,8 @@ export interface ProfileDetails {
  * Everything shown on a player's profile page.
  * - `user`: who the profile belongs to
  * - `details`: their bio, avatar, and customization
- * - `statistics`: their statistics summary
+ * - `statistics`: their statistics summary (its `xp` is their total XP)
+ * - `level`: their level and progress toward the next one, from their total XP
  * - `achievements`: the full catalog with their progress on each
  * - `eligible`: the titles, badges, and showcase items their unlocked achievements
  * let them show. `details.customization` never contains anything that is not in here
@@ -60,6 +96,7 @@ export interface ProfileInfo {
   user: SafeUserInfo;
   details: ProfileDetails;
   statistics: StatisticsInfo;
+  level: LevelInfo;
   achievements: AchievementStatus[];
   eligible: EligibleCustomization;
   recentActivity: ActivityInfo[];
@@ -138,9 +175,41 @@ export const zAvatarUrl = z
   });
 
 /**
+ * The decorations to show, as they will be saved: each one is a known decoration, a
+ * repeated one is dropped, and there are at most `MAX_PROFILE_DECORATIONS`. The empty
+ * list removes every decoration.
+ */
+export const zDecorations = z
+  .array(z.enum(PROFILE_DECORATIONS, { error: "Unknown decoration" }))
+  .transform((decorations) => [...new Set(decorations)])
+  .refine((decorations) => decorations.length <= MAX_PROFILE_DECORATIONS, {
+    message: `Choose at most ${MAX_PROFILE_DECORATIONS} decorations`,
+  });
+
+/**
+ * The achievements to feature in the showcase, as they will be saved: each is an achievement
+ * that exists, a repeated one is dropped, and there are at most `MAX_SHOWCASED_ACHIEVEMENTS`.
+ * The order is the order they are shown in. The empty list removes the showcase. Whether the
+ * player has unlocked them is checked by the server, since it depends on their progress.
+ */
+export const zShowcase = z
+  .array(z.string())
+  .transform((ids) => [...new Set(ids)])
+  .refine(
+    (ids) => ids.every((id) => ACHIEVEMENT_CATALOG.some((achievement) => achievement.id === id)),
+    {
+      message: "Unknown achievement",
+    },
+  )
+  .refine((ids) => ids.length <= MAX_SHOWCASED_ACHIEVEMENTS, {
+    message: `Choose at most ${MAX_SHOWCASED_ACHIEVEMENTS} achievements to showcase`,
+  });
+
+/**
  * Represents allowed updates to a profile. Absent fields are left unchanged,
- * a `null` avatar removes the avatar, and a `null` theme goes back to the
- * default theme. Fields that are not listed are rejected, so a misspelled
+ * a `null` avatar removes the avatar, a `null` theme goes back to the default
+ * theme, and a `null` banner removes the banner. `decorations` replaces the whole list
+ * of decorations, and `showcase` replaces the whole showcase, in the order given. Fields that are not listed are rejected, so a misspelled
  * field is an error instead of being ignored. The display name is changed
  * with `UserUpdateRequest`.
  */
@@ -149,6 +218,9 @@ export const zProfileUpdateRequest = z.strictObject({
   bio: zBio.optional(),
   avatar: zAvatarUrl.nullable().optional(),
   theme: z.enum(PROFILE_THEMES, { error: "Unknown theme" }).nullable().optional(),
+  banner: z.enum(PROFILE_BANNERS, { error: "Unknown banner" }).nullable().optional(),
+  decorations: zDecorations.optional(),
+  showcase: zShowcase.optional(),
 });
 
 /**

@@ -10,6 +10,7 @@ import {
 } from "@gamenite/shared";
 import type { AchievementProgressRecord } from "../models.ts";
 import { AchievementProgressRepo } from "../repository.ts";
+import { awardAchievementXp } from "./xp.service.ts";
 import {
   applyActivity,
   byCompletionTime,
@@ -131,7 +132,8 @@ export async function getRecordedProgress(userId: string): Promise<AchievementPr
  * later goes down, for example if a friend is removed.
  *
  * Features call this when something happens: the friends feature with the
- * number of friends the player now has, and so on.
+ * number of friends the player now has, and so on. Unlocking the achievement
+ * also awards the player its XP (see `achievementXpTable`), once.
  *
  * @param userId - Valid user id
  * @param achievementId - The id of an achievement in the catalog
@@ -160,6 +162,8 @@ export async function recordAchievementProgress(
     progress,
     ...(unlockedAt === undefined ? {} : { unlockedAt }),
   });
+  // Unlocking is what earns the XP, and the award is only made once per achievement
+  if (newlyUnlocked) await awardAchievementXp(userId, achievementId, at);
   return newlyUnlocked;
 }
 

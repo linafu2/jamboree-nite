@@ -98,110 +98,118 @@ export default function ActivityHistory() {
 
   return (
     <div className="content" data-profile-theme={profile.details.customization.theme}>
-      <div className="spacedSection">
+      <section className="spacedSection">
         <h2>Activity history for {profile.user.display}</h2>
         <NavLink to={`/profile/${profile.user.username}`}>Back to profile</NavLink>
-      </div>
-      <div className="chartControls" role="group" aria-label="Filter and sort activities">
-        <label>
-          Game
-          <select aria-label="Game" value={game} onChange={(e) => update({ game: e.target.value })}>
-            <option value="">All games</option>
-            {GAMES.map((option) => (
-              <option key={option} value={option}>
-                {gameNames[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Result
-          <select
-            aria-label="Result"
-            value={outcome}
-            onChange={(e) => update({ outcome: e.target.value })}
-          >
-            <option value="">Any result</option>
-            {OUTCOMES.map((option) => (
-              <option key={option} value={option}>
-                {outcomeLabels[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Opponent
-          <input
-            aria-label="Opponent"
-            type="text"
-            maxLength={50}
-            placeholder="Name or username"
-            value={opponent}
-            onChange={(e) => update({ opponent: e.target.value })}
+      </section>
+      <section className="spacedSection">
+        <div className="chartControls" role="group" aria-label="Filter and sort activities">
+          <label>
+            Game
+            <select
+              aria-label="Game"
+              value={game}
+              onChange={(e) => update({ game: e.target.value })}
+            >
+              <option value="">All games</option>
+              {GAMES.map((option) => (
+                <option key={option} value={option}>
+                  {gameNames[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Result
+            <select
+              aria-label="Result"
+              value={outcome}
+              onChange={(e) => update({ outcome: e.target.value })}
+            >
+              <option value="">Any result</option>
+              {OUTCOMES.map((option) => (
+                <option key={option} value={option}>
+                  {outcomeLabels[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Opponent
+            <input
+              aria-label="Opponent"
+              type="text"
+              maxLength={50}
+              placeholder="Name or username"
+              value={opponent}
+              onChange={(e) => update({ opponent: e.target.value })}
+            />
+          </label>
+          <label>
+            From
+            <input
+              aria-label="From date"
+              type="date"
+              value={from}
+              onChange={(e) => update({ from: e.target.value })}
+            />
+          </label>
+          <label>
+            To
+            <input
+              aria-label="To date"
+              type="date"
+              value={to}
+              onChange={(e) => update({ to: e.target.value })}
+            />
+          </label>
+          <label>
+            Sort by
+            <select
+              aria-label="Sort by"
+              value={sort}
+              onChange={(e) => update({ sort: e.target.value })}
+            >
+              {ACTIVITY_SORTS.map((option) => (
+                <option key={option} value={option}>
+                  {sortLabels[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Order
+            <select
+              aria-label="Order"
+              value={order}
+              onChange={(e) => update({ order: e.target.value })}
+            >
+              {SORT_ORDERS.map((option) => (
+                <option key={option} value={option}>
+                  {orderLabels[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {filtered && (
+            <button
+              onClick={() => update({ game: "", outcome: "", opponent: "", from: "", to: "" })}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        {from !== "" && to !== "" && from > to ? (
+          <p>The end date must not be before the start date.</p>
+        ) : (
+          <HistoryResults
+            username={profile.user.username}
+            query={query}
+            filtered={filtered}
+            onPage={(next) => update({ page: `${next}` })}
           />
-        </label>
-        <label>
-          From
-          <input
-            aria-label="From date"
-            type="date"
-            value={from}
-            onChange={(e) => update({ from: e.target.value })}
-          />
-        </label>
-        <label>
-          To
-          <input
-            aria-label="To date"
-            type="date"
-            value={to}
-            onChange={(e) => update({ to: e.target.value })}
-          />
-        </label>
-        <label>
-          Sort by
-          <select
-            aria-label="Sort by"
-            value={sort}
-            onChange={(e) => update({ sort: e.target.value })}
-          >
-            {ACTIVITY_SORTS.map((option) => (
-              <option key={option} value={option}>
-                {sortLabels[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Order
-          <select
-            aria-label="Order"
-            value={order}
-            onChange={(e) => update({ order: e.target.value })}
-          >
-            {SORT_ORDERS.map((option) => (
-              <option key={option} value={option}>
-                {orderLabels[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {filtered && (
-          <button onClick={() => update({ game: "", outcome: "", opponent: "", from: "", to: "" })}>
-            Clear filters
-          </button>
         )}
-      </div>
-      {from !== "" && to !== "" && from > to ? (
-        <p>The end date must not be before the start date.</p>
-      ) : (
-        <HistoryResults
-          username={profile.user.username}
-          query={query}
-          filtered={filtered}
-          onPage={(next) => update({ page: `${next}` })}
-        />
-      )}
+      </section>
     </div>
   );
 }

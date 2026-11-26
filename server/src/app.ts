@@ -77,6 +77,7 @@ app.use(
         .get("/:id", tournament.getById)
         .get("/:id/games", tournament.getGames)
         .get("/:id/leaderboard", tournament.getLeaderboard)
+        .get("/:id/schedule", tournament.getSchedule)
         .get("/:id/leaderboard/full", leaderboard.getTournament)
         .post("/:id/edit", tournament.postByIdEdit)
         .post("/:id/delete", tournament.postByIdDelete)
@@ -90,7 +91,11 @@ app.use(
         .post("/:id/leave-request/cancel", tournament.postLeaveRequestCancel)
         .post("/:id/leave-request/interest", tournament.postLeaveRequestInterest)
         .post("/:id/leave-request/elect", tournament.postLeaveRequestElect)
-        .post("/:id/leave-request/bot", tournament.postLeaveRequestBot),
+        .post("/:id/leave-request/bot", tournament.postLeaveRequestBot)
+        .post("/:id/schedule/start", tournament.postScheduleStart)
+        .post("/:id/schedule/result", tournament.postScheduleResult)
+        .post("/:id/schedule/abandon", tournament.postScheduleAbandon)
+        .post("/:id/schedule/complete-round", tournament.postScheduleCompleteRound),
     )
     .use(
       "/user",

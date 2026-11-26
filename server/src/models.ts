@@ -8,6 +8,9 @@ import type {
   OutcomeCounts,
   ParticipantStatus,
   ProfileCustomization,
+  TournamentFormat,
+  TournamentScheduledRound,
+  XpSource,
 } from "@gamenite/shared";
 
 /**
@@ -217,6 +220,27 @@ export interface AchievementProgressRecord {
 }
 
 /**
+ * Represents one award of XP to a player in the database. Stored under the key
+ * `${source}:${sourceId}:${userId}`, so each player is awarded for each thing at most once:
+ * awarding again finds the record and changes nothing. A player's XP is the total
+ * of their records, so it can always be rebuilt from the games, achievements and
+ * tournaments that gave it.
+ * - `userId`: the player who earned the XP
+ * - `source`: what kind of thing gave the XP
+ * - `sourceId`: which one: a game id, an achievement id, or a tournament id
+ * - `amount`: how much XP was awarded, as it was when the award was made
+ * - `awardedAt`: when the thing happened (when the game finished, the
+ *   achievement unlocked, or the tournament ended)
+ */
+export interface XpAwardRecord {
+  userId: RecordId; // References User records
+  source: XpSource;
+  sourceId: string; // References a Game, an AchievementDefinition, or a Tournament
+  amount: number;
+  awardedAt: DateISO;
+}
+
+/**
  * Represents a friend request (and, once accepted, a friendship) in the
  * database. Stored under the key `${userIdA}:${userIdB}` with the two ids
  * sorted, so there is at most one record per pair of users.
@@ -260,6 +284,10 @@ export interface FriendRequestRecord {
  *   cancelled or its spot is filled
  * - `editedAt`: when the tournament was last modified (if, indeed, it was)
  * - `date`: when the tournament will be hosted
+ * - `format`: how the rounds are organized; absent for tournaments that only
+ *   have the `roundRobin` and `bracket` flags (see `tournamentFormatOf`)
+ * - `rotations`: for a partial round robin, how many rotations it has
+ * - `schedule`: the tournament's rounds and results, once an organizer starts it
  */
 export interface TournamentRecord {
   tournamentName: string;
@@ -284,6 +312,41 @@ export interface TournamentRecord {
   leaveRequests?: TournamentLeaveRequestRecord[];
   editedAt?: DateISO;
   date: DateISO;
+  format?: TournamentFormat;
+  rotations?: number;
+  schedule?: TournamentScheduleRecord;
+}
+
+/**
+ * A tournament's schedule: who plays in which game of each round, and how
+ * each game ended. Contestants are identified by slot number, so a player who
+ * replaces another (or a bot that takes over) keeps the slot's games and
+ * standing.
+ * - `format`: the format it was scheduled for
+ * - `seed`: the seed it was shuffled with
+ * - `playersPerGame`: seats in each game
+ * - `slots`: who holds each slot now: a user id, or null for an AI bot
+ * - `roundRobinRounds`, `bracketRounds`: how many rounds of each kind it has
+ * - `rounds`: the rounds made so far (bracket rounds are made one at a time)
+ * - `bracketEntrants`: for a combination, the slots that advanced from the
+ *   round robin into the bracket
+ * - `startedAt`: when an organizer started it
+ * - `completedAt`: when its last round was completed
+ * - `winner`: the winning slot, once the tournament is over (null if no player
+ *   could win)
+ */
+export interface TournamentScheduleRecord {
+  format: TournamentFormat;
+  seed: number;
+  playersPerGame: number;
+  slots: (RecordId | null)[]; // References User records
+  roundRobinRounds: number;
+  bracketRounds: number;
+  rounds: TournamentScheduledRound[];
+  bracketEntrants?: number[];
+  startedAt: DateISO;
+  completedAt?: DateISO;
+  winner?: number | null;
 }
 
 /**

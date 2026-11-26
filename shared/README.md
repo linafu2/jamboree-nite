@@ -20,6 +20,7 @@ named for the feature.
 | Profile (3.1, 3.2)                       | `profile.types.ts`                               | `ProfileInfo` (what a profile page shows), `ProfileDetails`, `ProfileCustomization`, the profile update schema, and the rules for bios, avatar links and themes                                              |
 | Activity recording (3.3)                 | `activity.types.ts`                              | `ActivityInfo`, one finished game as one player sees it: outcome, metrics, opponents, start and finish time                                                                                                  |
 | Statistics (3.4)                         | `statistics.types.ts`                            | `OutcomeCounts` and `StatisticsInfo` (totals, per-game totals, win streaks, XP)                                                                                                                              |
+| XP and levels                            | `xp.catalog.ts`, `xp.types.ts`                   | The XP every action gives (`gameXp`, `achievementXpTable`, `tournamentXp`) and `levelFromXp`, which turns total XP into a level and progress to the next one                                                 |
 | Achievements (3.6)                       | `achievement.types.ts`, `achievement.catalog.ts` | The shape of an achievement, its condition and reward, a player's progress toward it, and the catalog of six achievements                                                                                    |
 | Activity history (3.5)                   | `activity.types.ts`                              | `ActivityHistoryQuery` (filters, sorting, paging) and `ActivityHistoryPage`                                                                                                                                  |
 | Charts and period comparison (3.5)       | `statistics.types.ts`                            | `TrendQuery` and `StatisticTrend` (a statistic over time), `ComparisonQuery` and `PeriodComparison` (two periods side by side), `ActivityMetricsInfo` (one activity's results next to the player's averages) |
@@ -39,11 +40,20 @@ user before they submit.
 - An avatar link is an `http://` or `https://` URL of at most
   `MAX_AVATAR_URL_LENGTH` (2048) characters, with no username or password in
   it.
-- The theme is one of `PROFILE_THEMES`: `ocean`, `forest`, `sunset`,
-  `midnight`.
+- The theme is one of `PROFILE_THEMES` (`neon`, `kawaii`, `sketchbook`,
+  `arcade`, `cottagecore`, `academia`). Each is a whole aesthetic, not only a
+  set of colors. The banner is one of `PROFILE_BANNERS` (`stars`, `waves`,
+  `pines`, `dunes`, `synthwave`, `clouds`). Decorations are chosen from
+  `PROFILE_DECORATIONS` (`confetti`, `sparkles`, `snowfall`, `bubbles`,
+  `hearts`, `petals`): a repeated one counts once, and at most
+  `MAX_PROFILE_DECORATIONS` (2) can be chosen. Each decoration is the reward
+  of exactly one achievement (`reward.decoration` in the catalog), so it has
+  to be unlocked before it can be shown. `appearance.catalog.ts` gives each
+  option the name and description shown in the picker.
 - `zProfileUpdateRequest` is a strict object, so any field besides `bio`,
-  `avatar`, and `theme` is rejected. `describeProfileUpdateError` turns a
-  validation failure into the message shown to the user.
+  `avatar`, `theme`, `banner`, and `decorations` is rejected.
+  `describeProfileUpdateError` turns a validation failure into the message
+  shown to the user.
 - A display name belongs to `SafeUserInfo` (`user.types.ts`), not to the
   profile.
 
@@ -58,11 +68,17 @@ an optional reward) plus a per-player progress record.
   `tournamentWins` and `themeChanges` are reported by the feature they belong
   to.
 - The catalog in `achievement.catalog.ts` is code, not data. Ids are stable
-  and never reused. Adding an achievement means adding one definition there.
+  and never reused. Adding an achievement means adding one definition there,
+  and its XP in `achievementXpTable` (`xp.catalog.spec.ts` fails without it).
   `achievement.catalog.spec.ts` checks that the ids are unique and every
   definition is valid.
-- `EligibleCustomization` lists the titles, badges and showcase items a player
-  has unlocked.
+- `zShowcase` checks the achievements chosen for the showcase: each must be in
+  the catalog, a repeated one counts once, the order is kept, and at most
+  `MAX_SHOWCASED_ACHIEVEMENTS` (3) are allowed. Whether they are unlocked is
+  checked by the server.
+- `EligibleCustomization` lists the titles, badges, showcase items and
+  decorations a player has unlocked. An achievement's `reward` can give a
+  `title`, a `badge`, and a `decoration`.
 
 ### Statistics and charts
 

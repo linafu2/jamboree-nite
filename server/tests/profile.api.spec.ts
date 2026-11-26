@@ -8,7 +8,7 @@ import {
   type ProfileInfo,
 } from "@gamenite/shared";
 import { app } from "../src/app.ts";
-import { ActivityRepo } from "../src/repository.ts";
+import { ActivityRepo, ProfileRepo } from "../src/repository.ts";
 import { activityKey } from "../src/services/activity.service.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 
@@ -233,7 +233,7 @@ describe("POST /api/profile/:username", () => {
       { avatar: "javascript:alert(1)" },
       { avatar: "not a link" },
       { avatar: 3 },
-      { theme: "neon" },
+      { theme: "plaid" },
       { theme: 3 },
     ];
     for (const payload of bad) {
@@ -313,17 +313,17 @@ describe("POST /api/profile/:username", () => {
   it("should set a theme, keep it when other things change, and go back to the default with null", async () => {
     response = await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "ocean" } });
+      .send({ auth: auth3, payload: { theme: "neon" } });
     expect(response.status).toBe(200);
-    expect(response.body.customization.theme).toBe("ocean");
+    expect(response.body.customization.theme).toBe("neon");
 
     response = await supertest(app)
       .post("/api/profile/user3")
       .send({ auth: auth3, payload: { bio: "Hello" } });
-    expect(response.body).toMatchObject({ bio: "Hello", customization: { theme: "ocean" } });
+    expect(response.body).toMatchObject({ bio: "Hello", customization: { theme: "neon" } });
 
     response = await supertest(app).get("/api/profile/user3");
-    expect(response.body.details.customization.theme).toBe("ocean");
+    expect(response.body.details.customization.theme).toBe("neon");
 
     response = await supertest(app)
       .post("/api/profile/user3")
@@ -341,7 +341,7 @@ describe("POST /api/profile/:username", () => {
 
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "forest" } });
+      .send({ auth: auth3, payload: { theme: "kawaii" } });
 
     response = await supertest(app).get("/api/profile/user3");
     const customizer = progressById(response.body as ProfileInfo)["customizer"];
@@ -353,13 +353,13 @@ describe("POST /api/profile/:username", () => {
   it("should unlock Customizer only once, keeping the first unlock time", async () => {
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "forest" } });
+      .send({ auth: auth3, payload: { theme: "kawaii" } });
     response = await supertest(app).get("/api/profile/user3");
     const first = progressById(response.body as ProfileInfo)["customizer"].unlockedAt;
 
     await supertest(app)
       .post("/api/profile/user3")
-      .send({ auth: auth3, payload: { theme: "sunset" } });
+      .send({ auth: auth3, payload: { theme: "sketchbook" } });
     response = await supertest(app).get("/api/profile/user3");
     expect(progressById(response.body as ProfileInfo)["customizer"]).toMatchObject({
       progress: 2,
@@ -379,11 +379,11 @@ describe("POST /api/profile/:username", () => {
     await theme({ theme: null });
     expect(await customizerProgress()).toBe(0);
 
-    await theme({ theme: "midnight" });
+    await theme({ theme: "arcade" });
     expect(await customizerProgress()).toBe(1);
 
     // Neither is saving the same theme again, or editing other things
-    await theme({ theme: "midnight", bio: "Same theme" });
+    await theme({ theme: "arcade", bio: "Same theme" });
     await theme({ bio: "Only the bio", avatar: "https://example.com/a.png" });
     expect(await customizerProgress()).toBe(1);
   });
@@ -400,5 +400,286 @@ describe("POST /api/profile/:username", () => {
     response = await supertest(app).get("/api/profile/user0");
     expect(response.body.user.display).toBe("Sir Games");
     expect(response.body.details.bio).toBe("Still here");
+  });
+});
+
+describe("POST /api/profile/:username appearance", () => {
+  // user0 has First Win (Confetti), Hot Streak (Sparkles), and Social Butterfly (Hearts), so those
+  // three decorations are unlocked. user3 has no achievements, so every decoration is locked
+  const post = (payload: object, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should set a theme, banner, and decorations in one request, and show them on the profile", async () => {
+    response = await post({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "hearts"],
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.customization).toMatchObject({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "hearts"],
+    });
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.customization).toMatchObject({
+      theme: "sketchbook",
+      banner: "stars",
+      decorations: ["confetti", "hearts"],
+    });
+  });
+
+  it("should keep each part when another changes, and remove one with null or an empty list", async () => {
+    await post({ theme: "neon", banner: "waves", decorations: ["sparkles"] });
+
+    response = await post({ banner: null });
+    expect(response.body.customization.banner).toBeUndefined();
+    expect(response.body.customization).toMatchObject({
+      theme: "neon",
+      decorations: ["sparkles"],
+    });
+
+    response = await post({ decorations: [] });
+    expect(response.body.customization.decorations).toStrictEqual([]);
+    expect(response.body.customization.theme).toBe("neon");
+  });
+
+  it("should return 400, and say why, for choices that do not exist", async () => {
+    response = await post({ banner: "rainbow" });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown banner");
+
+    response = await post({ decorations: ["fireworks"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown decoration");
+
+    response = await post({ decorations: ["confetti", "sparkles", "hearts"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Choose at most 2 decorations");
+
+    for (const payload of [{ banner: 3 }, { decorations: "confetti" }, { decorations: null }]) {
+      response = await post(payload);
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it("should save nothing when part of the update is rejected", async () => {
+    response = await post({ bio: "Should not stick", banner: "stars", decorations: ["nope"] });
+    expect(response.status).toBe(400);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.customization.banner).toBeUndefined();
+  });
+
+  it("should not let a player change someone else's appearance", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth3, payload: { banner: "stars" } });
+    expect(response.status).toBe(403);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.customization.banner).toBeUndefined();
+  });
+
+  it("should not unlock Customizer for a banner or decorations, only for a theme", async () => {
+    await post({ banner: "pines", decorations: ["sparkles"] });
+    response = await supertest(app).get("/api/profile/user0");
+    expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(0);
+
+    await post({ theme: "kawaii" });
+    response = await supertest(app).get("/api/profile/user0");
+    expect(progressById(response.body as ProfileInfo)["customizer"].progress).toBe(1);
+  });
+});
+
+describe("Decorations have to be unlocked", () => {
+  const post = (payload: object, auth = auth3) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should list the decorations a player has unlocked on their profile", async () => {
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.eligible.decorations).toStrictEqual([]);
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect([...response.body.eligible.decorations].sort()).toStrictEqual([
+      "confetti",
+      "hearts",
+      "sparkles",
+    ]);
+  });
+
+  it("should refuse a decoration that is still locked, and say which achievement unlocks it", async () => {
+    response = await post({ decorations: ["confetti"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "The Confetti decoration is locked. Unlock it with the First Win achievement.",
+    );
+
+    const locked: [string, string][] = [
+      ["sparkles", "Hot Streak"],
+      ["snowfall", "Veteran"],
+      ["hearts", "Social Butterfly"],
+      ["bubbles", "Winner"],
+      ["petals", "Customizer"],
+    ];
+    for (const [decoration, achievement] of locked) {
+      response = await post({ decorations: [decoration] });
+      expect(response.status, decoration).toBe(400);
+      expect(response.body.error, decoration).toContain(`${achievement} achievement`);
+    }
+  });
+
+  it("should refuse the whole update when only one of the decorations is locked", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({
+        auth: auth0,
+        payload: { bio: "Should not stick", decorations: ["confetti", "snowfall"] },
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain("Snowfall decoration is locked");
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.customization.decorations).toStrictEqual([]);
+  });
+
+  it("should allow removing decorations, and a banner or theme, with nothing unlocked", async () => {
+    response = await post({ decorations: [], banner: "stars", theme: "arcade" });
+    expect(response.status).toBe(200);
+  });
+
+  it("should unlock a decoration as soon as its achievement is unlocked", async () => {
+    response = await post({ decorations: ["petals"] });
+    expect(response.status).toBe(400);
+
+    // Changing the theme for the first time unlocks Customizer, which rewards Petals
+    response = await post({ theme: "neon" });
+    expect(response.status).toBe(200);
+
+    response = await post({ decorations: ["petals"] });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.decorations).toStrictEqual(["petals"]);
+  });
+
+  it("should not show a saved decoration that is not unlocked", async () => {
+    // Saved directly, like a profile from before decorations had to be earned
+    await ProfileRepo.set((await getUserByUsername("user3"))!.userId, {
+      bio: "",
+      customization: { badges: [], showcase: [], decorations: ["confetti", "snowfall"] },
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization.decorations).toStrictEqual([]);
+  });
+});
+
+describe("The achievement showcase", () => {
+  // user0 has unlocked First Win, Hot Streak, and Social Butterfly. user3 has unlocked nothing
+  const post = (payload: object, auth = auth0) =>
+    supertest(app).post(`/api/profile/${auth.username}`).send({ auth, payload });
+
+  it("should save the chosen achievements in order and show them on the profile", async () => {
+    response = await post({ showcase: ["social-butterfly", "first-win", "hot-streak"] });
+    expect(response.status).toBe(200);
+    expect(response.body.customization.showcase).toStrictEqual([
+      "social-butterfly",
+      "first-win",
+      "hot-streak",
+    ]);
+
+    // Anyone who looks at the profile sees the same showcase
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.customization.showcase).toStrictEqual([
+      "social-butterfly",
+      "first-win",
+      "hot-streak",
+    ]);
+  });
+
+  it("should change the order, shorten the showcase, and clear it", async () => {
+    await post({ showcase: ["first-win", "hot-streak"] });
+
+    response = await post({ showcase: ["hot-streak", "first-win"] });
+    expect(response.body.customization.showcase).toStrictEqual(["hot-streak", "first-win"]);
+
+    response = await post({ showcase: ["first-win"] });
+    expect(response.body.customization.showcase).toStrictEqual(["first-win"]);
+
+    response = await post({ showcase: [] });
+    expect(response.body.customization.showcase).toStrictEqual([]);
+  });
+
+  it("should keep the showcase when something else is saved", async () => {
+    await post({ showcase: ["first-win"] });
+    response = await post({ bio: "A new bio", banner: "stars" });
+    expect(response.body).toMatchObject({
+      bio: "A new bio",
+      customization: { showcase: ["first-win"], banner: "stars" },
+    });
+  });
+
+  it("should refuse an achievement that is still locked, and name it", async () => {
+    response = await post({ showcase: ["veteran"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("You haven't unlocked the Veteran achievement yet.");
+
+    response = await post({ showcase: ["first-win"] }, auth3);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("You haven't unlocked the First Win achievement yet.");
+  });
+
+  it("should refuse the whole update when only one of the achievements is locked", async () => {
+    response = await post({ bio: "Should not stick", showcase: ["first-win", "winner"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain("Winner achievement");
+
+    response = await supertest(app).get("/api/profile/user0");
+    expect(response.body.details.bio).toBe("Nim enthusiast and proud knight of games.");
+    expect(response.body.details.customization.showcase).toStrictEqual([]);
+  });
+
+  it("should return 400, and say why, for achievements that do not exist or too many", async () => {
+    response = await post({ showcase: ["legend"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Unknown achievement");
+
+    response = await post({ showcase: ["first-win", "hot-streak", "social-butterfly", "winner"] });
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Choose at most 3 achievements to showcase");
+
+    for (const payload of [{ showcase: "first-win" }, { showcase: null }, { showcase: [3] }]) {
+      response = await post(payload);
+      expect(response.status, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it("should not let a player change someone else's showcase", async () => {
+    response = await supertest(app)
+      .post("/api/profile/user0")
+      .send({ auth: auth3, payload: { showcase: [] } });
+    expect(response.status).toBe(403);
+  });
+
+  it("should unlock an achievement for the showcase as soon as it is earned", async () => {
+    response = await post({ showcase: ["customizer"] }, auth3);
+    expect(response.status).toBe(400);
+
+    await post({ theme: "neon" }, auth3);
+    response = await post({ showcase: ["customizer"] }, auth3);
+    expect(response.status).toBe(200);
+    expect(response.body.customization.showcase).toStrictEqual(["customizer"]);
+  });
+
+  it("should not show a saved achievement that is not unlocked", async () => {
+    await ProfileRepo.set((await getUserByUsername("user3"))!.userId, {
+      bio: "",
+      customization: { badges: [], decorations: [], showcase: ["first-win", "winner"] },
+    });
+
+    response = await supertest(app).get("/api/profile/user3");
+    expect(response.body.details.customization.showcase).toStrictEqual([]);
   });
 });

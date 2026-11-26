@@ -5,7 +5,7 @@ import useLoginContext from "../hooks/useLoginContext.ts";
 import GameDispatch from "../games/GameDispatch.tsx";
 import useSocketsForGame from "../hooks/useSocketsForGame.ts";
 import useTimeSince from "../hooks/useTimeSince.ts";
-import { jamboreeCharacterColors } from "../games/jamboreeCharacterColors.ts";
+import { jamboreeCharacterImages } from "../games/jamboreeCharacterImages.ts";
 
 /**
  * A game panel allows viewing the status and players of a live game
@@ -112,7 +112,7 @@ export default function GamePanel({
         }
       </div>
       {view ? (
-        <div className="gameFrame">
+        <div className={isJamboree ? "gameFrame jamboreeFrame" : "gameFrame"}>
           <GameDispatch
             gameId={gameId}
             userPlayerIndex={userPlayerIndex}
@@ -143,12 +143,14 @@ export default function GamePanel({
                   disabled={userPlayerIndex < 0 || taken || selectionPending}
                   onClick={() => selectCharacter(characterId)}
                 >
-                  <span
-                    className="jamboreeCharacterSwatch"
-                    style={{ backgroundColor: jamboreeCharacterColors[characterId] }}
-                    aria-hidden="true"
+                  <img
+                    className="jamboreeCharacterImage"
+                    src={jamboreeCharacterImages[characterId]}
+                    alt=""
                   />
-                  <span>{boardGameCharacterLabels[characterId]}</span>
+                  <span className="jamboreeCharacterLabel">
+                    {boardGameCharacterLabels[characterId]}
+                  </span>
                   {taken && <small>Taken</small>}
                   {selected && <small>Your choice</small>}
                 </button>

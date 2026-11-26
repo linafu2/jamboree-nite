@@ -50,7 +50,7 @@ async function expectMinigameFits(page: Page, selector: string) {
   expect(layout.clipped).toEqual([]);
 }
 
-test("character colors follow selections on the board and in all minigames", async ({ page }) => {
+test("character images follow selections on the board and in all minigames", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(async () => {
     const fixturePath = "/tests/e2e/fixtures/characterColors.tsx";
@@ -61,6 +61,7 @@ test("character colors follow selections on the board and in all minigames", asy
   });
   const colors = ["rgb(121, 80, 51)", "rgb(173, 69, 120)", "rgb(168, 50, 40)", "rgb(38, 124, 54)"];
   const labels = ["Toad", "Princess Peach", "Mario", "Luigi"];
+  const images = ["toad.png", "princesspeach.png", "mario.png", "luigi.png"];
   const board = page.getByRole("grid", { name: "24-space board" });
   await expect(board.locator(".jamboreePlayerMarker")).toHaveCount(4);
   const scoreboard = page.getByLabel("Player scores");
@@ -68,7 +69,10 @@ test("character colors follow selections on the board and in all minigames", asy
     const piece = board.locator(".jamboreePlayerMarker").nth(index);
     const card = scoreboard.locator(".jamboreeScore").nth(index);
     await expect(piece).toBeVisible();
-    await expect(piece).toHaveText(String(index + 1));
+    await expect(piece).toHaveAttribute("src", `/character-images/${images[index]}`);
+    await expect
+      .poll(() => piece.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
     await expect(piece).toHaveCSS("background-color", colors[index]);
     await expect(card.locator(".jamboreePlayerMarker")).toHaveCSS(
       "background-color",
@@ -79,18 +83,35 @@ test("character colors follow selections on the board and in all minigames", asy
     await expect(card.locator(".jamboreeStarIcon")).toHaveCSS("color", "rgb(187, 130, 21)");
     for (const kind of ["digging", "fishing", "lumber-tumble"]) {
       const scene = page.locator(`[data-scene="${kind}"]`);
-      await expect(scene.locator(".jamboreeSceneCharacterShirt").nth(index)).toHaveCSS(
-        "fill",
-        colors[index],
+      await expect(scene.locator(".jamboreeSceneCharacter image").nth(index)).toHaveAttribute(
+        "href",
+        `/character-images/${images[index]}`,
       );
       if (kind === "fishing") {
         await expect(scene.locator(`[data-cast-player="${index + 1}"] circle`)).toHaveCSS(
           "fill",
           colors[index],
         );
+        await expect(scene.locator(`[data-cast-player="${index + 1}"] image`)).toHaveAttribute(
+          "href",
+          `/character-images/${images[index]}`,
+        );
       }
     }
   }
+  const fishingScene = page.locator('[data-scene="fishing"] .jamboreeScene');
+  await expect(fishingScene.locator(".jamboreeFishingRod")).toHaveCount(4);
+  expect(
+    await fishingScene.evaluate((scene) => {
+      const lastRod = scene.querySelectorAll(".jamboreeFishingRod")[3];
+      const firstCharacter = scene.querySelector(".jamboreeSceneCharacter");
+      return !!(
+        lastRod &&
+        firstCharacter &&
+        lastRod.compareDocumentPosition(firstCharacter) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    }),
+  ).toBe(true);
 });
 
 test("each minigame scene fits and responds to its controls", async ({ page }) => {
@@ -939,6 +960,7 @@ test("the host can add bots that take server-controlled turns", async ({ browser
       ).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Start Game" })).toBeEnabled();
+    await page.getByRole("button", { name: "Mario" }).click();
     await page.getByRole("button", { name: "Start Game" }).click();
     await expect(page.getByText("Round 1 of 5")).toBeVisible();
     const board = page.getByRole("grid", { name: "24-space board" });
@@ -993,7 +1015,9 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     expect(Math.abs((await boardCard.boundingBox())!.width - boardCardWidth)).toBeLessThan(1);
     for (let index = 0; index < 4; index += 1) {
       const card = boardScores.locator(".jamboreeScore").nth(index);
-      await expect(card.locator(".jamboreePlayerMarker")).toHaveText(String(index + 1));
+      await expect(
+        card.locator(`.jamboreePlayerMarker[data-player-number="${index + 1}"]`),
+      ).toBeVisible();
       await expect(card.locator(".jamboreeCoinIcon")).toBeVisible();
       await expect(card.locator(".jamboreeStarIcon")).toBeVisible();
       await expect(card.locator(".jamboreeScoreCharacter")).toBeVisible();
