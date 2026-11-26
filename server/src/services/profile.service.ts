@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   PROFILE_THEMES,
+  levelFromXp,
   zAvatarUrl,
   zProfileCustomization,
   type ProfileDetails,
@@ -18,6 +19,7 @@ import { getUserByUsername } from "./auth.service.ts";
 import { eligibleCustomization, limitToEligible } from "./customization.service.ts";
 import { byCompletionTime, computeStatistics } from "./statistics.service.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
+import { getTotalXp } from "./xp.service.ts";
 
 /** How many activities are shown in the profile's recent activity section */
 const RECENT_ACTIVITY_COUNT = 5;
@@ -83,6 +85,7 @@ function inTurn<T>(userId: string, change: () => Promise<T>): Promise<T> {
 /**
  * Collects everything shown on a user's profile page. The statistics, achievements, and eligible
  * customization all come from the same activities, so a finished game changes all three together.
+ * Their total XP comes from the XP they were awarded, and their level from that XP.
  * The customization only contains items the player's unlocked achievements allow.
  *
  * @param username -  A username, which may or may not exist
@@ -96,11 +99,13 @@ export async function getProfileInfo(username: string): Promise<ProfileInfo | nu
   const achievements = evaluateAchievements(activities, await getRecordedProgress(user.userId));
   const eligible = eligibleCustomization(achievements);
   const details = await getProfileDetails(user.userId);
+  const xp = await getTotalXp(user.userId);
 
   return {
     user: await populateSafeUserInfo(user.userId),
     details: { ...details, customization: limitToEligible(details.customization, eligible) },
-    statistics: computeStatistics(activities),
+    statistics: { ...computeStatistics(activities), xp },
+    level: levelFromXp(xp),
     achievements,
     eligible,
     recentActivity: [...activities]

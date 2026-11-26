@@ -52,6 +52,13 @@ each of which has an empty state for a player with no activity:
 
 - `ProfileHeader`: avatar, display name, bio and join date. Only the signed-in
   user sees the **Edit Profile** button, on their own profile.
+- `LevelSummary`: the player's level and total XP as two tiles, and a progress
+  bar toward the next level with "190 / 200 XP · 10 XP to level 6". The bar is
+  a native `<progress>` with the label "Progress to level 6" and a text value,
+  so screen readers read it. A player with no XP sees level 1, an empty bar
+  and "No XP yet. Finish a game to earn your first XP." The data comes from
+  the profile's `level` (see "XP and levels" in `server/README.md` for how XP
+  is earned and the curve).
 - `StatisticsSummary`: overall and per-game wins, losses and draws, the win
   rate, and the best win streak, with a link to the charts page.
 - `AchievementSummary`: every achievement with a progress bar toward it and an
@@ -68,9 +75,12 @@ the player has not chosen any.
 The profile page picks up the player's chosen theme (`neon`, `kawaii`,
 `sketchbook`, `arcade`, `cottagecore`, or `academia`) through a
 `data-profile-theme` attribute and the CSS in `components/ProfileThemes.css`.
-`ProfileHeader` also draws the chosen banner as a strip across the top, and
-the chosen decorations over the header. A banner or decoration that this
-version of the app does not know is left out rather than breaking the page.
+`LevelSummary` is made from the cards, text and progress bar that every theme
+already styles, so it needs no theme of its own and follows each theme's
+colors and fonts. `ProfileHeader` also draws the chosen banner as a strip
+across the top, and the chosen decorations over the header. A banner or
+decoration that this version of the app does not know is left out rather than
+breaking the page.
 
 ### Edit profile (3.2)
 
@@ -248,6 +258,7 @@ tests can check exact numbers.
 | Feature                  | Test                                                 |
 | ------------------------ | ---------------------------------------------------- |
 | Profile and edit profile | `profile.e2e.spec.ts`                                |
+| Level and XP             | `level.e2e.spec.ts`                                  |
 | Charts and comparisons   | `statistics.e2e.spec.ts`, `chartDetails.e2e.spec.ts` |
 | Activity history         | `history.e2e.spec.ts`                                |
 | Chat inside a game       | `chat.e2e.spec.ts`                                   |

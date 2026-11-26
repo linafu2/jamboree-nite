@@ -59,6 +59,16 @@
   font-weight: 600;
 }
 
+.levelSummary .tightSection {
+  gap: 0.25rem;
+}
+
+.levelBar {
+  width: 100%;
+  max-width: 24rem;
+  height: 0.9rem;
+}
+
 .plainList {
   display: flex;
   flex-direction: column;
