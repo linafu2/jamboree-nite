@@ -336,7 +336,7 @@
     background-color: var(--profile-button);
     border-color: var(--profile-button);
   }
-  
+
   & .outcome-win {
     color: var(--profile-win);
   }
