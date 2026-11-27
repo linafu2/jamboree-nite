@@ -35,7 +35,9 @@ test.describe("Friend requests", () => {
 
     await alice.page.getByRole("tab", { name: /^Outgoing/ }).click();
     await expect(row(alice.page, bob.username)).toBeVisible();
-    await expect(row(alice.page, bob.username).getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(
+      row(alice.page, bob.username).getByRole("button", { name: "Cancel" }),
+    ).toBeVisible();
 
     await openFriends(bob.page);
     const incoming = bob.page.getByRole("tab", { name: /^Incoming/ });
@@ -50,7 +52,9 @@ test.describe("Friend requests", () => {
 
     await openFriends(alice.page);
     await expect(row(alice.page, bob.username)).toBeVisible();
-    await expect(row(alice.page, bob.username).getByRole("link", { name: "Message" })).toBeVisible();
+    await expect(
+      row(alice.page, bob.username).getByRole("link", { name: "Message" }),
+    ).toBeVisible();
     await expect(alice.page.getByRole("tab", { name: /^Outgoing/ })).toContainText("0");
   });
 
