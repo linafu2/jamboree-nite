@@ -1100,12 +1100,14 @@ export function buildSchedule(
   const rule = getRoundCountRule(format, playerCount, playersPerGame, options);
 
   const toRounds = (groups: RoundGroups[], phase: TournamentScheduledRound["phase"]) =>
-    groups.map((round, index): TournamentScheduledRound => ({
-      round: index + 1,
-      phase,
-      status: index === 0 ? "active" : "pending",
-      games: round.map((slots) => ({ slots })),
-    }));
+    groups.map(
+      (round, index): TournamentScheduledRound => ({
+        round: index + 1,
+        phase,
+        status: index === 0 ? "active" : "pending",
+        games: round.map((slots) => ({ slots })),
+      }),
+    );
 
   if (format === "bracket") {
     const order = shuffled(range(playerCount), seededRandom(seed));
