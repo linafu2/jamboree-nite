@@ -1,0 +1,109 @@
+.collectionSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.collectionSummary progress {
+  width: min(20rem, 100%);
+}
+
+/* All / Unlocked / Locked */
+.collectionFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.collectionFilters button {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 999px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.collectionFilters button.selected {
+  background-color: var(--gray-background);
+  font-weight: 600;
+}
+
+/* The cards */
+.collectionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.collectionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--gray-foreground);
+  border-radius: 0.5rem;
+}
+
+.collectionCard.unlocked {
+  border: 2px solid oklch(0.55 0.12 140);
+}
+
+.collectionCard.locked {
+  border-style: dashed;
+}
+
+.collectionCardTop {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.collectionIcon {
+  position: relative;
+  flex-shrink: 0;
+  font-size: 2rem;
+}
+
+.collectionCard.locked .collectionIcon {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.collectionLock {
+  position: absolute;
+  right: -0.4rem;
+  bottom: -0.2rem;
+  font-size: 0.9rem;
+}
+
+.collectionName {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.collectionStatus {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.collectionStatus.unlocked {
+  color: oklch(0.45 0.1 140);
+}
+
+.collectionStatus.locked {
+  color: var(--gray-foreground);
+}
+
+.collectionRequirement {
+  margin: 0;
+}
+
+.collectionCard progress {
+  width: 100%;
+}

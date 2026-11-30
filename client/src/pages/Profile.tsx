@@ -58,7 +58,7 @@ export default function Profile() {
       <hr />
       <StatisticsSummary username={profile.user.username} statistics={profile.statistics} />
       <hr />
-      <AchievementSummary achievements={profile.achievements}>
+      <AchievementSummary achievements={profile.achievements} username={profile.user.username}>
         <TournamentBadges badges={tournamentBadges} />
       </AchievementSummary>
       <hr />

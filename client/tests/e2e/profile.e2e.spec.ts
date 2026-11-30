@@ -108,6 +108,14 @@ test.describe("The profile overview", () => {
     await expect(stats.getByRole("group", { name: "Losses" })).toContainText("5");
     await expect(page.getByText("1 of 6 unlocked")).toBeVisible();
   });
+
+  test("should link to the full achievement collection", async ({ page }) => {
+    const achievements = page.getByRole("region", { name: "Achievements" });
+    await expect(achievements.getByRole("link", { name: "View full collection" })).toHaveAttribute(
+      "href",
+      "/profile/user0/achievements",
+    );
+  });
 });
 
 test.describe("A profile with no activity", () => {
