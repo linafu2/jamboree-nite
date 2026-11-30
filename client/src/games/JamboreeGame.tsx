@@ -176,6 +176,13 @@ export default function JamboreeGame({
   const lastTurnEvents = lastRollEvent
     ? view.activityLog.slice(view.activityLog.lastIndexOf(lastRollEvent))
     : [];
+  const visibleActivity = [...view.activityLog]
+    .filter(
+      (event) =>
+        !(event.type === "coins" && event.reason === "minigame") &&
+        !(event.type === "minigame" && event.result === "loss"),
+    )
+    .reverse();
   const lastMoveEvent = lastTurnEvents.find((event) => event.type === "move");
   const lastCoinEvent = lastTurnEvents.find((event) => event.type === "coins");
   const lastPurchase =
@@ -576,22 +583,18 @@ export default function JamboreeGame({
             <header>
               <h3 id="jamboree-activity-title">Activity log</h3>
             </header>
-            {view.activityLog.length === 0 ? (
+            {visibleActivity.length === 0 ? (
               <p className="jamboreeActivityEmpty">No activity yet.</p>
             ) : (
               <ol aria-live="polite">
-                {[...view.activityLog.entries()]
-                  .filter(([, event]) => !(event.type === "coins" && event.reason === "minigame"))
-                  .reverse()
-                  .map(([index, event]) => (
-                    <li key={`${index}-${event.type}`}>
-                      <span>Round {event.round}</span>
-                      <p>
-                        <strong>{getPlayerName(event.playerIndex)}</strong>{" "}
-                        {describeActivity(event)}.
-                      </p>
-                    </li>
-                  ))}
+                {visibleActivity.map((event, index) => (
+                  <li key={`${index}-${event.type}`}>
+                    <span>Round {event.round}</span>
+                    <p>
+                      <strong>{getPlayerName(event.playerIndex)}</strong> {describeActivity(event)}.
+                    </p>
+                  </li>
+                ))}
               </ol>
             )}
           </aside>

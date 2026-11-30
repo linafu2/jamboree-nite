@@ -65,10 +65,18 @@ test("directions appear at entry and activity log opens on demand", async ({ pag
   const activityLog = page.getByRole("dialog", { name: "Activity log" });
   await expect(activityLog).toBeVisible();
   await expect(activityLog.getByRole("listitem")).toHaveCount(4);
+  const logBounds = await activityLog.boundingBox();
+  expect(logBounds).not.toBeNull();
+  const logLeftInset = logBounds!.x - centerBounds!.x;
+  const logRightInset = centerBounds!.x + centerBounds!.width - logBounds!.x - logBounds!.width;
+  expect(Math.abs(logLeftInset - logRightInset)).toBeLessThan(3);
+  const logBottomInset = centerBounds!.y + centerBounds!.height - logBounds!.y - logBounds!.height;
+  expect(Math.abs(logBottomInset - topInset)).toBeLessThan(3);
   await expect(activityLog).toContainText("Player 1 rolled 2.");
   await expect(activityLog).toContainText("Player 1 moved from space 24 to space 2.");
   await expect(activityLog).toContainText("Player 1 gained 3 coins (blue space).");
   await expect(activityLog).toContainText("Player 1 tied Fishing Frenzy and earned 10 coins.");
+  await expect(activityLog).not.toContainText("lost Fishing Frenzy");
   await expect(activityLog).not.toContainText("gained 10 coins (minigame)");
 
   await expect(activityLog.getByRole("button")).toHaveCount(0);

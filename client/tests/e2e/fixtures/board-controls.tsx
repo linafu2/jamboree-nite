@@ -126,6 +126,13 @@ function Fixture({
                     result: "tie" as const,
                   },
                   {
+                    type: "minigame" as const,
+                    round: 2,
+                    playerIndex: 1 as const,
+                    kind: "fishing" as const,
+                    result: "loss" as const,
+                  },
+                  {
                     type: "coins" as const,
                     round: 2,
                     playerIndex: 0 as const,

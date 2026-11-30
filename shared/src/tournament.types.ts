@@ -492,7 +492,7 @@ export interface TournamentGameSeat {
  */
 export interface TournamentGamePreview {
   gameId: string;
-  type: "jamboree" | "jamboreeDummy";
+  type: "jamboree";
   round: number;
   totalRounds: number;
   done: boolean;
