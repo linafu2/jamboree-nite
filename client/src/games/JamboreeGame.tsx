@@ -138,7 +138,7 @@ export default function JamboreeGame({
 }: GameProps<BoardGameView, BoardGameAction> & { isHost?: boolean }) {
   const [revealedRollIndex, setRevealedRollIndex] = useState(-1);
   const [directionsVisible, setDirectionsVisible] = useState(true);
-  const [activityLogVisible, setActivityLogVisible] = useState(false);
+  const [activityLogPhase, setActivityLogPhase] = useState<string | null>(null);
   const activityLogButtonRef = useRef<HTMLButtonElement>(null);
   const getPlayerName = (playerIndex: number) => {
     const human = players[playerIndex];
@@ -170,9 +170,7 @@ export default function JamboreeGame({
     const timer = window.setTimeout(() => setRevealedRollIndex(rollIndex), delay);
     return () => window.clearTimeout(timer);
   }, [view.phase, rollIndex]);
-  useEffect(() => {
-    if (isMiniGame) setActivityLogVisible(false);
-  }, [isMiniGame]);
+  const activityLogVisible = activityLogPhase === view.phase && !isMiniGame;
   const lastTurnEvents = lastRollEvent
     ? view.activityLog.slice(view.activityLog.lastIndexOf(lastRollEvent))
     : [];
@@ -257,9 +255,11 @@ export default function JamboreeGame({
             aria-expanded={activityLogVisible}
             aria-haspopup="dialog"
             aria-controls="jamboree-activity-popover"
-            onClick={() => setActivityLogVisible((visible) => !visible)}
+            onClick={() =>
+              setActivityLogPhase((phase) => (phase === view.phase ? null : view.phase))
+            }
             onKeyDown={(event) => {
-              if (event.key === "Escape") setActivityLogVisible(false);
+              if (event.key === "Escape") setActivityLogPhase(null);
             }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

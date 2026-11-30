@@ -105,7 +105,6 @@ describe("POST /api/game/create", () => {
       });
     expect(response.status).toBe(400);
   });
-
 });
 
 describe("GET /api/game/:id", () => {

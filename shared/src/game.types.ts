@@ -85,11 +85,7 @@ export * from "./games/guess.types.ts";
  * add a new game.
  */
 export type GameKey = z.infer<typeof zGameKey>;
-export const zGameKey = z.union([
-  z.literal("nim"),
-  z.literal("guess"),
-  z.literal("jamboree"),
-]);
+export const zGameKey = z.union([z.literal("nim"), z.literal("guess"), z.literal("jamboree")]);
 
 /**
  * The TaggedGameView type allows the views for different game to be
