@@ -748,20 +748,6 @@ for (const noSurvivors of [false, true]) {
   });
 }
 
-test("dummy Jamboree has a four-seat lobby without character selection", async ({ page }) => {
-  await signUpUser(page, `dummy-lobby-${Math.floor(Math.random() * 1_000_000_000)}`);
-  await page.getByRole("button", { name: "Create New Game" }).click();
-  await page.getByLabel("Game selection").selectOption("jamboreeDummy");
-  await page.getByLabel("Number of bots").selectOption("3");
-  await page.getByRole("button", { name: "Create New Game" }).click();
-  await page.waitForURL(/\/game\/(?!new$)[^/]+$/);
-
-  await expect(page.getByRole("list", { name: "Lobby seats" })).toContainText("Bot 3");
-  await expect(page.getByRole("group", { name: "Character choices" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Start Game" }).click();
-  await expect(page.getByRole("heading", { name: "Game round 1 of 5" })).toBeVisible();
-});
-
 test("four players join a Jamboree lobby and only the host can start", async ({ browser }) => {
   test.setTimeout(90_000);
   const usernamePrefix = `jamboree-e2e-${Math.floor(Math.random() * 1_000_000_000)}`;

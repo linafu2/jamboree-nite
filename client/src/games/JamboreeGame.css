@@ -8,6 +8,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: max-content minmax(0, 1fr) max-content;
+  grid-template-areas:
+    "header"
+    "play"
+    "scores";
   gap: 0.65rem;
   box-sizing: border-box;
   height: 100%;
@@ -16,6 +20,7 @@
   padding: 0.75rem;
   color: var(--jamboree-ink);
   container-type: size;
+  position: relative;
 }
 
 .jamboreeScoreStat.has-star-animation {
@@ -23,7 +28,9 @@
 }
 
 .jamboreeGameHeader {
+  grid-area: header;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -65,6 +72,147 @@
   border-radius: 50%;
   background: #df9b32;
   box-shadow: 0 0 0 3px #f7e6bd;
+}
+
+.jamboreePlayArea {
+  grid-area: play;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.jamboreePlayArea > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.jamboreeDirectionsOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 1rem;
+  overflow-y: auto;
+  background: rgb(25 59 60 / 88%);
+}
+
+.jamboreeDirectionsCard {
+  box-sizing: border-box;
+  width: min(38rem, 100%);
+  max-height: 100%;
+  padding: 1.5rem;
+  overflow-y: auto;
+  border: 2px solid #7eaf89;
+  border-radius: 0.75rem;
+  background: #fffdf5;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 28%);
+}
+
+.jamboreeDirectionsCard h2,
+.jamboreeDirectionsCard p {
+  margin: 0;
+}
+
+.jamboreeDirectionsCard ul {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1rem 0 1.5rem;
+  padding-left: 1.25rem;
+}
+
+.jamboreeActivityButton {
+  position: absolute;
+  top: calc(19% + 0.4rem);
+  right: calc(15% + 0.4rem);
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #3a7044;
+  border-radius: 0.45rem;
+  background: #fffdf5;
+  color: #193b3c;
+  box-shadow: 0 1px 3px rgb(25 59 60 / 25%);
+}
+
+.jamboreeActivityButton svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.jamboreeActivityPopover {
+  position: absolute;
+  inset: calc(19% + 3.2rem) 19% calc(19% + 0.4rem);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0.2rem 0.55rem;
+  overflow: hidden;
+  border: 1px solid #7eaf89;
+  border-radius: 0.65rem;
+  background: #fffdf5;
+  box-shadow: 0 0.6rem 1.8rem rgb(25 59 60 / 24%);
+}
+
+.jamboreeActivityPopover > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.jamboreeActivityPopover h3 {
+  margin: 0;
+}
+
+.jamboreeActivityPopover ol {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.2rem 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.jamboreeActivityPopover li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 0.35rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid #e0e7dc;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.jamboreeActivityPopover li > span {
+  color: #63817c;
+  font-weight: 700;
+}
+
+.jamboreeActivityPopover li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.jamboreeActivityEmpty {
+  margin: 0;
+  color: #63817c;
+  font-size: 0.85rem;
 }
 
 .jamboreeBoard {
@@ -587,6 +735,7 @@
 }
 
 .jamboreeScoreboard {
+  grid-area: scores;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;

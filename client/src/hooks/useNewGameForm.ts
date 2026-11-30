@@ -51,7 +51,7 @@ export default function useNewGameForm() {
     setErr(null);
     try {
       const payload: GameCreatePayload =
-        gameKey === "jamboree" || gameKey === "jamboreeDummy"
+        gameKey === "jamboree"
           ? {
               type: gameKey,
               lobby: {
