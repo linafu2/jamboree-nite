@@ -83,6 +83,7 @@
 }
 
 .conversationAvatar {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -93,6 +94,18 @@
   color: #fff;
   background-color: var(--chat-accent);
   font-weight: 600;
+}
+
+.conversationAvatar .presenceStatus {
+  position: absolute;
+  right: -0.1rem;
+  bottom: -0.1rem;
+}
+
+.conversationAvatar .presenceDot {
+  width: 0.75rem;
+  height: 0.75rem;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .conversationText {
@@ -152,6 +165,17 @@
   font-size: 1.1rem;
   font-weight: 600;
   text-decoration: none;
+}
+
+.openChatHeaderText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.openChatHeaderText .openChatName {
+  align-self: flex-start;
 }
 
 .backToList {
@@ -261,6 +285,12 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.25rem 0;
+}
+
+.groupMemberName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .ownerTag {

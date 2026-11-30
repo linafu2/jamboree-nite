@@ -445,3 +445,13 @@ export interface TournamentWaitlistChatRecord {
   userId: RecordId; // References User records
   chatId: RecordId; // References Chat records
 }
+
+/**
+ * Represents when a user was last active on the site. Stored under the
+ * user's own `RecordId` as the key. Whether they are connected right now is
+ * kept in memory by the presence service, not here.
+ * - `lastActiveAt`: the last time they interacted with any page
+ */
+export interface PresenceRecord {
+  lastActiveAt: DateISO;
+}

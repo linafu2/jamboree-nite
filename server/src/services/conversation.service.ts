@@ -4,6 +4,7 @@ import { createChat } from "./chat.service.ts";
 import { areFriends, friendKey, toSafeUserInfoById } from "./friend.service.ts";
 import { randomUUID } from "node:crypto";
 import type { ConversationRecord } from "../models.ts";
+import { withLock } from "../lock.ts";
 
 /**
  * Finds if there is an existing private and create one if not.
@@ -98,17 +99,23 @@ export async function getConversations(userId: string): Promise<ConversationSumm
 export async function markChatRead(chatId: string, userId: string): Promise<number | null> {
   const chat = await ChatRepo.find(chatId);
   if (!chat?.conversationId) return null;
+  const conversationId = chat.conversationId;
 
-  const conversation = await ConversationRepo.find(chat.conversationId);
-  if (!conversation) return null;
+  // One read count update at a time, so two players marking the chat read
+  // at once can't overwrite each other's counts
+  return await withLock(`conversation:${conversationId}`, async () => {
+    const conversation = await ConversationRepo.find(conversationId);
+    if (!conversation) return null;
 
-  const readCount = chat.messages.length;
-  await ConversationRepo.set(chat.conversationId, {
-    ...conversation,
-    readCounts: { ...conversation.readCounts, [userId]: readCount },
+    // Count the messages inside the lock, so the count is up to date
+    const readCount = (await ChatRepo.find(chatId))?.messages.length ?? 0;
+    await ConversationRepo.set(conversationId, {
+      ...conversation,
+      readCounts: { ...conversation.readCounts, [userId]: readCount },
+    });
+
+    return readCount;
   });
-
-  return readCount;
 }
 
 /**

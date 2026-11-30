@@ -6,6 +6,7 @@ import { Outlet } from "react-router-dom";
 import Header from "./Header.tsx";
 import SideBarNav from "./SideBarNav.tsx";
 import NotificationCenter from "./NotificationCenter.tsx";
+import usePresenceActive from "../hooks/usePresenceActive.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import { useLoadedViewerTheme } from "../hooks/useViewerTheme.ts";
 import { ViewerThemeContext } from "../contexts/ViewerThemeContext.ts";
@@ -19,6 +20,7 @@ export default function Layout() {
   const { user } = useLoginContext();
   const { theme, setTheme } = useLoadedViewerTheme(user.username);
   const viewerTheme = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+  usePresenceActive();
 
   return (
     <ViewerThemeContext.Provider value={viewerTheme}>
