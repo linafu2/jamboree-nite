@@ -37,13 +37,15 @@ export async function previewGame(
       spaces: state.spaces,
       starSpaceIndex: state.starSpaceIndex,
       seats: await Promise.all(
-        state.players.map(async (player, seat): Promise<TournamentGameSeat> => ({
-          user: await seatUser(state.playerIds[seat]),
-          characterId: player.characterId,
-          position: player.position,
-          ...finalScore(state, seat),
-          minigamesWon: minigamesWon(state, seat),
-        })),
+        state.players.map(
+          async (player, seat): Promise<TournamentGameSeat> => ({
+            user: await seatUser(state.playerIds[seat]),
+            characterId: player.characterId,
+            position: player.position,
+            ...finalScore(state, seat),
+            minigamesWon: minigamesWon(state, seat),
+          }),
+        ),
       ),
     };
   }
