@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import {
   BOARD_GAME_LANDING_DELAY_MS,
   BOARD_GAME_MOVEMENT_STEP_MS,
@@ -6,7 +6,7 @@ import {
   BOARD_GAME_STAR_PURCHASE_ANIMATION_MS,
 } from "@gamenite/shared";
 
-test("directions appear at entry and activity log opens on demand", async ({ page }) => {
+base("directions appear at entry and activity log opens on demand", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
@@ -87,6 +87,15 @@ test("directions appear at entry and activity log opens on demand", async ({ pag
   await expect(page.getByRole("dialog", { name: "Activity log" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(activityLog).toHaveCount(0);
+});
+
+const test = base.extend({
+  page: async ({ page }, runWithPage) => {
+    await page.addLocatorHandler(page.getByRole("dialog", { name: "How to play" }), async () => {
+      await page.getByRole("button", { name: "Start playing" }).click();
+    });
+    await runWithPage(page);
+  },
 });
 
 test("activity log control is hidden during minigames and results", async ({ page }) => {

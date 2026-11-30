@@ -245,28 +245,6 @@ export default function JamboreeGame({
       </header>
 
       <div className="jamboreePlayArea">
-        {!isMiniGame && (
-          <button
-            ref={activityLogButtonRef}
-            type="button"
-            className="secondary jamboreeActivityButton"
-            aria-label="Activity log"
-            title="Activity log"
-            aria-expanded={activityLogVisible}
-            aria-haspopup="dialog"
-            aria-controls="jamboree-activity-popover"
-            onClick={() =>
-              setActivityLogPhase((phase) => (phase === view.phase ? null : view.phase))
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setActivityLogPhase(null);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 7h3M4 12h3M4 17h3M11 7h9M11 12h9M11 17h9" />
-            </svg>
-          </button>
-        )}
         {view.phase === "finished" && view.finale ? (
           <JamboreeFinale
             view={view}
@@ -286,6 +264,56 @@ export default function JamboreeGame({
           <div
             className={`jamboreeBoardCenter${view.phase === "star-choice" ? " is-star-encounter" : ""}`}
           >
+            {!isMiniGame && (
+              <button
+                ref={activityLogButtonRef}
+                type="button"
+                className="secondary jamboreeActivityButton"
+                aria-label="Activity log"
+                title="Activity log"
+                aria-expanded={activityLogVisible}
+                aria-haspopup="dialog"
+                aria-controls="jamboree-activity-popover"
+                onClick={() =>
+                  setActivityLogPhase((phase) => (phase === view.phase ? null : view.phase))
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setActivityLogPhase(null);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 7h3M4 12h3M4 17h3M11 7h9M11 12h9M11 17h9" />
+                </svg>
+              </button>
+            )}
+            {activityLogVisible && (
+              <aside
+                className="jamboreeActivityPopover"
+                id="jamboree-activity-popover"
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby="jamboree-activity-title"
+              >
+                <header>
+                  <h3 id="jamboree-activity-title">Activity log</h3>
+                </header>
+                {visibleActivity.length === 0 ? (
+                  <p className="jamboreeActivityEmpty">No activity yet.</p>
+                ) : (
+                  <ol aria-live="polite">
+                    {visibleActivity.map((event, index) => (
+                      <li key={`${index}-${event.type}`}>
+                        <span>Round {event.round}</span>
+                        <p>
+                          <strong>{getPlayerName(event.playerIndex)}</strong>{" "}
+                          {describeActivity(event)}.
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </aside>
+            )}
             {view.phase !== "movement-choice" && (
               <h3>
                 {view.phase === "turn"
@@ -572,33 +600,6 @@ export default function JamboreeGame({
             />
           )}
         </div>
-        {activityLogVisible && !isMiniGame && (
-          <aside
-            className="jamboreeActivityPopover"
-            id="jamboree-activity-popover"
-            role="dialog"
-            aria-modal="false"
-            aria-labelledby="jamboree-activity-title"
-          >
-            <header>
-              <h3 id="jamboree-activity-title">Activity log</h3>
-            </header>
-            {visibleActivity.length === 0 ? (
-              <p className="jamboreeActivityEmpty">No activity yet.</p>
-            ) : (
-              <ol aria-live="polite">
-                {visibleActivity.map((event, index) => (
-                  <li key={`${index}-${event.type}`}>
-                    <span>Round {event.round}</span>
-                    <p>
-                      <strong>{getPlayerName(event.playerIndex)}</strong> {describeActivity(event)}.
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </aside>
-        )}
       </div>
 
       <div className="jamboreeScoreboard" aria-label="Player scores">

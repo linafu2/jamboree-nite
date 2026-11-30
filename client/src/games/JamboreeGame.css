@@ -23,6 +23,12 @@
   position: relative;
 }
 
+@media (max-width: 760px) {
+  .jamboreeGame {
+    min-height: 32rem;
+  }
+}
+
 .jamboreeScoreStat.has-star-animation {
   animation: jamboreeStarPurchase 3.6s ease-out;
 }
@@ -125,8 +131,8 @@
 
 .jamboreeActivityButton {
   position: absolute;
-  top: calc(19% + 0.4rem);
-  right: calc(15% + 0.4rem);
+  top: 0.4rem;
+  right: 0.4rem;
   z-index: 10;
   display: grid;
   place-items: center;
@@ -152,7 +158,7 @@
 
 .jamboreeActivityPopover {
   position: absolute;
-  inset: calc(19% + 3.2rem) 19% calc(19% + 0.4rem);
+  inset: 3.2rem 0.4rem 0.4rem;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -237,6 +243,7 @@
 }
 
 .jamboreeBoardCenter {
+  position: relative;
   z-index: 0;
   grid-area: 2 / 2 / 6 / 8;
   display: flex;
