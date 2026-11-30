@@ -190,6 +190,7 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
   await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -235,8 +236,11 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
 });
 
 test("the die rolls for the full reveal duration", async ({ page }) => {
-  await page.clock.install();
+  const now = new Date("2025-01-01T00:00:00Z");
+  await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+  await page.clock.pauseAt(now);
   await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -701,8 +705,11 @@ for (const [phase, positions, delta] of [
   ["landing-loss", ["1", "0", "23"], "-3 ●"],
 ] as const) {
   test(`${phase} animates each wrapped movement and coin change`, async ({ page }) => {
-    await page.clock.install();
+    const now = new Date("2025-01-01T00:00:00Z");
+    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+    await page.clock.pauseAt(now);
     await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
     await page.evaluate(async (currentPhase) => {
       const path = "/tests/e2e/fixtures/board-controls.tsx";
       const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -710,6 +717,7 @@ for (const [phase, positions, delta] of [
       );
       fixture.mount(currentPhase);
     }, phase);
+    await expect(page.locator("body")).toHaveAttribute("data-fixture-ready", "true");
     const marker = page.locator(".jamboreeMovingMarker");
     const result = page.locator(".jamboreeRollResult");
     await expect(result).toHaveText(

@@ -177,6 +177,12 @@ function Fixture({
     );
     return () => window.clearTimeout(timer);
   }, [view.phase]);
+  useEffect(() => {
+    document.body.dataset.fixtureReady = "true";
+    return () => {
+      delete document.body.dataset.fixtureReady;
+    };
+  }, []);
   const makeMove = (action: BoardGameAction) => {
     document.body.dataset.fixtureLastMove = JSON.stringify(action);
     if (action.type === "roll") {
@@ -218,6 +224,7 @@ export function mount(
   container.style.cssText = "width:100%;height:100vh";
   document.body.replaceChildren(container);
   delete document.body.dataset.fixtureLastMove;
+  delete document.body.dataset.fixtureReady;
   createRoot(container).render(
     <Fixture
       phase={phase}
