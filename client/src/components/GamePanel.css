@@ -29,6 +29,10 @@
   overflow: hidden;
 }
 
+.gameFrame.jamboreeGameFrame {
+  overflow: auto;
+}
+
 @media (max-width: 760px) {
   .gamePanel {
     padding: 0.5rem;

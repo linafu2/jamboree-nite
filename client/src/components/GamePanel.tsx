@@ -112,7 +112,7 @@ export default function GamePanel({
         }
       </div>
       {view ? (
-        <div className={isJamboree ? "gameFrame jamboreeFrame" : "gameFrame"}>
+        <div className={isJamboree ? "gameFrame jamboreeFrame jamboreeGameFrame" : "gameFrame"}>
           <GameDispatch
             gameId={gameId}
             userPlayerIndex={userPlayerIndex}

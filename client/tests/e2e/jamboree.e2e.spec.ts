@@ -827,6 +827,9 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
 
     await pages[0].getByRole("button", { name: "Start Game" }).click();
     await Promise.all(pages.map((page) => expect(page.getByText("Round 1 of 5")).toBeVisible()));
+    await Promise.all(
+      pages.map((page) => page.getByRole("button", { name: "Start playing" }).click()),
+    );
     await expect(pages[0].locator(".jamboreeScoreCharacter").nth(0)).toHaveText("Toadette");
     await expect(pages[0].locator(".jamboreeScoreCharacter").nth(1)).toHaveText("Boo");
 
@@ -895,6 +898,7 @@ test("bot rolls and decisions play in order before the minigame", async ({ page 
   await page.getByLabel("Number of bots").selectOption("3");
   await page.getByRole("button", { name: "Create New Game" }).click();
   await page.getByRole("button", { name: "Start Game" }).click();
+  await page.getByRole("button", { name: "Start playing" }).click();
   await page.getByRole("button", { name: "Roll Dice" }).click();
   await page.getByRole("button", { name: /Forward to space/ }).click();
   await expect(
@@ -948,6 +952,7 @@ test("the host can add bots that take server-controlled turns", async ({ browser
     await expect(page.getByRole("button", { name: "Start Game" })).toBeEnabled();
     await page.getByRole("button", { name: "Mario" }).click();
     await page.getByRole("button", { name: "Start Game" }).click();
+    await page.getByRole("button", { name: "Start playing" }).click();
     await expect(page.getByText("Round 1 of 5")).toBeVisible();
     const board = page.getByRole("grid", { name: "24-space board" });
     await expect(board.locator(".jamboreePlayerMarker")).toHaveCount(4);
@@ -1039,8 +1044,8 @@ test("the host can add bots that take server-controlled turns", async ({ browser
       const layout = await page.locator(".jamboreeMiniGame").evaluate((container) => {
         const rankings = container.querySelector(".jamboreeMiniGameRankings")!;
         const continuation = container.querySelector(".jamboreeMiniGameContinue")!;
-        const scores = container.parentElement!.querySelector(".jamboreeScoreboard")!;
-        const panel = container.parentElement!;
+        const panel = container.closest(".jamboreeGame")!;
+        const scores = panel.querySelector(".jamboreeScoreboard")!;
         return {
           panelHeight: panel.clientHeight,
           containerHeight: container.getBoundingClientRect().height,
@@ -1056,10 +1061,13 @@ test("the host can add bots that take server-controlled turns", async ({ browser
         layout.continueBottom,
       );
       await expectMinigameFits(page, ".jamboreeMiniGameResults");
-      const cardBounds = await boardScores.locator(".jamboreeScore").evaluateAll((cards) => {
-        const frame = cards[0].closest(".gameFrame")!.getBoundingClientRect();
-        return cards.map((card) => {
-          const rect = card.getBoundingClientRect();
+      const cards = boardScores.locator(".jamboreeScore");
+      for (let index = 0; index < 4; index += 1) {
+        const card = cards.nth(index);
+        await card.scrollIntoViewIfNeeded();
+        const cardBounds = await card.evaluate((element) => {
+          const frame = element.closest(".gameFrame")!.getBoundingClientRect();
+          const rect = element.getBoundingClientRect();
           return {
             top: rect.top - frame.top,
             bottom: frame.bottom - rect.bottom,
@@ -1067,10 +1075,8 @@ test("the host can add bots that take server-controlled turns", async ({ browser
             right: frame.right - rect.right,
           };
         });
-      });
-      for (const card of cardBounds) {
         expect(
-          Math.min(card.top, card.bottom, card.left, card.right),
+          Math.min(cardBounds.top, cardBounds.bottom, cardBounds.left, cardBounds.right),
           JSON.stringify({ viewport, cardBounds }),
         ).toBeGreaterThanOrEqual(-1);
       }

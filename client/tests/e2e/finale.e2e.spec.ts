@@ -7,6 +7,7 @@ test("host reveals both bonuses, final rankings, and superstar stats", async ({ 
     const fixture: typeof import("./fixtures/finale") = await import(/* @vite-ignore */ path);
     fixture.mount();
   });
+  await page.getByRole("button", { name: "Start playing" }).click();
   await expect(page.getByRole("heading", { name: "Pre-Bonus Standings" })).toBeVisible();
   const rows = page.getByLabel("Pre-bonus standings").locator("li");
   await expect(rows.nth(0)).toContainText("Bot 1");
@@ -35,6 +36,7 @@ test("non-hosts can watch but cannot advance", async ({ page }) => {
     const fixture: typeof import("./fixtures/finale") = await import(/* @vite-ignore */ path);
     fixture.mount(false);
   });
+  await page.getByRole("button", { name: "Start playing" }).click();
 
   await expect(page.getByText("Waiting for the host to continue.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reveal first bonus star" })).toHaveCount(0);
@@ -47,6 +49,7 @@ test("players tied on stars and coins share the superstar podium", async ({ page
     const fixture: typeof import("./fixtures/finale") = await import(/* @vite-ignore */ path);
     fixture.mount(true, true);
   });
+  await page.getByRole("button", { name: "Start playing" }).click();
   await page.getByRole("button", { name: "Reveal first bonus star" }).click();
   await page.getByRole("button", { name: "Reveal second bonus star" }).click();
   await page.getByRole("button", { name: "Show final standings" }).click();
@@ -65,6 +68,7 @@ test("finale controls remain usable on a compact screen with reduced motion", as
     const fixture: typeof import("./fixtures/finale") = await import(/* @vite-ignore */ path);
     fixture.mount();
   });
+  await page.getByRole("button", { name: "Start playing" }).click();
   await page.getByRole("button", { name: "Reveal first bonus star" }).click();
   const card = page.locator(".jamboreeBonusCard");
   await expect(card).toHaveCSS("animation-name", "none");
