@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import supertest from "supertest";
 import {
   achievementXpTable,
@@ -12,7 +12,7 @@ import {
 } from "@gamenite/shared";
 import { app } from "../src/app.ts";
 import { setSocketServer } from "../src/realtime.ts";
-import { TournamentRepo } from "../src/repository.ts";
+import { TournamentRepo, XpAwardRepo } from "../src/repository.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 import { createGame, joinGame, startGame, updateGame } from "../src/services/game.service.ts";
 import { getTotalXp } from "../src/services/xp.service.ts";
@@ -202,6 +202,29 @@ describe("XP from a finished tournament", () => {
       const gained = tournamentXp[username === "user5" ? "win" : "participate"];
       expect(after - before[username], username).toBe(gained);
     }
+  });
+
+  it("still completes the tournament when awarding XP fails, and pays nothing", async () => {
+    const { userId } = (await getUserByUsername("user5"))!;
+    const before = await getTotalXp(userId);
+    const realSet = XpAwardRepo.set;
+    const failing = vi.spyOn(XpAwardRepo, "set").mockImplementation((key, value) => {
+      if (key.startsWith("tournament:")) return Promise.reject(new Error("disk full"));
+      return realSet(key, value);
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const schedule = await playTournament();
+      expect(schedule.done).toBe(true);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining("Could not award XP for tournament"),
+        expect.any(Error),
+      );
+    } finally {
+      failing.mockRestore();
+      logged.mockRestore();
+    }
+    expect(await getTotalXp(userId)).toBe(before);
   });
 
   it("is not paid again by catching up", async () => {
