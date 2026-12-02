@@ -105,6 +105,22 @@ an optional reward) plus a per-player progress record.
 - A group name is 1 to 50 characters after trimming, and a new group needs at
   least one other member (`zCreateGroupRequest`).
 
+## Sprint 3 features
+
+| Feature                | Files                                            | What they define                                                                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Online status          | `presence.types.ts`                              | `PresenceInfo` (a player's `username`, whether they are `connected`, and when they were `lastActiveAt`), `IDLE_AFTER_MS` (5 minutes), and `presenceStatus`, which turns a presence into `online`, `idle` or `offline` |
+| Titles and badges      | `profile.types.ts`                               | `zTitle` and `zBadges`: a title or badge must be one that an achievement rewards, badges have no repeats, and there are at most `MAX_PROFILE_BADGES` (3). The profile update schema uses them                         |
+| Achievement collection | `achievement.types.ts`, `achievement.catalog.ts` | Nothing new: the page shows the existing `AchievementStatus` list (definition and progress). `rewardText` and `progressUnit` live in the client, `client/src/util/achievementFormat.ts`                               |
+| XP and levels          | `xp.catalog.ts`, `xp.types.ts`                   | Described under Sprint 2 above                                                                                                                                                                                        |
+| Live events            | `socket.types.ts`                                | The `presenceActive` and `presenceLeave` events a page sends, each carrying only the user's credentials                                                                                                               |
+
+`presenceStatus` is a pure function of the presence and the current time, so
+the client and the server work out "online" the same way, and the 5-minute
+limit is in one place. A player who is connected but has never been active
+counts as idle, and a player with no pages open is offline however recently
+they were active.
+
 ## Tests
 
 Tests sit next to the code, as `*.spec.ts`, and run with Vitest:
@@ -116,5 +132,10 @@ Tests sit next to the code, as `*.spec.ts`, and run with Vitest:
 - `chart.types.spec.ts` checks the trend and comparison queries.
 - `conversation.types.spec.ts` checks the group requests.
 - `friends.types.spec.ts` checks the friend requests.
+- `presence.types.spec.ts` checks the online, idle and offline thresholds.
+- `profileCustomization.types.spec.ts` checks the title and badge rules,
+  including the limit of three badges.
+- `xp.catalog.spec.ts` and `xp.types.spec.ts` check the XP amounts and the
+  level curve.
 
 Run them from the repository root with `npm run test -w shared`.
