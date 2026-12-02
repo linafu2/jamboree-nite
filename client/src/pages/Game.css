@@ -1,7 +1,7 @@
 div.gameContainer {
   display: grid;
   height: var(--content-vh);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 1fr);
   min-height: 0;
   overflow: hidden;
   gap: 0.75rem;

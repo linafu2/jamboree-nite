@@ -6,6 +6,7 @@ import {
   type TaggedGameView,
   BOARD_GAME_STAR_COST,
   zBoardGameAction,
+  zGameKey,
 } from "@gamenite/shared";
 import { activityKey, recordGameActivities } from "./activity.service.ts";
 import { awardGameXp } from "./xp.service.ts";
@@ -230,7 +231,10 @@ export async function selectGameCharacter(
 export async function getGames(): Promise<GameInfo[]> {
   const keys = await GameRepo.getAllKeys();
   const games = await GameRepo.getMany(keys);
-  const listed = keys.filter((_, index) => !games[index].tournamentId);
+  const listed = keys.filter(
+    (_, index) =>
+      !games[index].tournamentId && zGameKey.safeParse(games[index].type).success,
+  );
   const unsorted = await Promise.all(listed.map(populateGameInfo));
 
   return unsorted.toSorted((game1, game2) => game2.createdAt.getTime() - game1.createdAt.getTime());

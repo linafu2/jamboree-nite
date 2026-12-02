@@ -18,6 +18,8 @@ base("directions appear at entry and activity log opens on demand", async ({ pag
 
   const directions = page.getByRole("dialog", { name: "How to play" });
   await expect(directions).toBeVisible();
+  await expect(directions).toHaveCSS("background-color", "rgb(255, 253, 245)");
+  await expect(directions.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(directions.locator("li")).toHaveText([
     "Roll a 10-sided dice, then choose to move forward or backward.",
     "Blue spaces give 3 coins. Red spaces take 3 coins.",
@@ -87,6 +89,41 @@ base("directions appear at entry and activity log opens on demand", async ({ pag
   await expect(page.getByRole("dialog", { name: "Activity log" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(activityLog).toHaveCount(0);
+});
+
+base("board width is capped on wide screens and fits narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/board-controls.tsx";
+    const fixture: typeof import("./fixtures/board-controls") = await import(
+      /* @vite-ignore */ path
+    );
+    fixture.mount("turn");
+  });
+
+  const board = page.getByRole("grid", { name: "24-space board" });
+  const playArea = page.locator(".jamboreePlayArea");
+  const wideBoard = await board.boundingBox();
+  const widePlayArea = await playArea.boundingBox();
+  expect(wideBoard).not.toBeNull();
+  expect(widePlayArea).not.toBeNull();
+  const rootFontSize = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).fontSize),
+  );
+  expect(wideBoard!.width).toBeCloseTo(48 * rootFontSize, 0);
+  expect(wideBoard!.width).toBeLessThan(widePlayArea!.width);
+  expect(wideBoard!.x - widePlayArea!.x).toBeCloseTo(
+    (widePlayArea!.width - wideBoard!.width) / 2,
+    0,
+  );
+
+  await page.setViewportSize({ width: 600, height: 900 });
+  const narrowBoard = await board.boundingBox();
+  const narrowPlayArea = await playArea.boundingBox();
+  expect(narrowBoard).not.toBeNull();
+  expect(narrowPlayArea).not.toBeNull();
+  expect(narrowBoard!.width).toBeCloseTo(narrowPlayArea!.width, 0);
 });
 
 const test = base.extend({
