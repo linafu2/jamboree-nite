@@ -1,0 +1,37 @@
+/* The chat panel fills its parent's height, so give it one */
+.tournamentChat {
+  height: 22rem;
+  min-height: 0;
+  border: 1px solid #ddd;
+  border-radius: 0.5rem;
+  background-color: #fff;
+  overflow: hidden;
+}
+
+.tournamentChatBanned {
+  margin: 0;
+  padding: 0.5rem 1rem;
+}
+
+.tournamentChatModeration {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tournamentChatModeration h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tournamentChatModerationRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tournamentChatModerationRow input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}

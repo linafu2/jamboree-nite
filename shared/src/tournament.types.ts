@@ -580,3 +580,48 @@ export const zTournamentGameResultPayload = zTournamentGameAction.extend({
     )
     .min(1),
 });
+
+/**
+ * A tournament's live lobby chat, as one user sees it.
+ * - `chatId`: the chat that holds the messages
+ * - `strikes`: how many banned words the user has said in it
+ * - `bannedWordLimit`: how many banned words anyone can say before they are
+ *   banned from the chat, if the tournament has a limit
+ * - `chatBanned`: whether the user has reached the limit, so can no longer
+ *   send messages (they can still read them)
+ * - `exempt`: whether the user is the host or cohost, whose banned words are
+ *   counted and hidden but who are never banned from the chat
+ * - `muted`: whether a host or cohost has muted the user, so they can't send
+ *   messages (they can still read them)
+ * - `mutedUsers`: for the host and cohost, everyone they have muted
+ */
+export interface TournamentChatInfo {
+  tournamentId: string;
+  chatId: string;
+  strikes: number;
+  bannedWordLimit?: number;
+  chatBanned: boolean;
+  exempt: boolean;
+  muted: boolean;
+  mutedUsers?: SafeUserInfo[];
+}
+
+/**
+ * A host's or cohost's choice to mute or unmute someone in a tournament's chat.
+ * - `username`: who to mute or unmute
+ * - `muted`: true to mute them, false to unmute them
+ */
+export type TournamentChatMute = z.infer<typeof zTournamentChatMute>;
+export const zTournamentChatMute = z.object({
+  username: z.string().min(1),
+  muted: z.boolean(),
+});
+
+/**
+ * A host's or cohost's choice to ban someone from a tournament.
+ * - `username`: who to ban
+ */
+export type TournamentBan = z.infer<typeof zTournamentBan>;
+export const zTournamentBan = z.object({
+  username: z.string().min(1),
+});

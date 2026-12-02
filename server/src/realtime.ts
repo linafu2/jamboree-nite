@@ -1,6 +1,7 @@
 import {
   type MessageInfo,
   type NotificationInfo,
+  type TournamentChatInfo,
   type TournamentGamePreview,
   type TournamentInfo,
   type TournamentLeaderboard,
@@ -100,4 +101,15 @@ export function sendChatMessage(chatId: string, message: MessageInfo, memberIds:
   for (const userId of memberIds) {
     io.to(`user:${userId}`).emit("conversationUpdated", { chatId });
   }
+}
+
+/**
+ * Tells a user their standing in a tournament's chat changed, such as being
+ * muted, on every page they have open
+ * @param userId - The user
+ * @param info - The chat, as they now see it
+ */
+export function sendTournamentChatUpdate(userId: string, info: TournamentChatInfo) {
+  if (!io) return;
+  io.to(`user:${userId}`).emit("tournamentChatUpdated", info);
 }

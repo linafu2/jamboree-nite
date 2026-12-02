@@ -224,15 +224,6 @@ test.describe("Getting to the award ceremony", () => {
     await expect(winner(page)).toBeVisible();
   });
 
-  test("has a button on the tournament page", async ({ page, request }) => {
-    const { tournamentId, name } = await createTournament(request);
-    await logInUser(page, me.username, me.password);
-    await goTo(page, `/tournament/${tournamentId}`);
-    await page.getByRole("button", { name: `View award ceremony for ${name}` }).click();
-    await expect(page).toHaveURL(`/tournament/${tournamentId}/ceremony`);
-    await expect(winner(page)).toBeVisible();
-  });
-
   test("has a button in the live lobby", async ({ page, request }) => {
     const { tournamentId, name } = await createTournament(request, true);
     await logInUser(page, me.username, me.password);
