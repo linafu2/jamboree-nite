@@ -785,9 +785,9 @@ test("four players join a Jamboree lobby and only the host can start", async ({ 
     await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toBeDisabled();
     await pages[0].getByRole("button", { name: /^Bowser/ }).click();
     await expect(pages[1].getByRole("button", { name: /^Bowser/ })).toHaveText(/Taken/);
-    await expect(pages[1].getByRole("list", { name: "Lobby seats" })).toContainText(
-      `${usernames[0]} (host) — Bowser`,
-    );
+    const hostSeat = pages[1].getByRole("list", { name: "Lobby seats" }).getByRole("listitem");
+    await expect(hostSeat.first()).toContainText(usernames[0]);
+    await expect(hostSeat.first()).toContainText("Host · Bowser");
 
     for (const [index, page] of pages.slice(1).entries()) {
       await page.getByRole("button", { name: "Join Game" }).click();

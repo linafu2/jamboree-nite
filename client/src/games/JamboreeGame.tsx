@@ -49,24 +49,41 @@ function MovingMarker({
   }, [roll, startTime]);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const forward = (move.from + roll) % spaceCount === move.to;
-  const position = reducedMotion
-    ? move.to
-    : (move.from + (forward ? step : -step) + spaceCount) % spaceCount;
+  const spaceAt = (stepsTaken: number) =>
+    (move.from + (forward ? stepsTaken : -stepsTaken) + spaceCount) % spaceCount;
+  const position = reducedMotion ? move.to : spaceAt(step);
+  // The spaces the piece has passed so far light up behind it, the newest brightest
+  const trail = reducedMotion
+    ? []
+    : Array.from({ length: Math.max(0, step - 1) }, (_, index) => spaceAt(index + 1));
   return (
-    <div
-      className={`jamboreeMovingMarker${step < roll && !reducedMotion ? " is-moving" : ""}`}
-      style={getSpaceGridPosition(position)}
-      data-position={position}
-      aria-hidden="true"
-    >
-      <img
-        className="jamboreePlayerMarker"
-        src={jamboreeCharacterImages[player.characterId]}
-        alt=""
-        data-player-number={move.playerIndex + 1}
-        style={{ backgroundColor: jamboreeCharacterColors[player.characterId] }}
-      />
-    </div>
+    <>
+      {trail.map((space, index) => (
+        <div
+          key={space}
+          className="jamboreeTrail"
+          style={{
+            ...getSpaceGridPosition(space),
+            opacity: 0.35 + (0.55 * (index + 1)) / Math.max(1, trail.length),
+          }}
+          aria-hidden="true"
+        />
+      ))}
+      <div
+        className={`jamboreeMovingMarker${step < roll && !reducedMotion ? " is-moving" : ""}`}
+        style={getSpaceGridPosition(position)}
+        data-position={position}
+        aria-hidden="true"
+      >
+        <img
+          className="jamboreePlayerMarker"
+          src={jamboreeCharacterImages[player.characterId]}
+          alt=""
+          data-player-number={move.playerIndex + 1}
+          style={{ backgroundColor: jamboreeCharacterColors[player.characterId] }}
+        />
+      </div>
+    </>
   );
 }
 
@@ -181,6 +198,12 @@ export default function JamboreeGame({
         !(event.type === "minigame" && event.result === "loss"),
     )
     .reverse();
+  // The most recent thing worth telling the next player about: coins, a star, or a minigame win,
+  // or failing those the last move
+  const lastNotableEvent =
+    visibleActivity.find(
+      (event) => event.type === "coins" || event.type === "star" || event.type === "minigame",
+    ) ?? visibleActivity.find((event) => event.type === "move");
   const lastMoveEvent = lastTurnEvents.find((event) => event.type === "move");
   const lastCoinEvent = lastTurnEvents.find((event) => event.type === "coins");
   const lastPurchase =
@@ -214,7 +237,7 @@ export default function JamboreeGame({
   return (
     <section className="jamboreeGame" aria-label="Jamboree game">
       <header className="jamboreeGameHeader">
-        <div>
+        <div className="jamboreeGameTitle">
           <p className="jamboreeEyebrow">Jamboree</p>
           <h2>
             Round {view.round} <span>of {view.totalRounds}</span>
@@ -525,6 +548,12 @@ export default function JamboreeGame({
             ) : view.phase === "landing" || view.phase === "star-purchase" ? null : (
               <p className="jamboreePhaseNotice">Minigame phase is next.</p>
             )}
+            {view.phase === "turn" && lastNotableEvent && (
+              <p className="jamboreeLastEvent">
+                <span>Last:</span> <strong>{getPlayerName(lastNotableEvent.playerIndex)}</strong>{" "}
+                {describeActivity(lastNotableEvent)}
+              </p>
+            )}
           </div>
 
           {view.spaces.map((space) => {
@@ -536,7 +565,8 @@ export default function JamboreeGame({
             );
             const hasStar = space.index === view.starSpaceIndex;
             const spaceName = space.kind === "blue" ? "Blue space" : "Red space";
-            const marker = space.kind === "blue" ? "+" : "−";
+            // The coins a space gives or takes, as the directions describe it
+            const marker = space.kind === "blue" ? "+3" : "−3";
 
             return (
               <div
@@ -571,11 +601,17 @@ export default function JamboreeGame({
                   </span>
                 )}
                 {occupants.length > 0 && (
-                  <span className="jamboreeMarkers" aria-hidden="true">
+                  <span
+                    className="jamboreeMarkers"
+                    data-count={occupants.length}
+                    aria-hidden="true"
+                  >
                     {occupants.map((index) => (
                       <img
                         key={`${index}-${view.players[index].position}`}
-                        className="jamboreePlayerMarker"
+                        className={`jamboreePlayerMarker${
+                          !isMiniGame && index === view.currentPlayerIndex ? " is-current" : ""
+                        }`}
                         src={jamboreeCharacterImages[view.players[index].characterId]}
                         alt=""
                         data-player-number={index + 1}
