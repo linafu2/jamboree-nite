@@ -234,7 +234,7 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -284,7 +284,7 @@ test("the die rolls for the full reveal duration", async ({ page }) => {
   await page.clock.install({ time: new Date(now.getTime() - 60_000) });
   await page.clock.pauseAt(now);
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -753,7 +753,7 @@ for (const [phase, positions, delta] of [
     await page.clock.install({ time: new Date(now.getTime() - 60_000) });
     await page.clock.pauseAt(now);
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
     await page.evaluate(async (currentPhase) => {
       const path = "/tests/e2e/fixtures/board-controls.tsx";
       const fixture: typeof import("./fixtures/board-controls") = await import(

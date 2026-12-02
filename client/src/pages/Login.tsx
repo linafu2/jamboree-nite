@@ -28,11 +28,11 @@ export default function Login({ setAuth }: LoginProps) {
         <span>♦</span>
       </div>
       <header className="loginBrand">
-        <h1>GameNite</h1>
+        <h1>JamboreeNite</h1>
         <p className="loginTagline">Board games, minigames, and tournaments with friends</p>
       </header>
       <form className="login" onSubmit={(e) => handleSubmit(e)}>
-        <h2>Log into GameNite</h2>
+        <h2>Log into JamboreeNite</h2>
         <input
           type="text"
           value={username}
@@ -84,7 +84,7 @@ export default function Login({ setAuth }: LoginProps) {
         </button>
       </form>
       <div className="loginWarning">
-        GameNite stores passwords in cleartext; reusing passwords here is a catastrophically bad
+        JamboreeNite stores passwords in cleartext; reusing passwords here is a catastrophically bad
         idea
       </div>
     </div>
