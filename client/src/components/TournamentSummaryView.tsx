@@ -1,7 +1,6 @@
 import "./GameSummaryView.css";
 import type { TournamentInfo } from "@gamenite/shared";
 import { NavLink, useNavigate } from "react-router-dom";
-import useAuth from "../hooks/useAuth.ts";
 import useTimeSince from "../hooks/useTimeSince.ts";
 
 /**

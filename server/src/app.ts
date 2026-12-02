@@ -81,6 +81,8 @@ app.use(
         .get("/:id/leaderboard/full", leaderboard.getTournament)
         .post("/:id/edit", tournament.postByIdEdit)
         .post("/:id/chat", tournament.postChat)
+        .post("/:id/chat/mute", tournament.postChatMute)
+        .post("/:id/ban", tournament.postBan)
         .post("/:id/delete", tournament.postByIdDelete)
         .post("/:id/join", tournament.postByIdJoin)
         .post("/:id/request", tournament.postByIdRequest)

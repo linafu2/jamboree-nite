@@ -465,8 +465,11 @@ export interface PresenceRecord {
  * - `chatId`: the chat that holds the messages
  * - `strikes`: how many banned words each user has said in it, by user id; a
  *   missing user has said none
+ * - `muted`: users a host or cohost has muted, who can read the chat but not
+ *   send to it
  */
 export interface TournamentChatRecord {
   chatId: RecordId; // References Chat records
   strikes: Record<RecordId, number>;
+  muted?: RecordId[]; // References User records
 }

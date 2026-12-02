@@ -237,6 +237,30 @@ export const getTournamentChat = async (
   return res.data;
 };
 
+/**
+ * As the host or cohost, mutes or unmutes someone in a tournament's chat
+ *
+ * @returns the chat, as the host or cohost now sees it
+ */
+export const setTournamentChatMute = async (
+  auth: UserAuth,
+  tournamentId: string,
+  username: string,
+  muted: boolean,
+): Promise<TournamentChatInfo> => {
+  const res = await api.post<TournamentChatInfo | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/chat/mute`,
+    { auth, payload: { username, muted } },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/** As the host or cohost, bans someone from a tournament */
+export const banFromTournament = (auth: UserAuth, tournamentId: string, username: string) =>
+  postLobby("ban", auth, tournamentId, { username });
+
 /** Joins a tournament with an invite link the user was sent in a chat */
 export const joinTournament = (auth: UserAuth, tournamentId: string) =>
   postLobby("join", auth, tournamentId);

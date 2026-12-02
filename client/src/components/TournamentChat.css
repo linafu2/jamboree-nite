@@ -12,3 +12,26 @@
   margin: 0;
   padding: 0.5rem 1rem;
 }
+
+.tournamentChatModeration {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tournamentChatModeration h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tournamentChatModerationRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tournamentChatModerationRow input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}

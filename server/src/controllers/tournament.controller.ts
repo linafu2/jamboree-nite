@@ -17,6 +17,8 @@ import {
   zTournamentRoundAction,
   zTournamentScheduleStart,
   zTournamentSettings,
+  zTournamentBan,
+  zTournamentChatMute,
 } from "@gamenite/shared";
 import { z } from "zod";
 import {
@@ -45,7 +47,7 @@ import {
   requestToLeave,
 } from "../services/tournamentLeave.service.ts";
 import { serializeTournament } from "../services/tournamentQueue.ts";
-import { getTournamentChat } from "../services/tournamentChat.service.ts";
+import { getTournamentChat, setTournamentChatMute } from "../services/tournamentChat.service.ts";
 import {
   abandonScheduledGame,
   completeScheduledRound,
@@ -58,6 +60,7 @@ import {
   createTournamentNotification,
 } from "../services/notification.service.ts";
 import {
+  banParticipant,
   decideParticipant,
   hasUsableInvite,
   joinTournament,
@@ -65,7 +68,12 @@ import {
   leaveTournament,
   requestToJoin,
 } from "../services/tournamentLobby.service.ts";
-import { sendNotifications, sendTournamentUpdate, tournamentRoom } from "../realtime.ts";
+import {
+  sendNotifications,
+  sendTournamentChatUpdate,
+  sendTournamentUpdate,
+  tournamentRoom,
+} from "../realtime.ts";
 import { logSocketError } from "./socket.controller.ts";
 import { fillDueLineups, fillLineupIfDue } from "../services/tournamentLineup.service.ts";
 import { type RestAPI, type SocketAPI, type UserWithId } from "../types.ts";
@@ -609,6 +617,85 @@ export const postChat: RestAPI<TournamentChatInfo, { id: string }> = async (req,
 
   try {
     res.send(await getTournamentChat(user, req.params.id, new Date()));
+  } catch (error) {
+    sendLobbyError(res, error);
+  }
+};
+
+/**
+ * Handle POST requests to `/api/tournament/:id/chat/mute`: the host or cohost
+ * mutes or unmutes someone in the tournament's chat. The user is told right
+ * away, and is sent a notification when they are muted. Answered with the
+ * chat as the host or cohost sees it.
+ */
+export const postChatMute: RestAPI<TournamentChatInfo, { id: string }> = async (req, res) => {
+  const body = withAuth(zTournamentChatMute).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  const { username, muted } = body.data.payload;
+  let result: Awaited<ReturnType<typeof setTournamentChatMute>>;
+  try {
+    result = await setTournamentChatMute(user, req.params.id, username, muted, new Date());
+  } catch (error) {
+    sendLobbyError(res, error);
+    return;
+  }
+
+  sendTournamentChatUpdate(result.userId, result.userInfo);
+  // The mute is already saved, so a problem notifying the player is only logged
+  if (muted && result.changed) {
+    try {
+      sendNotifications([
+        await createTournamentNotification(
+          user.userId,
+          result.userId,
+          "tournamentMuted",
+          req.params.id,
+          new Date(),
+        ),
+      ]);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.log(`ERR! couldn't send mute notification: ${String(error)}`);
+    }
+  }
+  res.send(result.organizerInfo);
+};
+
+/**
+ * Handle POST requests to `/api/tournament/:id/ban`: the host or cohost bans
+ * someone from the tournament (see `banParticipant`). Answered with the
+ * updated tournament, which everyone viewing it is also sent.
+ */
+export const postBan: RestAPI<TournamentInfo, { id: string }> = async (req, res) => {
+  const body = withAuth(zTournamentBan).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    await fillLineupIfDue(req.params.id, new Date());
+    const tournament = await serializeTournament(req.params.id, () =>
+      banParticipant(user, req.params.id, body.data.payload.username, new Date()),
+    );
+    sendTournamentUpdate(tournament);
+    res.send(tournament);
   } catch (error) {
     sendLobbyError(res, error);
   }

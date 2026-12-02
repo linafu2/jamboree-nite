@@ -5,6 +5,10 @@ import { Navigate, NavLink, useParams } from "react-router-dom";
 import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
 import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
 import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
+import BannedTournamentView, {
+  HostedBy,
+  isBannedFrom,
+} from "../components/BannedTournamentView.tsx";
 import TournamentChat from "../components/TournamentChat.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentPreview from "../components/TournamentPreview.tsx";
@@ -33,8 +37,9 @@ function PlayerLink({ user }: { user: SafeUserInfo }) {
  * contestant is, and under it the leaderboard preview. On the right are the contestants (AI bots included,
  * labelled as bots) and the waitlist, where contestants can ask to leave,
  * waitlisted players say they'd like an open spot, and the hosts elect
- * replacements, and the tournament's chat for everyone it hasn't banned.
- * Everything on it updates live.
+ * replacements, and the tournament's chat. Everything on it updates live.
+ *
+ * Players banned from the tournament only see its title and its hosts.
  *
  * This is a first version, to expand once tournaments run their games.
  */
@@ -78,32 +83,25 @@ export default function LiveTournamentLobby() {
     .map(({ user }) => user);
   const leaving = new Set(tournament.leaveRequests.map(({ user }) => user.username));
   const onWaitlist = waitlist.some(({ username }) => username === auth.username);
-  // Everyone but the tournament's banned players can use its chat
-  const banned = tournament.participants.some(
-    ({ user, status }) => user.username === auth.username && status === "banned",
+  const title = `${tournament.tournamentName}: Live Lobby`;
+  const awardCeremony = (
+    <div>
+      <AwardCeremonyLink tournamentId={id} tournamentName={tournament.tournamentName} />
+    </div>
   );
+
+  // Banned players only see the tournament's title and who hosts it
+  if (isBannedFrom(tournament, auth.username)) {
+    return <BannedTournamentView tournament={tournament} title={title} />;
+  }
 
   return (
     <div className="content tournamentLobby">
       <div className="spacedSection">
-        <h1>{tournament.tournamentName}: Live Lobby</h1>
-        <p>
-          Hosted by{" "}
-          <NavLink to={`/profile/${tournament.host.username}`}>{tournament.host.display}</NavLink>
-          {tournament.coHost && (
-            <>
-              {" "}
-              with{" "}
-              <NavLink to={`/profile/${tournament.coHost.username}`}>
-                {tournament.coHost.display}
-              </NavLink>
-            </>
-          )}
-        </p>
+        <h1>{title}</h1>
+        <HostedBy tournament={tournament} />
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
-        <div>
-          <AwardCeremonyLink tournamentId={id} tournamentName={tournament.tournamentName} />
-        </div>
+        {awardCeremony}
 
         <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
         <LeaderboardPreview tournamentId={id} />
@@ -184,7 +182,7 @@ export default function LiveTournamentLobby() {
 
         <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
 
-        {!banned && <TournamentChat tournamentId={id} />}
+        <TournamentChat tournamentId={id} onTournamentUpdate={update} />
       </aside>
     </div>
   );

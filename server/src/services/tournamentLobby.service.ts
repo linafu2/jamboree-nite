@@ -264,3 +264,49 @@ export async function decideParticipant(
     notify: newStatus === "accepted" ? "tournamentAccepted" : "tournamentWaitlisted",
   };
 }
+
+/**
+ * Bans someone from a tournament, as its host or cohost. A banned player
+ * can't join, can't use the tournament's chat, and only sees the
+ * tournament's title and hosts. Anyone can be banned, including people who
+ * have only been watching, except the host and cohost. Contestants can only
+ * be banned until the lineup locks, since after that they hold a spot in the
+ * schedule; they can still be muted in the chat.
+ *
+ * @param organizer - The host or cohost
+ * @param tournamentId - Ostensible tournament id
+ * @param username - Who to ban
+ * @param now - The current time
+ * @returns the updated tournament
+ * @throws if there is no such tournament or user, the user asking isn't its
+ *   host or cohost, the user to ban is, they are already banned, or they are
+ *   a contestant and the lineup has locked
+ */
+export async function banParticipant(
+  organizer: UserWithId,
+  tournamentId: string,
+  username: string,
+  now: Date,
+): Promise<TournamentInfo> {
+  const tournament = await TournamentRepo.find(tournamentId);
+  if (!tournament) throw new Error("Tournament not found");
+  if (!isOrganizer(tournament, organizer.userId)) {
+    throw new Error("Only the host or cohost can do this");
+  }
+  const player = await getUserByUsername(username);
+  if (!player) throw new Error(`There is no user named ${username}`);
+  if (isOrganizer(tournament, player.userId)) {
+    throw new Error("The host and cohost can't be banned");
+  }
+  const status = statusOf(tournament, player.userId);
+  if (status === "banned") throw new Error(`${username} is already banned`);
+  if (status === "accepted" && lineupLockedReason(tournament, now)) {
+    throw new Error("Contestants can't be banned once the lineup is final; mute them instead");
+  }
+  return setStatus(
+    tournamentId,
+    withoutInterest(tournament, player.userId),
+    player.userId,
+    "banned",
+  );
+}

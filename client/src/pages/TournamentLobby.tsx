@@ -3,9 +3,13 @@ import "./TournamentLobby.css";
 import { useState } from "react";
 import type { ParticipantStatus, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
-import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
+import BannedTournamentView, {
+  HostedBy,
+  isBannedFrom,
+} from "../components/BannedTournamentView.tsx";
 import ConfirmDialog from "../components/ConfirmDialog.tsx";
 import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
+import TournamentChat from "../components/TournamentChat.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentInvitePicker from "../components/TournamentInvitePicker.tsx";
 import useAuth from "../hooks/useAuth.ts";
@@ -16,7 +20,6 @@ import { getTournamentById } from "../services/tournamentService.ts";
 import { canEdit, hasStarted, isLocked, isOrganizer } from "../util/tournamentLinks.ts";
 import { sendTournamentInvites } from "../util/sendTournamentInvites.ts";
 import { tournamentInvitees } from "../util/groupInvites.ts";
-import EditTournament from "./EditTournament.tsx";
 
 /** Section headings for each participant status, in the order they are shown */
 const STATUS_HEADINGS: [ParticipantStatus, string][] = [
@@ -130,7 +133,8 @@ function LobbyInvites({
  * The lobby for one tournament, at `/tournament/:tournamentId`: its details
  * and participants on the left, and its contestants and waitlist on the
  * right, with the buttons for joining, leaving, and (for hosts) deciding who
- * gets in.
+ * gets in, and the tournament's chat (the same one as its live lobby's).
+ * Players banned from the tournament only see its title and hosts.
  */
 export default function TournamentLobby() {
   const { tournamentId } = useParams();
@@ -147,6 +151,10 @@ export default function TournamentLobby() {
   // Once a tournament starts, its waiting room is replaced by the live lobby
   if (hasStarted(tournament)) {
     return <Navigate to={`/tournament/${tournament.tournamentId}/live`} replace />;
+  }
+  // Banned players only see who hosts the tournament
+  if (isBannedFrom(tournament, username)) {
+    return <BannedTournamentView tournament={tournament} title={tournament.tournamentName} />;
   }
 
   const organizer = isOrganizer(tournament, username);
@@ -171,19 +179,7 @@ export default function TournamentLobby() {
     <div className="content tournamentLobby">
       <div className="spacedSection">
         <h1>{tournament.tournamentName}</h1>
-        <p>
-          Hosted by{" "}
-          <NavLink to={`/profile/${tournament.host.username}`}>{tournament.host.display}</NavLink>
-          {tournament.coHost && (
-            <>
-              {" "}
-              with{" "}
-              <NavLink to={`/profile/${tournament.coHost.username}`}>
-                {tournament.coHost.display}
-              </NavLink>
-            </>
-          )}
-        </p>
+        <HostedBy tournament={tournament} />
         <p>Starts {new Date(tournament.date).toLocaleString()}</p>
         {/* Only the host and cohost can edit, and only until the lineup locks */}
         {canEdit(tournament, username) && (
@@ -271,9 +267,6 @@ export default function TournamentLobby() {
             {/* From now on, contestants ask to leave and the hosts pick replacements */}
             <TournamentLeaveRequests tournament={tournament} onUpdate={lobby.setTournament} />
           </>
-        )}
-        {myStatus === "banned" && (
-          <p className="smallAndGray">You are banned from this tournament.</p>
         )}
         {lobby.actionError && (
           <p className="error-message" role="alert">
@@ -455,6 +448,11 @@ export default function TournamentLobby() {
             </ul>
           </section>
         )}
+        <TournamentChat
+          tournamentId={tournament.tournamentId}
+          onTournamentUpdate={lobby.setTournament}
+        />
+
         <ConfirmDialog
           open={confirmingLeave}
           message={`Leave ${tournament.tournamentName}? Your spot will open up for someone else.`}

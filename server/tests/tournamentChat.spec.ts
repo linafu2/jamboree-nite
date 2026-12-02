@@ -17,6 +17,7 @@ import { censorBannedWords } from "../src/services/tournamentChat.service.ts";
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 const host = { username: "user0", password: "pwd0000" };
+const coHost = { username: "user1", password: "pwd1111" };
 const player = { username: "user2", password: "pwd2222" };
 const banned = { username: "user3", password: "pwd3333" };
 const viewer = { username: "user4", password: "pwd4444" };
@@ -67,10 +68,13 @@ function receivesWithin(client: Client, event: keyof ServerToClientEvents, ms = 
 }
 
 /**
- * A started tournament hosted by user0, with user2 as a contestant and user3
+ * A started tournament hosted by user0 and cohosted by user1, with user2 as a contestant and user3
  * banned, whose banned words are "boo" and "bad apple"
  */
-async function startedTournament(bannedWordLimit: number | null = 3): Promise<string> {
+async function startedTournament(
+  bannedWordLimit: number | null = 3,
+  startsInMs = -60_000,
+): Promise<string> {
   const userId = async (username: string) => (await getUserByUsername(username))!.userId;
   const now = new Date();
   return TournamentRepo.add({
@@ -80,6 +84,7 @@ async function startedTournament(bannedWordLimit: number | null = 3): Promise<st
     createdBy: await userId("user0"),
     createdAt: now.toISOString(),
     host: await userId("user0"),
+    coHost: await userId("user1"),
     participants: [
       { userId: await userId("user2"), status: "accepted" },
       { userId: await userId("user3"), status: "banned" },
@@ -91,7 +96,7 @@ async function startedTournament(bannedWordLimit: number | null = 3): Promise<st
     kickOut: false,
     gameRoundCount: 10,
     capacity: 8,
-    date: new Date(now.getTime() - 60_000).toISOString(),
+    date: new Date(now.getTime() + startsInMs).toISOString(),
   });
 }
 
@@ -133,6 +138,8 @@ describe("A tournament's live lobby chat", () => {
       strikes: 0,
       bannedWordLimit: 3,
       chatBanned: false,
+      exempt: false,
+      muted: false,
     });
     const forViewer = await getChat(tournamentId, viewer);
     expect((forViewer.body as TournamentChatInfo).chatId).toBe(
@@ -222,13 +229,161 @@ describe("A tournament's live lobby chat", () => {
     });
   });
 
-  it("still lets the host chat in it", async () => {
-    const tournamentId = await startedTournament();
-    const { chatId } = (await getChat(tournamentId, host)).body as TournamentChatInfo;
+  it.each([
+    ["host", host],
+    ["cohost", coHost],
+  ])("counts the %s's banned words but never bans them from chat", async (_, organizer) => {
+    const tournamentId = await startedTournament(2);
+    const first = (await getChat(tournamentId, organizer)).body as TournamentChatInfo;
+    expect(first).toMatchObject({ exempt: true, chatBanned: false });
     const client = await connectClient();
-    await joinChat(client, host, chatId);
+    await joinChat(client, organizer, first.chatId);
+
+    for (const [text, strikes] of [
+      ["boo boo", 2],
+      ["boo", 3],
+    ] as const) {
+      const message = next<ChatNewMessagePayload>(client, "chatNewMessage");
+      const update = next<TournamentChatInfo>(client, "tournamentChatUpdated");
+      send(client, "chatSendMessage", {
+        auth: organizer,
+        payload: { chatId: first.chatId, text },
+      });
+      expect((await message).message.text).toBe(text.replace(/boo/g, "***"));
+      expect(await update).toMatchObject({ strikes, chatBanned: false, exempt: true });
+    }
+
     const message = next<ChatNewMessagePayload>(client, "chatNewMessage");
-    send(client, "chatSendMessage", { auth: host, payload: { chatId, text: "welcome" } });
-    expect((await message).message.text).toBe("welcome");
+    send(client, "chatSendMessage", {
+      auth: organizer,
+      payload: { chatId: first.chatId, text: "still here" },
+    });
+    expect((await message).message.text).toBe("still here");
+  });
+});
+
+function moderate(tournamentId: string, path: string, auth: object, payload: object) {
+  return supertest(app).post(`/api/tournament/${tournamentId}/${path}`).send({ auth, payload });
+}
+
+/** Subscribes a client to a user's own updates, as the app does on every page */
+async function subscribe(client: Client, auth: object) {
+  send(client, "userSubscribe", { auth, payload: null });
+  // The subscription is a room join on the server, with no reply
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+describe("Muting in a tournament's chat", () => {
+  it("stops a muted player sending, tells them, and lets the host unmute them", async () => {
+    const tournamentId = await startedTournament();
+    const { chatId } = (await getChat(tournamentId, player)).body as TournamentChatInfo;
+    const muted = await connectClient();
+    const watcher = await connectClient();
+    await subscribe(muted, player);
+    await joinChat(muted, player, chatId);
+    await joinChat(watcher, viewer, chatId);
+
+    const told = next<TournamentChatInfo>(muted, "tournamentChatUpdated");
+    const notified = next<{ kind: string; tournamentName: string; sentBy: { username: string } }>(
+      muted,
+      "notificationNew",
+    );
+    const res = await moderate(tournamentId, "chat/mute", host, {
+      username: player.username,
+      muted: true,
+    });
+    expect(res.status).toBe(200);
+    expect((res.body as TournamentChatInfo).mutedUsers).toMatchObject([
+      { username: player.username },
+    ]);
+    expect(await told).toMatchObject({ tournamentId, muted: true });
+    expect(await notified).toMatchObject({
+      kind: "tournamentMuted",
+      tournamentName: "Chat Night",
+      sentBy: { username: host.username },
+    });
+
+    const blocked = receivesWithin(watcher, "chatNewMessage");
+    send(muted, "chatSendMessage", { auth: player, payload: { chatId, text: "let me talk" } });
+    expect(await blocked).toBe(false);
+    expect((await getChat(tournamentId, player)).body).toMatchObject({ muted: true });
+
+    // Muting again changes nothing and sends no second notification
+    const again = receivesWithin(muted, "notificationNew");
+    await moderate(tournamentId, "chat/mute", coHost, { username: player.username, muted: true });
+    expect(await again).toBe(false);
+
+    const unmuted = next<TournamentChatInfo>(muted, "tournamentChatUpdated");
+    const after = await moderate(tournamentId, "chat/mute", coHost, {
+      username: player.username,
+      muted: false,
+    });
+    expect((after.body as TournamentChatInfo).mutedUsers).toEqual([]);
+    expect(await unmuted).toMatchObject({ muted: false });
+    const message = next<ChatNewMessagePayload>(watcher, "chatNewMessage");
+    send(muted, "chatSendMessage", { auth: player, payload: { chatId, text: "thanks" } });
+    expect((await message).message.text).toBe("thanks");
+  });
+
+  it("only lets the host and cohost mute, and never mutes them", async () => {
+    const tournamentId = await startedTournament();
+    const byPlayer = await moderate(tournamentId, "chat/mute", player, {
+      username: viewer.username,
+      muted: true,
+    });
+    expect(byPlayer.status).toBe(400);
+    expect(byPlayer.body).toEqual({ error: "Only the host or cohost can do this" });
+
+    const ofHost = await moderate(tournamentId, "chat/mute", coHost, {
+      username: host.username,
+      muted: true,
+    });
+    expect(ofHost.body).toEqual({ error: "The host and cohost can't be muted" });
+    const nobody = await moderate(tournamentId, "chat/mute", host, {
+      username: "nobody",
+      muted: true,
+    });
+    expect(nobody.body).toEqual({ error: "There is no user named nobody" });
+  });
+});
+
+describe("Banning from a tournament", () => {
+  it("bans a viewer, who then can't use the chat", async () => {
+    const tournamentId = await startedTournament();
+    const res = await moderate(tournamentId, "ban", host, { username: viewer.username });
+    expect(res.status).toBe(200);
+    const banned = (res.body as { participants: { user: { username: string }; status: string }[] })
+      .participants;
+    expect(banned).toContainEqual(
+      expect.objectContaining({
+        user: expect.objectContaining({ username: viewer.username }),
+        status: "banned",
+      }),
+    );
+    expect((await getChat(tournamentId, viewer)).body).toEqual({
+      error: "You are banned from this tournament",
+    });
+    const again = await moderate(tournamentId, "ban", host, { username: viewer.username });
+    expect(again.body).toEqual({ error: `${viewer.username} is already banned` });
+  });
+
+  it("bans a contestant before the lineup locks, but not after", async () => {
+    const later = await startedTournament(3, 7 * 24 * 60 * 60 * 1000);
+    expect((await moderate(later, "ban", coHost, { username: player.username })).status).toBe(200);
+
+    const started = await startedTournament();
+    const res = await moderate(started, "ban", host, { username: player.username });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Contestants can't be banned once the lineup is final; mute them instead",
+    });
+  });
+
+  it("only lets the host and cohost ban, and never bans them", async () => {
+    const tournamentId = await startedTournament();
+    const byPlayer = await moderate(tournamentId, "ban", player, { username: viewer.username });
+    expect(byPlayer.body).toEqual({ error: "Only the host or cohost can do this" });
+    const ofCoHost = await moderate(tournamentId, "ban", host, { username: coHost.username });
+    expect(ofCoHost.body).toEqual({ error: "The host and cohost can't be banned" });
   });
 });

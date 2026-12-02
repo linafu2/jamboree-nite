@@ -13,6 +13,7 @@ import type { SafeUserInfo } from "./user.types.ts";
  * - `tournamentReplaced`: a host elected someone to take your spot, so you left
  * - `tournamentReplacementElected`: a host elected you to take someone's spot
  * - `tournamentReplacedByBot`: an AI bot took your spot, so you left
+ * - `tournamentMuted`: a host muted you in a tournament's chat
  */
 export type NotificationKind =
   | "tournamentInvite"
@@ -23,7 +24,8 @@ export type NotificationKind =
   | "tournamentLeaveRequested"
   | "tournamentReplaced"
   | "tournamentReplacementElected"
-  | "tournamentReplacedByBot";
+  | "tournamentReplacedByBot"
+  | "tournamentMuted";
 
 /**
  * Represents a notification as exposed to the client.
