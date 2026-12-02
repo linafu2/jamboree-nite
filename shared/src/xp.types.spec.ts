@@ -103,4 +103,23 @@ describe("levelFromXp", () => {
     expect(BASE_LEVEL_XP).toBe(100);
     expect(LEVEL_XP_STEP).toBe(25);
   });
+
+  it("never lowers the level when XP goes up", () => {
+    let previous = levelFromXp(0).level;
+    for (let xp = 0; xp <= 20_000; xp += 7) {
+      const { level } = levelFromXp(xp);
+      expect(level).toBeGreaterThanOrEqual(previous);
+      expect(level - previous).toBeLessThanOrEqual(1);
+      previous = level;
+    }
+  });
+
+  it("agrees with xpToReachLevel: the level is the highest one whose threshold is reached", () => {
+    for (let xp = 0; xp <= 5_000; xp += 13) {
+      const { level, xpIntoLevel } = levelFromXp(xp);
+      expect(xpToReachLevel(level)).toBeLessThanOrEqual(xp);
+      expect(xpToReachLevel(level + 1)).toBeGreaterThan(xp);
+      expect(xpToReachLevel(level) + xpIntoLevel).toBe(xp);
+    }
+  });
 });
