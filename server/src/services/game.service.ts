@@ -232,8 +232,7 @@ export async function getGames(): Promise<GameInfo[]> {
   const keys = await GameRepo.getAllKeys();
   const games = await GameRepo.getMany(keys);
   const listed = keys.filter(
-    (_, index) =>
-      !games[index].tournamentId && zGameKey.safeParse(games[index].type).success,
+    (_, index) => !games[index].tournamentId && zGameKey.safeParse(games[index].type).success,
   );
   const unsorted = await Promise.all(listed.map(populateGameInfo));
 
