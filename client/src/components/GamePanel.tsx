@@ -49,39 +49,82 @@ export default function GamePanel({
         <h2>{gameNames[type]}</h2>
         <div className="smallAndGray">Game room created {timeSince(createdAt)}</div>
         {isJamboree && !view && (
-          <div className="content">
-            <p>Rounds: {lobby?.rounds ?? "Not set"}</p>
-            <p role="status" aria-live="polite">
-              {playersNeeded > 0
-                ? `Waiting for ${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} to join.`
-                : "All 4 seats are filled. Waiting for the host to start."}
-            </p>
-            <ol aria-label="Lobby seats">
+          <div className="jamboreeLobby">
+            <div className="jamboreeLobbyInfo">
+              <span className="jamboreePill">Rounds: {lobby?.rounds ?? "Not set"}</span>
+              <p role="status" aria-live="polite">
+                {playersNeeded > 0
+                  ? `Waiting for ${playersNeeded} more player${playersNeeded === 1 ? "" : "s"} to join.`
+                  : "All 4 seats are filled. Waiting for the host to start."}
+              </p>
+            </div>
+            <ol className="jamboreeSeats" aria-label="Lobby seats">
               {Array.from({ length: 4 }, (_, index) => {
-                const humanSeatCount = 4 - botCount;
                 const player = index < humanSeatCount ? players[index] : undefined;
+                const isBot = !player && index >= humanSeatCount;
+                const isYou = player?.username === user.username;
+                const characterId =
+                  player && hasCharacterSelection ? lobby?.characterIds[index] : undefined;
+                const name = player
+                  ? player.display
+                  : isBot
+                    ? `Bot ${index - humanSeatCount + 1}`
+                    : "Open seat";
+                const role = player
+                  ? player.username === createdBy.username
+                    ? "Host"
+                    : "Player"
+                  : isBot
+                    ? "Computer player"
+                    : "Waiting…";
+                const detail =
+                  player && hasCharacterSelection
+                    ? `${role} · ${characterId ? boardGameCharacterLabels[characterId] : "Choosing…"}`
+                    : role;
+                const seatClass = player ? "" : isBot ? " is-bot" : " is-open";
                 return (
-                  <li key={player?.username ?? `seat-${index}`}>
-                    {player
-                      ? `${player.display}${player.username === createdBy.username ? " (host)" : ""}${hasCharacterSelection ? ` — ${lobby?.characterIds[index] ? boardGameCharacterLabels[lobby.characterIds[index]] : "Character not selected"}` : ""}`
-                      : index >= humanSeatCount
-                        ? `Bot ${index - humanSeatCount + 1}`
-                        : "Open seat"}
+                  <li
+                    key={player?.username ?? `seat-${index}`}
+                    className={`jamboreeSeat${seatClass}${isYou ? " is-you" : ""}`}
+                  >
+                    <span
+                      className={`jamboreeSeatIcon${player && !characterId ? " is-initial" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {characterId ? (
+                        <img src={jamboreeCharacterImages[characterId]} alt="" />
+                      ) : player ? (
+                        ([...player.display][0]?.toUpperCase() ?? "?")
+                      ) : isBot ? (
+                        "🤖"
+                      ) : (
+                        "+"
+                      )}
+                    </span>
+                    <span className="jamboreeSeatText">
+                      <span className="jamboreeSeatName">
+                        {name}
+                        {isYou && <span className="jamboreeSeatTag">You</span>}
+                      </span>
+                      <small>{detail}</small>
+                    </span>
                   </li>
                 );
               })}
             </ol>
           </div>
         )}
-        <div className="dottedList">
-          {players.map((player, index) => (
-            <div className="dottedListItem" role="listitem" key={player.username}>
-              {player.username === user.username
-                ? `you are player #${index + 1}`
-                : `Player #${index + 1} is ${player.display}`}
-            </div>
-          ))}
-        </div>
+        {!isJamboree && (
+          <div className="dottedList">
+            {players.map((player, index) => (
+              <div className="dottedListItem" role="listitem" key={player.username}>
+                {player.username === user.username
+                  ? `you are player #${index + 1}`
+                  : `Player #${index + 1} is ${player.display}`}
+              </div>
+            ))}
+          </div>
+        )}
         {
           // If the game hasn't started and user hasn't joined, they can join
           userPlayerIndex < 0 && !view && !isFull && (
