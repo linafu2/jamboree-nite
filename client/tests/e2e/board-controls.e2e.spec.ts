@@ -19,7 +19,8 @@ base("directions appear at entry and activity log opens on demand", async ({ pag
   const directions = page.getByRole("dialog", { name: "How to play" });
   await expect(directions).toBeVisible();
   await expect(directions).toHaveCSS("background-color", "rgb(255, 253, 245)");
-  await expect(directions.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // The board behind the directions is dimmed
+  await expect(directions.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.35)");
   await expect(directions.locator("li")).toHaveText([
     "Roll a 10-sided dice, then choose to move forward or backward.",
     "Blue spaces give 3 coins. Red spaces take 3 coins.",
@@ -111,7 +112,13 @@ base("board width is capped on wide screens and fits narrow screens", async ({ p
   const rootFontSize = await page.evaluate(() =>
     parseFloat(getComputedStyle(document.documentElement).fontSize),
   );
-  expect(wideBoard!.width).toBeCloseTo(48 * rootFontSize, 0);
+  // The board grows to 76rem, but no wider than 1.4 times the game's height, so its spaces keep
+  // their shape
+  const gameHeight = (await page.locator(".jamboreeGame").boundingBox())!.height;
+  expect(wideBoard!.width).toBeCloseTo(
+    Math.min(widePlayArea!.width, 76 * rootFontSize, 1.4 * gameHeight),
+    0,
+  );
   expect(wideBoard!.width).toBeLessThan(widePlayArea!.width);
   expect(wideBoard!.x - widePlayArea!.x).toBeCloseTo(
     (widePlayArea!.width - wideBoard!.width) / 2,
@@ -227,7 +234,7 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -277,7 +284,7 @@ test("the die rolls for the full reveal duration", async ({ page }) => {
   await page.clock.install({ time: new Date(now.getTime() - 60_000) });
   await page.clock.pauseAt(now);
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -746,7 +753,7 @@ for (const [phase, positions, delta] of [
     await page.clock.install({ time: new Date(now.getTime() - 60_000) });
     await page.clock.pauseAt(now);
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
     await page.evaluate(async (currentPhase) => {
       const path = "/tests/e2e/fixtures/board-controls.tsx";
       const fixture: typeof import("./fixtures/board-controls") = await import(

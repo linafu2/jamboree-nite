@@ -66,20 +66,26 @@
   gap: 0.5rem;
   min-height: 4rem;
   padding: 0.5rem;
-  border: 2px solid #b1d5bc;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #193b3c;
+  /* The theme's colors where there is a theme, and the game's own greens where there is not */
+  border: 2px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-radius, 0.5rem);
+  background: var(--profile-surface, #fff);
+  color: var(--profile-text, #193b3c);
   text-align: left;
 }
 
 .jamboreeCharacterOption:not(:disabled):hover {
-  background: #e8f5e8;
+  background: var(--profile-tint, #e8f5e8);
 }
 
 .jamboreeCharacterOption.is-selected {
-  border-color: #267c36;
-  background: #e8f5e8;
+  border-color: var(--profile-accent, #267c36);
+  background: var(--profile-tint, #e8f5e8);
+  box-shadow: 0 0 0 2px var(--profile-accent, #267c36);
+}
+
+.jamboreeCharacterOption:disabled:not(.is-selected) {
+  opacity: 0.6;
 }
 
 .jamboreeCharacterOption:disabled {
@@ -147,9 +153,10 @@
   gap: 0.5rem;
   min-width: 0;
   padding: 0.35rem 0.6rem;
-  border: 2px solid #b1d5bc;
-  border-radius: 0.75rem;
-  background: #fff;
+  border: 2px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-radius, 0.75rem);
+  background: var(--profile-surface, #fff);
+  color: var(--profile-text, inherit);
 }
 
 .jamboreeSeat.is-you {
@@ -175,8 +182,9 @@
   width: 2.25rem;
   height: 2.25rem;
   overflow: hidden;
-  border: 1px solid #b1d5bc;
-  border-radius: 50%;
+  border: 1px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-avatar-radius, 50%);
+  /* Character art is drawn for a light background, so the icon stays light in dark themes */
   background: #fff;
   font-size: 1.1rem;
   font-weight: 700;
@@ -185,7 +193,7 @@
 .jamboreeSeatIcon.is-initial {
   border-color: transparent;
   background: var(--profile-accent, #267c36);
-  color: #fff;
+  color: var(--profile-button-text, #fff);
 }
 
 .jamboreeSeatIcon img {
@@ -216,7 +224,7 @@
   padding: 0 0.4rem;
   border-radius: 999px;
   background: var(--profile-accent, #267c36);
-  color: #fff;
+  color: var(--profile-button-text, #fff);
   font-size: 0.7rem;
 }
 
