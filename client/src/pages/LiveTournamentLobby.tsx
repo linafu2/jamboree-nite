@@ -105,6 +105,8 @@ export default function LiveTournamentLobby() {
 
         <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
         <LeaderboardPreview tournamentId={id} />
+
+        <TournamentChat tournamentId={id} onTournamentUpdate={update} />
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">
@@ -181,8 +183,6 @@ export default function LiveTournamentLobby() {
         />
 
         <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
-
-        <TournamentChat tournamentId={id} onTournamentUpdate={update} />
       </aside>
     </div>
   );

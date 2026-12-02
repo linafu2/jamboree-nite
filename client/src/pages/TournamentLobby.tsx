@@ -192,13 +192,6 @@ export default function TournamentLobby() {
             Edit Tournament
           </button>
         )}
-
-        {/* <div>
-          <AwardCeremonyLink
-            tournamentId={tournament.tournamentId}
-            tournamentName={tournament.tournamentName}
-          />
-        </div> */}
         {joined && (
           <p className="lobbyJoined" role="status">
             {joined}
@@ -256,6 +249,12 @@ export default function TournamentLobby() {
         {organizer && !locked && (
           <LobbyInvites tournament={tournament} onSent={lobby.setTournament} />
         )}
+
+        {/* The chat sits with the details, so the side only has the lineup's own controls */}
+        <TournamentChat
+          tournamentId={tournament.tournamentId}
+          onTournamentUpdate={lobby.setTournament}
+        />
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">
@@ -448,11 +447,6 @@ export default function TournamentLobby() {
             </ul>
           </section>
         )}
-        <TournamentChat
-          tournamentId={tournament.tournamentId}
-          onTournamentUpdate={lobby.setTournament}
-        />
-
         <ConfirmDialog
           open={confirmingLeave}
           message={`Leave ${tournament.tournamentName}? Your spot will open up for someone else.`}
