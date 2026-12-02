@@ -1,6 +1,7 @@
 import { api } from "./api.ts";
 import type {
   ErrorMsg,
+  TournamentChatInfo,
   TournamentCreatePayload,
   TournamentGamePreview,
   TournamentLeaderboard,
@@ -212,6 +213,24 @@ const postLobby = async (
   const res = await api.post<TournamentInfo | ErrorMsg>(
     `${TOURNAMENT_API_URL}/${tournamentId}/${path}`,
     { auth, payload },
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data;
+};
+
+/**
+ * Sends a POST request for a tournament's live lobby chat, as the user sees it
+ *
+ * @throws if the user is banned from the tournament
+ */
+export const getTournamentChat = async (
+  auth: UserAuth,
+  tournamentId: string,
+): Promise<TournamentChatInfo> => {
+  const res = await api.post<TournamentChatInfo | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/chat`,
+    { auth, payload: {} },
     { validateStatus: (status) => status < 500 },
   );
   if ("error" in res.data) throw new Error(res.data.error);

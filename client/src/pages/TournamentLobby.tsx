@@ -2,7 +2,7 @@ import "./NewTournament.css";
 import "./TournamentLobby.css";
 import { useState } from "react";
 import type { ParticipantStatus, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
-import { Navigate, NavLink, useLocation, useParams } from "react-router-dom";
+import { Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
 import ConfirmDialog from "../components/ConfirmDialog.tsx";
 import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
@@ -13,9 +13,10 @@ import useInvitePicker from "../hooks/useInvitePicker.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import useTournamentLobby from "../hooks/useTournamentLobby.ts";
 import { getTournamentById } from "../services/tournamentService.ts";
-import { hasStarted, isLocked, isOrganizer } from "../util/tournamentLinks.ts";
+import { canEdit, hasStarted, isLocked, isOrganizer } from "../util/tournamentLinks.ts";
 import { sendTournamentInvites } from "../util/sendTournamentInvites.ts";
 import { tournamentInvitees } from "../util/groupInvites.ts";
+import EditTournament from "./EditTournament.tsx";
 
 /** Section headings for each participant status, in the order they are shown */
 const STATUS_HEADINGS: [ParticipantStatus, string][] = [
@@ -137,6 +138,7 @@ export default function TournamentLobby() {
   const lobby = useTournamentLobby(tournamentId ?? "");
   const { tournament, busy } = lobby;
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const navigate = useNavigate();
   // An invite link that just added the user says so here
   const joined = (useLocation().state as { joined?: string } | null)?.joined;
 
@@ -183,12 +185,24 @@ export default function TournamentLobby() {
           )}
         </p>
         <p>Starts {new Date(tournament.date).toLocaleString()}</p>
-        <div>
+        {/* Only the host and cohost can edit, and only until the lineup locks */}
+        {canEdit(tournament, username) && (
+          <button
+            type="button"
+            className="primary narrow"
+            aria-label={`Edit ${tournament.tournamentName}`}
+            onClick={() => void navigate(`/tournament/${tournament.tournamentId}/edit`)}
+          >
+            Edit Tournament
+          </button>
+        )}
+
+        {/* <div>
           <AwardCeremonyLink
             tournamentId={tournament.tournamentId}
             tournamentName={tournament.tournamentName}
           />
-        </div>
+        </div> */}
         {joined && (
           <p className="lobbyJoined" role="status">
             {joined}

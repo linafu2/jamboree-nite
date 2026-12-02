@@ -5,6 +5,7 @@ import type { ChatRecord, RecordId } from "../models.ts";
 import { ChatRepo } from "../repository.ts";
 import { areFriends } from "./friend.service.ts";
 import { withLock } from "../lock.ts";
+import { enforceTournamentChatAccess } from "./tournamentChat.service.ts";
 
 /**
  * Expand a stored chat
@@ -42,7 +43,8 @@ export async function createChat(
 
 /**
  * Checks that a user may use a chat. Public chats, such as game chats, are
- * open to everyone. Private chats are open only to their members, and the two
+ * open to everyone, except that a tournament's chat is closed to its banned
+ * players. Private chats are open only to their members, and the two
  * members of a direct chat must still be friends.
  *
  * @param chatId - Ostensible chat id
@@ -52,6 +54,7 @@ export async function createChat(
 export async function enforceChatAccess(chatId: string, user: UserWithId): Promise<void> {
   const chat = await ChatRepo.find(chatId);
   if (!chat) throw new Error(`user ${user.username} accessed invalid chat id '${chatId}'`);
+  if (chat.tournamentId) await enforceTournamentChatAccess(chat.tournamentId, user);
   if (!chat.members) return; //public chat
 
   if (!chat.members.includes(user.userId))
@@ -118,4 +121,16 @@ export async function addMessageToChat(
 export async function getChatMemberIds(chatId: string): Promise<RecordId[] | null> {
   const chat = await ChatRepo.find(chatId);
   return chat?.members ?? null;
+}
+
+/**
+ * The tournament a chat is the live lobby chat of.
+ *
+ * @param chatId - Ostensible chat id
+ * @returns the tournament's id, or null if there is no such chat or it isn't
+ * a tournament's chat
+ */
+export async function getChatTournamentId(chatId: string): Promise<RecordId | null> {
+  const chat = await ChatRepo.find(chatId);
+  return chat?.tournamentId ?? null;
 }

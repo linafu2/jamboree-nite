@@ -47,6 +47,8 @@ export interface AuthRecord {
  *   messages, none for public chats
  * - `conversationId`: for a private chat, the conversation it belongs to
  *   none for public chats
+ * - `tournamentId`: for a tournament's live lobby chat, the tournament; its
+ *   banned players can't use it, and its banned word rules apply
  */
 export interface ChatRecord {
   kind?: "direct" | "group";
@@ -54,6 +56,7 @@ export interface ChatRecord {
   createdAt: DateISO;
   members?: RecordId[]; // References User records
   conversationId?: RecordId; // References Conversation records
+  tournamentId?: RecordId; // References Tournament records
 }
 
 /**
@@ -454,4 +457,16 @@ export interface TournamentWaitlistChatRecord {
  */
 export interface PresenceRecord {
   lastActiveAt: DateISO;
+}
+
+/**
+ * A tournament's live lobby chat. Stored under the tournament's id, so each
+ * tournament has at most one.
+ * - `chatId`: the chat that holds the messages
+ * - `strikes`: how many banned words each user has said in it, by user id; a
+ *   missing user has said none
+ */
+export interface TournamentChatRecord {
+  chatId: RecordId; // References Chat records
+  strikes: Record<RecordId, number>;
 }

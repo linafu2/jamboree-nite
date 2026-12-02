@@ -1,4 +1,5 @@
 import {
+  type TournamentChatInfo,
   type TournamentGamePreview,
   type TournamentInfo,
   type TournamentInviteInfo,
@@ -44,6 +45,7 @@ import {
   requestToLeave,
 } from "../services/tournamentLeave.service.ts";
 import { serializeTournament } from "../services/tournamentQueue.ts";
+import { getTournamentChat } from "../services/tournamentChat.service.ts";
 import {
   abandonScheduledGame,
   completeScheduledRound,
@@ -586,6 +588,31 @@ export const postScheduleCompleteRound = scheduleAction(
   zTournamentRoundAction,
   completeScheduledRound,
 );
+
+/**
+ * Handle POST requests to `/api/tournament/:id/chat`: the tournament's live
+ * lobby chat, as the user sees it (made the first time anyone asks). Anyone
+ * but the tournament's banned players can use it.
+ */
+export const postChat: RestAPI<TournamentChatInfo, { id: string }> = async (req, res) => {
+  const body = withAuth(z.object({})).safeParse(req.body);
+  if (body.error) {
+    res.status(400).send({ error: "Poorly-formed request" });
+    return;
+  }
+
+  const user = await checkAuth(body.data.auth);
+  if (!user) {
+    res.status(403).send({ error: "Invalid credentials" });
+    return;
+  }
+
+  try {
+    res.send(await getTournamentChat(user, req.params.id, new Date()));
+  } catch (error) {
+    sendLobbyError(res, error);
+  }
+};
 
 /**
  * Handle GET requests to `/api/tournament/:id/schedule`: the tournament's

@@ -80,6 +80,7 @@ app.use(
         .get("/:id/schedule", tournament.getSchedule)
         .get("/:id/leaderboard/full", leaderboard.getTournament)
         .post("/:id/edit", tournament.postByIdEdit)
+        .post("/:id/chat", tournament.postChat)
         .post("/:id/delete", tournament.postByIdDelete)
         .post("/:id/join", tournament.postByIdJoin)
         .post("/:id/request", tournament.postByIdRequest)

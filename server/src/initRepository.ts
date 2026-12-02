@@ -16,6 +16,7 @@ import {
   ThreadRepo,
   TournamentInviteRepo,
   TournamentWaitlistChatRepo,
+  TournamentChatRepo,
   TournamentRepo,
   UserRepo,
   PresenceRepo,
@@ -251,6 +252,7 @@ export async function resetEverythingToDefaults() {
   await ProfileRepo.clear();
   await ThreadRepo.clear();
   await TournamentRepo.clear();
+  await TournamentChatRepo.clear();
   await TournamentInviteRepo.clear();
   await TournamentWaitlistChatRepo.clear();
   await UserRepo.clear();

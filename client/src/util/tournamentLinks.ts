@@ -32,15 +32,3 @@ export function isLocked(tournament: TournamentInfo, now: Date = new Date()): bo
 export function canEdit(tournament: TournamentInfo, username: string, now?: Date): boolean {
   return isOrganizer(tournament, username) && !isLocked(tournament, now);
 }
-
-/**
- * Where a tournament's link goes for a user: the live lobby once it has
- * started; before that, the edit page if they can edit it, and the waiting
- * room otherwise (including for hosts once it is about to begin).
- */
-export function tournamentLinkFor(tournament: TournamentInfo, username: string): string {
-  if (hasStarted(tournament)) return `/tournament/${tournament.tournamentId}/live`;
-  return canEdit(tournament, username)
-    ? `/tournament/${tournament.tournamentId}/edit`
-    : `/tournament/${tournament.tournamentId}`;
-}

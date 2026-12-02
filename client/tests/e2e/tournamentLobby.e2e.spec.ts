@@ -116,6 +116,31 @@ test.describe("The tournament lobby", () => {
     await hostPage.close();
   });
 
+  test("shows the Edit Tournament button only to the host and cohost", async ({
+    page,
+    request,
+  }) => {
+    const { tournamentId, name } = await createTournament(request);
+    const editButton = (on: Page) => on.getByRole("button", { name: `Edit ${name}` });
+
+    await openLobby(page, player, tournamentId);
+    await expect(editButton(page)).toHaveCount(0);
+
+    for (const organizer of [host, coHost]) {
+      const organizerPage = await page.context().browser()!.newPage();
+      await openLobby(organizerPage, organizer, tournamentId);
+      await editButton(organizerPage).click();
+      await expect(organizerPage).toHaveURL(`/tournament/${tournamentId}/edit`);
+      await organizerPage.close();
+    }
+  });
+
+  test("hides the Edit Tournament button once the lineup locks", async ({ page, request }) => {
+    const { tournamentId, name } = await createTournament(request, 4, 10 * 60 * 1000);
+    await openLobby(page, host, tournamentId);
+    await expect(page.getByRole("button", { name: `Edit ${name}` })).toHaveCount(0);
+  });
+
   test("lets an invited player join and leave", async ({ page, request }) => {
     const { tournamentId, name } = await createTournament(request);
     await invite(request, tournamentId, player.username);

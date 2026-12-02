@@ -5,6 +5,7 @@ import { Navigate, NavLink, useParams } from "react-router-dom";
 import AwardCeremonyLink from "../components/AwardCeremonyLink.tsx";
 import FullLeaderboardButton from "../components/FullLeaderboardButton.tsx";
 import LeaderboardPreview from "../components/LeaderboardPreview.tsx";
+import TournamentChat from "../components/TournamentChat.tsx";
 import TournamentLeaveRequests from "../components/TournamentLeaveRequests.tsx";
 import TournamentPreview from "../components/TournamentPreview.tsx";
 import useAuth from "../hooks/useAuth.ts";
@@ -32,7 +33,8 @@ function PlayerLink({ user }: { user: SafeUserInfo }) {
  * contestant is, and under it the leaderboard preview. On the right are the contestants (AI bots included,
  * labelled as bots) and the waitlist, where contestants can ask to leave,
  * waitlisted players say they'd like an open spot, and the hosts elect
- * replacements. Everything on it updates live.
+ * replacements, and the tournament's chat for everyone it hasn't banned.
+ * Everything on it updates live.
  *
  * This is a first version, to expand once tournaments run their games.
  */
@@ -76,6 +78,10 @@ export default function LiveTournamentLobby() {
     .map(({ user }) => user);
   const leaving = new Set(tournament.leaveRequests.map(({ user }) => user.username));
   const onWaitlist = waitlist.some(({ username }) => username === auth.username);
+  // Everyone but the tournament's banned players can use its chat
+  const banned = tournament.participants.some(
+    ({ user, status }) => user.username === auth.username && status === "banned",
+  );
 
   return (
     <div className="content tournamentLobby">
@@ -177,6 +183,8 @@ export default function LiveTournamentLobby() {
         />
 
         <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
+
+        {!banned && <TournamentChat tournamentId={id} />}
       </aside>
     </div>
   );

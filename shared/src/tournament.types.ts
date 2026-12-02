@@ -580,3 +580,20 @@ export const zTournamentGameResultPayload = zTournamentGameAction.extend({
     )
     .min(1),
 });
+
+/**
+ * A tournament's live lobby chat, as one user sees it.
+ * - `chatId`: the chat that holds the messages
+ * - `strikes`: how many banned words the user has said in it
+ * - `bannedWordLimit`: how many banned words anyone can say before they are
+ *   banned from the chat, if the tournament has a limit
+ * - `chatBanned`: whether the user has reached the limit, so can no longer
+ *   send messages (they can still read them)
+ */
+export interface TournamentChatInfo {
+  tournamentId: string;
+  chatId: string;
+  strikes: number;
+  bannedWordLimit?: number;
+  chatBanned: boolean;
+}
