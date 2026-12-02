@@ -17,8 +17,20 @@ export default function Login({ setAuth }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="container">
-      <h1>GameNite</h1>
+    <div className="loginPage">
+      {/* Game pieces floating in the background, for decoration only */}
+      <div className="loginDecor" aria-hidden="true">
+        <span>⚄</span>
+        <span>★</span>
+        <span>●</span>
+        <span>⚂</span>
+        <span>★</span>
+        <span>♦</span>
+      </div>
+      <header className="loginBrand">
+        <h1>GameNite</h1>
+        <p className="loginTagline">Board games, minigames, and tournaments with friends</p>
+      </header>
       <form className="login" onSubmit={(e) => handleSubmit(e)}>
         <h2>Log into GameNite</h2>
         <input
@@ -71,7 +83,7 @@ export default function Login({ setAuth }: LoginProps) {
           {mode === "signup" ? "Use Existing Account" : "Create New Account"}
         </button>
       </form>
-      <div className="smallAndGray" style={{ marginTop: "1rem" }}>
+      <div className="loginWarning">
         GameNite stores passwords in cleartext; reusing passwords here is a catastrophically bad
         idea
       </div>
