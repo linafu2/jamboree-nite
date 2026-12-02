@@ -536,7 +536,8 @@ export default function JamboreeGame({
             );
             const hasStar = space.index === view.starSpaceIndex;
             const spaceName = space.kind === "blue" ? "Blue space" : "Red space";
-            const marker = space.kind === "blue" ? "+" : "−";
+            // The coins a space gives or takes, as the directions describe it
+            const marker = space.kind === "blue" ? "+3" : "−3";
 
             return (
               <div
@@ -571,11 +572,17 @@ export default function JamboreeGame({
                   </span>
                 )}
                 {occupants.length > 0 && (
-                  <span className="jamboreeMarkers" aria-hidden="true">
+                  <span
+                    className="jamboreeMarkers"
+                    data-count={occupants.length}
+                    aria-hidden="true"
+                  >
                     {occupants.map((index) => (
                       <img
                         key={`${index}-${view.players[index].position}`}
-                        className="jamboreePlayerMarker"
+                        className={`jamboreePlayerMarker${
+                          !isMiniGame && index === view.currentPlayerIndex ? " is-current" : ""
+                        }`}
                         src={jamboreeCharacterImages[view.players[index].characterId]}
                         alt=""
                         data-player-number={index + 1}

@@ -550,10 +550,19 @@
   color: white;
 }
 
+/* The star space is the most eye-catching space on the board: a gold tile with a big star */
 .jamboreeSpace.has-star {
+  border-color: #a56a0a;
+  background: radial-gradient(circle at 50% 40%, #ffe9a3, #f1bd42 60%, #d99a2b);
+  color: #6b4306;
   box-shadow:
-    0 0 0 5px #d59322,
+    0 0 0 3px #fff4cc,
+    0 0 14px 4px rgb(241 189 66 / 75%),
     0 3px 0 rgb(38 72 56 / 20%);
+}
+
+.jamboreeSpace.has-star .jamboreeSpaceMark {
+  display: none;
 }
 
 .jamboreeSpace.is-forward-option,
@@ -569,53 +578,86 @@
 }
 
 .jamboreeSpaceStar {
-  position: absolute;
-  top: -0.5rem;
-  right: -0.45rem;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 1.55rem;
-  aspect-ratio: 1;
-  border: 2px solid #fff8df;
-  border-radius: 50%;
-  background: #d99a2b;
   color: #fff;
-  font-size: 1rem;
+  font-size: clamp(1.6rem, 5cqh, 2.6rem);
   line-height: 1;
-  text-shadow: 0 1px 2px rgb(75 47 5 / 50%);
+  -webkit-text-stroke: 1px #a56a0a;
+  text-shadow: 0 2px 3px rgb(75 47 5 / 45%);
 }
 
+/* The number is small print; the color says what the space does */
 .jamboreeSpaceNumber {
   position: absolute;
-  top: 0.15rem;
-  left: 0.3rem;
-  font-size: 0.62rem;
+  top: 0.2rem;
+  left: 0.35rem;
+  font-size: 0.55rem;
   font-weight: 700;
-  opacity: 0.85;
+  opacity: 0.6;
 }
 
 .jamboreeSpaceMark {
-  font-size: 1.3rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 18%);
+  font-size: 0.85rem;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.2;
 }
 
+/* With pieces on a space, the pieces take the whole space, so the coin mark and star step back */
+.jamboreeSpace:has(.jamboreeMarkers) .jamboreeSpaceMark,
+.jamboreeSpace:has(.jamboreeMarkers) .jamboreeSpaceStar {
+  opacity: 0;
+}
+
+/* The pieces fill the space: one piece is big, and more share it in a 2x2 grid */
 .jamboreeMarkers {
   position: absolute;
-  right: 0.15rem;
-  bottom: 0.15rem;
+  inset: 0.9rem 0.35rem 0.35rem;
+  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(2, 1.45rem);
-  gap: 0.1rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  gap: 0.15rem;
+}
+
+.jamboreeMarkers:not([data-count="1"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.jamboreeMarkers .jamboreePlayerMarker,
+.jamboreeMovingMarker .jamboreePlayerMarker {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  border-width: 2px;
+  border-radius: 0.45rem;
+}
+
+/* The current player's piece is lifted and outlined in gold, so it is easy to find */
+.jamboreeMarkers .jamboreePlayerMarker.is-current {
+  position: relative;
+  z-index: 1;
+  border-color: #fff4cc;
+  box-shadow:
+    0 0 0 2px #d99a2b,
+    0 0 10px 3px rgb(241 189 66 / 85%);
 }
 
 .jamboreeMovingMarker {
   z-index: 4;
-  align-self: end;
-  justify-self: end;
-  margin: 0 0.15rem 0.15rem 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0.9rem 0.35rem 0.35rem;
   pointer-events: none;
+}
+
+.jamboreeMovingMarker .jamboreePlayerMarker {
+  height: 100%;
 }
 
 .jamboreeMovingMarker.is-moving .jamboreePlayerMarker {
@@ -939,9 +981,7 @@
   }
 
   .jamboreeMarkers {
-    right: 0.05rem;
-    bottom: 0.05rem;
-    grid-template-columns: repeat(2, 1.2rem);
+    inset: 0.7rem 0.15rem 0.15rem;
     gap: 0.05rem;
   }
 
