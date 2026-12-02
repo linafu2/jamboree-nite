@@ -7,10 +7,55 @@ div.gameContainer {
   gap: 0.75rem;
 }
 
+/* With the chat folded away, the game takes the whole width except for a thin tab */
+div.gameContainer.chatCollapsed {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.gameChat {
+  display: grid;
+  grid-template-rows: max-content minmax(0, 1fr);
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gameChatBody {
+  display: grid;
+  min-height: 0;
+}
+
+.gameChatBody[hidden] {
+  display: none;
+}
+
+.gameChatToggle {
+  justify-self: end;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.chatCollapsed .gameChatToggle {
+  writing-mode: vertical-rl;
+  padding: 0.75rem 0.35rem;
+}
+
 @media (max-width: 760px) {
   div.gameContainer {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 0.38fr);
     gap: 0.25rem;
+  }
+
+  div.gameContainer.chatCollapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) max-content;
+  }
+
+  .chatCollapsed .gameChatToggle {
+    writing-mode: horizontal-tb;
+    padding: 0.3rem 0.75rem;
   }
 }

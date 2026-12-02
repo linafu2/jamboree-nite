@@ -214,7 +214,7 @@ export default function JamboreeGame({
   return (
     <section className="jamboreeGame" aria-label="Jamboree game">
       <header className="jamboreeGameHeader">
-        <div>
+        <div className="jamboreeGameTitle">
           <p className="jamboreeEyebrow">Jamboree</p>
           <h2>
             Round {view.round} <span>of {view.totalRounds}</span>

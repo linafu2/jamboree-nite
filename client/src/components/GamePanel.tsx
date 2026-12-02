@@ -1,4 +1,5 @@
 import "./GamePanel.css";
+import { useEffect } from "react";
 import { boardGameCharacterLabels, zBoardGameCharacterId, type GameInfo } from "@gamenite/shared";
 import { BOARD_GAME_LOBBY_GAMES, gameNames } from "../util/consts.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
@@ -6,6 +7,11 @@ import GameDispatch from "../games/GameDispatch.tsx";
 import useSocketsForGame from "../hooks/useSocketsForGame.ts";
 import useTimeSince from "../hooks/useTimeSince.ts";
 import { jamboreeCharacterImages } from "../games/jamboreeCharacterImages.ts";
+
+interface GamePanelProps extends GameInfo {
+  /** Told whether a board game is being played, so the page can make room for the board */
+  onPlayingChange?: (playing: boolean) => void;
+}
 
 /**
  * A game panel allows viewing the status and players of a live game
@@ -19,7 +25,8 @@ export default function GamePanel({
   minPlayers,
   maxPlayers,
   boardGameLobby,
-}: GameInfo) {
+  onPlayingChange,
+}: GamePanelProps) {
   const { user } = useLoginContext();
   const timeSince = useTimeSince();
 
@@ -42,12 +49,24 @@ export default function GamePanel({
   const isHost = user.username === createdBy.username;
   const isFull = players.length >= humanSeatCount;
   const playersNeeded = Math.max(0, humanSeatCount - players.length);
+  const isPlayingBoardGame = isJamboree && !!view;
+
+  useEffect(() => {
+    onPlayingChange?.(isPlayingBoardGame);
+  }, [isPlayingBoardGame, onPlayingChange]);
 
   return hasWatched ? (
     <div className="gamePanel">
       <div className="gameRoster">
-        <h2>{gameNames[type]}</h2>
-        <div className="smallAndGray">Game room created {timeSince(createdAt)}</div>
+        {
+          // During a board game the board says what it is, so its height goes to the board
+          !isPlayingBoardGame && (
+            <>
+              <h2>{gameNames[type]}</h2>
+              <div className="smallAndGray">Game room created {timeSince(createdAt)}</div>
+            </>
+          )
+        }
         {isJamboree && !view && (
           <div className="jamboreeLobby">
             <div className="jamboreeLobbyInfo">
