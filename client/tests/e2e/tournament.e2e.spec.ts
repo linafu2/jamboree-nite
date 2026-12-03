@@ -70,19 +70,37 @@ async function clickTournamentLink(
   await page.getByRole("link", { name: `A tournament: ${name}` }).click();
 }
 
+/**
+ * Logs in as the host or cohost, clicks a tournament's link, which opens its
+ * lobby, and opens the edit page with the lobby's Edit Tournament button
+ */
+async function openEditPage(
+  page: Page,
+  user: { username: string; password: string },
+  tournamentId: string,
+  name: string,
+) {
+  await clickTournamentLink(page, user, name);
+  await page.waitForURL(`/tournament/${tournamentId}`);
+  await page.getByRole("button", { name: `Edit ${name}` }).click({ timeout: 15_000 });
+  await page.waitForURL(`/tournament/${tournamentId}/edit`);
+}
+
 test.describe("Clicking a tournament under All tournaments", () => {
-  test("takes the host to the edit page before it starts", async ({ page }) => {
+  test("takes the host to the lobby, where Edit Tournament opens the edit page", async ({
+    page,
+  }) => {
     const { tournamentId, name } = await createTournament(page);
-    await clickTournamentLink(page, host, name);
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await openEditPage(page, host, tournamentId, name);
     await expect(page.getByRole("heading", { name: "Edit Tournament" })).toBeVisible();
     await expect(page.getByLabel("Tournament name:")).toHaveValue(name);
   });
 
-  test("takes the cohost to the edit page before it starts", async ({ page }) => {
+  test("takes the cohost to the lobby, where Edit Tournament opens the edit page", async ({
+    page,
+  }) => {
     const { tournamentId, name } = await createTournament(page);
-    await clickTournamentLink(page, coHost, name);
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await openEditPage(page, coHost, tournamentId, name);
     await expect(page.getByRole("heading", { name: "Edit Tournament" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete Tournament" })).toBeVisible();
   });
@@ -94,6 +112,7 @@ test.describe("Clicking a tournament under All tournaments", () => {
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Edit Tournament" })).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Delete Tournament" })).not.toBeVisible();
+    await expect(page.getByRole("button", { name: `Edit ${name}` })).toHaveCount(0);
   });
 
   test("takes the host to the live lobby once the tournament has started", async ({ page }) => {
@@ -119,8 +138,7 @@ test.describe("Clicking a tournament under All tournaments", () => {
 test.describe("The edit tournament page", () => {
   test("saves changed settings", async ({ page }) => {
     const { tournamentId, name } = await createTournament(page);
-    await clickTournamentLink(page, host, name);
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await openEditPage(page, host, tournamentId, name);
 
     const renamed = `${name} (renamed)`;
     await page.getByLabel("Tournament name:").fill(renamed);
@@ -138,8 +156,7 @@ test.describe("The edit tournament page", () => {
 
   test("asks before deleting, and Cancel keeps the tournament", async ({ page }) => {
     const { tournamentId, name } = await createTournament(page);
-    await clickTournamentLink(page, coHost, name);
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await openEditPage(page, coHost, tournamentId, name);
 
     await page.getByRole("button", { name: "Delete Tournament" }).click();
     const dialog = page.getByRole("dialog");
@@ -154,8 +171,7 @@ test.describe("The edit tournament page", () => {
 
   test("deletes the tournament after Delete is confirmed", async ({ page }) => {
     const { tournamentId, name } = await createTournament(page);
-    await clickTournamentLink(page, host, name);
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await openEditPage(page, host, tournamentId, name);
 
     await page.getByRole("button", { name: "Delete Tournament" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();

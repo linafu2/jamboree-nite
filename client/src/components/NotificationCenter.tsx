@@ -30,6 +30,8 @@ export function notificationText({ kind, sentBy, tournamentName }: NotificationI
       return `${sentBy.username} picked you to take an open spot in ${tournamentName}`;
     case "tournamentReplacedByBot":
       return `An AI bot took your spot in ${tournamentName}, so you've left`;
+    case "tournamentMuted":
+      return `${sentBy.username} has muted you in ${tournamentName}`;
   }
 }
 

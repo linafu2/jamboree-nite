@@ -13,6 +13,7 @@ import {
   type ProfileRecord,
   type ThreadRecord,
   type TournamentInviteRecord,
+  type TournamentChatRecord,
   type TournamentRecord,
   type TournamentWaitlistChatRecord,
   type UserRecord,
@@ -33,6 +34,7 @@ export const NotificationRepo = createRepo<NotificationRecord>("notification");
 export const ProfileRepo = createRepo<ProfileRecord>("profile");
 export const ThreadRepo = createRepo<ThreadRecord>("thread");
 export const TournamentRepo = createRepo<TournamentRecord>("tournament");
+export const TournamentChatRepo = createRepo<TournamentChatRecord>("tournamentChat");
 export const TournamentInviteRepo = createRepo<TournamentInviteRecord>("tournamentInvite");
 export const TournamentWaitlistChatRepo =
   createRepo<TournamentWaitlistChatRecord>("tournamentWaitlistChat");
