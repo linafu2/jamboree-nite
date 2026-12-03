@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BASE_LEVEL_XP,
   FIRST_LEVEL,
@@ -121,5 +121,27 @@ describe("levelFromXp", () => {
       expect(xpToReachLevel(level + 1)).toBeGreaterThan(xp);
       expect(xpToReachLevel(level) + xpIntoLevel).toBe(xp);
     }
+  });
+
+  describe("when the square root estimate is off by a level", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("steps down from an estimate that is too high", () => {
+      const sqrt = Math.sqrt;
+      vi.spyOn(Math, "sqrt").mockImplementation((n) => sqrt(n) + 40);
+      const { level } = levelFromXp(1_000);
+      vi.restoreAllMocks();
+      expect(level).toBe(levelFromXp(1_000).level);
+    });
+
+    it("steps up from an estimate that is too low", () => {
+      const sqrt = Math.sqrt;
+      vi.spyOn(Math, "sqrt").mockImplementation((n) => sqrt(n) - 40);
+      const { level } = levelFromXp(1_000);
+      vi.restoreAllMocks();
+      expect(level).toBe(levelFromXp(1_000).level);
+    });
   });
 });

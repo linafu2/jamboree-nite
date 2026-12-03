@@ -1,5 +1,5 @@
 import { expect, describe, it } from "vitest";
-import { zGuessMove, zNimMove } from "./game.types.ts";
+import { zGameCreatePayload, zGuessMove, zNimMove } from "./game.types.ts";
 
 describe("zNimMove", () => {
   it("accepts valid inputs", () => {
@@ -29,5 +29,29 @@ describe("zGuessMove", () => {
     expect(zGuessMove.safeParse(-4)).toMatchObject({ success: false });
     expect(zGuessMove.safeParse(undefined)).toMatchObject({ success: false });
     expect(zGuessMove.safeParse("55")).toMatchObject({ success: false });
+  });
+});
+
+describe("zGameCreatePayload", () => {
+  const lobby = (characterIds: (string | null)[]) => ({
+    type: "jamboree",
+    lobby: { rounds: 5, boardLayoutId: "classic", characterIds, botCount: 0 },
+  });
+
+  it("accepts the simple games by name", () => {
+    expect(zGameCreatePayload.safeParse("nim").success).toBe(true);
+    expect(zGameCreatePayload.safeParse("guess").success).toBe(true);
+  });
+
+  it("rejects a game it doesn't know", () => {
+    expect(zGameCreatePayload.safeParse("chess").success).toBe(false);
+  });
+
+  it("accepts a new Jamboree lobby where nobody has picked a character", () => {
+    expect(zGameCreatePayload.safeParse(lobby([null, null, null, null])).success).toBe(true);
+  });
+
+  it("rejects a new Jamboree lobby where a character is already picked", () => {
+    expect(zGameCreatePayload.safeParse(lobby(["mario", null, null, null])).success).toBe(false);
   });
 });
