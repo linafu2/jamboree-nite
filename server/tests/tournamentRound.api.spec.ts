@@ -322,6 +322,35 @@ describe("Running a tournament's schedule", () => {
     expect(schedule.standings[0]).toMatchObject({ slot: schedule.winner, rank: 1 });
   });
 
+  it("says who advances, and which bracket rounds are still to come", async () => {
+    const id = await readyTournament();
+    let schedule = await start(id);
+    expect(schedule.progression?.advancing).toEqual([]);
+    expect(schedule.progression?.upcomingRounds).toHaveLength(1);
+    expect(schedule.progression?.upcomingRounds[0]).toMatchObject({ round: 2, phase: "bracket" });
+    expect(schedule.progression?.upcomingRounds[0].gameSizes).toHaveLength(1);
+
+    // Once the round's results are in, before it's completed
+    await reportRound(id, schedule);
+    const fetched = await supertest(app).get(`/api/tournament/${id}/schedule`);
+    const { advancing } = (fetched.body as TournamentScheduleInfo).progression!;
+    expect(advancing.map(({ round, game }) => [round, game])).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+    for (const { slots } of advancing) {
+      expect(slots.every((slot) => schedule.slots[slot].user !== null)).toBe(true);
+    }
+
+    // Completing the round seats exactly them in the final
+    const response = await post(`${id}/schedule/complete-round`, host, { round: 1 });
+    schedule = (response.body as TournamentInfo).schedule!;
+    expect([...schedule.rounds[1].games[0].slots].sort()).toEqual(
+      advancing.flatMap(({ slots }) => slots).sort(),
+    );
+    expect(schedule.progression?.upcomingRounds).toEqual([]);
+  });
+
   it("lets only one of two simultaneous requests complete a round", async () => {
     const id = await readyTournament();
     const schedule = await start(id);

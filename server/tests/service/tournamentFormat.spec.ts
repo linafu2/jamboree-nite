@@ -17,6 +17,7 @@ import {
   roundRobinLowerBound,
   roundRobinRoundCount,
   type RoundGroups,
+  scheduleProgression,
   scheduleRoundRobin,
   schedulePartialRoundRobin,
   scheduleStandings,
@@ -669,5 +670,158 @@ describe("seededRandom", () => {
     const numbers = Array.from({ length: 5 }, () => a());
     expect(Array.from({ length: 5 }, () => b())).toEqual(numbers);
     expect(numbers.every((n) => n >= 0 && n < 1)).toBe(true);
+  });
+});
+
+describe("scheduleProgression", () => {
+  /** Random scores, the same for the same seed */
+  const randomScores = (seed: number) => {
+    const random = seededRandom(seed);
+    return () => ({
+      stars: Math.floor(random() * 4),
+      coins: Math.floor(random() * 30),
+      minigamesWon: Math.floor(random() * 3),
+    });
+  };
+
+  /** Each round's game sizes, as the rounds were made */
+  const shapes = (rounds: TournamentScheduleRecord["rounds"]) =>
+    rounds.map(({ round, games }) => ({ round, gameSizes: games.map((g) => g.slots.length) }));
+
+  /**
+   * Plays a tournament through, checking at every step that the progression
+   * predicted what completing each round did
+   */
+  function checkPlayedOut(
+    format: TournamentFormat,
+    playerCount: number,
+    bots: number[],
+    seed: number,
+  ) {
+    const roundCount = getMinimumRoundCount(format, playerCount, 4);
+    let schedule = newSchedule(format, playerCount, roundCount, { bots, seed });
+    const score = randomScores(seed);
+    for (let guard = 0; !schedule.completedAt && guard < 20; guard += 1) {
+      const predicted = scheduleProgression(schedule).upcomingRounds;
+      const active = schedule.rounds.find(({ status }) => status === "active")!;
+      active.games.forEach((game, index) => {
+        schedule = withGameResult(
+          schedule,
+          active.round,
+          index,
+          seatsOf(schedule, game.slots, score),
+        );
+      });
+      const advancing = scheduleProgression(schedule).advancing.filter(
+        ({ round }) => round === active.round,
+      );
+      const made = schedule.rounds.length;
+      schedule = completeRound(schedule, active.round, NOW);
+
+      // Every game of a bracket round with a result says who advances...
+      if (active.phase === "bracket") {
+        expect(advancing.map(({ game }) => game)).toEqual(active.games.map((_, i) => i));
+        const next = schedule.rounds.find(({ round }) => round === active.round + 1);
+        if (next) {
+          // ...and exactly they make up the next round
+          const advanced = advancing.flatMap(({ slots }) => slots).sort((a, b) => a - b);
+          expect(next.games.flatMap(({ slots }) => slots).sort((a, b) => a - b)).toEqual(advanced);
+        } else if (active.games.length === 1) {
+          // ...or, in the final, the first of them wins
+          expect(schedule.winner).toBe(advancing[0]?.slots[0] ?? null);
+        }
+      }
+      // The next round made is the one predicted
+      const newRounds = schedule.rounds.slice(made);
+      expect(shapes(newRounds)).toEqual(
+        predicted.slice(0, newRounds.length).map(({ round, gameSizes }) => ({ round, gameSizes })),
+      );
+    }
+    expect(schedule.completedAt).toBeDefined();
+    // Once it's over, nothing is still to come, and who advanced doesn't change
+    const final = scheduleProgression(schedule);
+    expect(final.upcomingRounds).toEqual([]);
+    return { schedule, final };
+  }
+
+  it.each([
+    ["bracket", 5, []],
+    ["bracket", 8, []],
+    ["bracket", 13, [2, 7]],
+    ["bracket", 16, []],
+    ["bracket", 24, [0, 1, 2]],
+    ["combination", 9, []],
+    ["combination", 16, [3]],
+    ["combination", 17, []],
+    ["combination", 24, [5, 6, 7, 8]],
+  ] as const)(
+    "predicts a %s of %s contestants (bots in %j) round by round",
+    (format, count, bots) => {
+      for (const seed of [1, 2, 3]) checkPlayedOut(format, count, [...bots], seed);
+    },
+  );
+
+  it("predicts every bracket round from the start", () => {
+    const schedule = newSchedule("bracket", 16, getMinimumRoundCount("bracket", 16, 4));
+    expect(scheduleProgression(schedule)).toEqual({
+      advancing: [],
+      upcomingRounds: [
+        { round: 2, phase: "bracket", gameSizes: [4, 4] },
+        { round: 3, phase: "bracket", gameSizes: [4] },
+      ],
+    });
+  });
+
+  it("sends a combination's round robin advancers into its first bracket round", () => {
+    const schedule = newSchedule("combination", 16, getMinimumRoundCount("combination", 16, 4));
+    const progression = scheduleProgression(schedule);
+    expect(progression.bracketEntrantCount).toBe(combinationAdvancerCount(16, 4));
+    expect(progression.upcomingRounds[0]).toEqual({
+      round: schedule.roundRobinRounds + 1,
+      phase: "bracket",
+      gameSizes: bracketGroupSizes(combinationAdvancerCount(16, 4), 4),
+    });
+    const { schedule: played } = checkPlayedOut("combination", 16, [], 4);
+    expect(played.bracketEntrants).toHaveLength(progression.bracketEntrantCount!);
+  });
+
+  it("never seats more bracket entrants than there are players", () => {
+    // 16 contestants send 8 into the bracket, but only 3 of them are players
+    const bots = [...Array(13).keys()];
+    const schedule = newSchedule("combination", 16, getMinimumRoundCount("combination", 16, 4), {
+      bots,
+    });
+    expect(scheduleProgression(schedule).upcomingRounds).toEqual([
+      { round: schedule.roundRobinRounds + 1, phase: "bracket", gameSizes: [3] },
+    ]);
+  });
+
+  it("has nobody advance, and no rounds to come, in a round robin", () => {
+    const schedule = newSchedule("roundRobin", 8, 3);
+    expect(scheduleProgression(schedule)).toEqual({ advancing: [], upcomingRounds: [] });
+    expect(scheduleProgression(playOut(schedule, bySlot))).toEqual({
+      advancing: [],
+      upcomingRounds: [],
+    });
+  });
+
+  it("only says who advances from games with a result", () => {
+    let schedule = newSchedule("bracket", 8, 2);
+    const [first] = schedule.rounds[0].games;
+    schedule = withGameResult(schedule, 1, 0, seatsOf(schedule, first.slots, bySlot));
+    const { advancing } = scheduleProgression(schedule);
+    expect(advancing).toEqual([
+      { round: 1, game: 0, slots: [...first.slots].sort((a, b) => b - a).slice(0, 2) },
+    ]);
+  });
+
+  it("keeps who advanced from earlier rounds as later rounds are played", () => {
+    let schedule = newSchedule("bracket", 16, 3);
+    schedule = playActiveRound(schedule, bySlot);
+    const firstRound = scheduleProgression(schedule).advancing;
+    schedule = playActiveRound(schedule, (slot) => ({ stars: 16 - slot }));
+    expect(scheduleProgression(schedule).advancing.filter(({ round }) => round === 1)).toEqual(
+      firstRound,
+    );
   });
 });

@@ -180,6 +180,46 @@ export interface TournamentFormatStanding {
 }
 
 /**
+ * Who advances from one bracket game that has a result.
+ * - `round`: the round's number
+ * - `game`: the game's place in the round, from 0
+ * - `slots`: the advancing contestants, best first (in the final, the first
+ *   is the winner)
+ */
+export interface TournamentGameAdvancers {
+  round: number;
+  game: number;
+  slots: number[];
+}
+
+/**
+ * A bracket round that hasn't been made yet: how many contestants each of its
+ * games will seat, once the round before it is complete.
+ * - `round`: the round's number
+ * - `phase`: always `bracket` (round robin rounds are all made up front)
+ * - `gameSizes`: each game's number of contestants
+ */
+export interface TournamentUpcomingRound {
+  round: number;
+  phase: "bracket";
+  gameSizes: number[];
+}
+
+/**
+ * How contestants move through a tournament's schedule, from the server's
+ * own advancement rules, for showing the rounds.
+ * - `advancing`: who advances from each bracket game that has a result
+ * - `upcomingRounds`: the bracket rounds still to be made
+ * - `bracketEntrantCount`: for a combination, how many contestants the round
+ *   robin sends into the bracket
+ */
+export interface TournamentScheduleProgression {
+  advancing: TournamentGameAdvancers[];
+  upcomingRounds: TournamentUpcomingRound[];
+  bracketEntrantCount?: number;
+}
+
+/**
  * A tournament's schedule, once an organizer has started it.
  * - `format`: the format it was scheduled for
  * - `seed`: the seed it was shuffled with; the same seed and players give the
@@ -196,6 +236,7 @@ export interface TournamentFormatStanding {
  * - `done`: whether the tournament is over
  * - `winner`: the winning slot, once there is one (null if no player can win,
  *   for instance because only bots are left)
+ * - `progression`: who advances, and the bracket rounds still to come
  */
 export interface TournamentScheduleInfo {
   format: TournamentFormat;
@@ -209,6 +250,7 @@ export interface TournamentScheduleInfo {
   standings: TournamentFormatStanding[];
   done: boolean;
   winner?: number | null;
+  progression?: TournamentScheduleProgression;
 }
 
 /**

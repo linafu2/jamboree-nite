@@ -3,6 +3,11 @@
   min-height: 20rem;
 }
 
+.previewSubheading {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+}
+
 .previewGames {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));

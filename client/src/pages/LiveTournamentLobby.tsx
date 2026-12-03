@@ -103,7 +103,11 @@ export default function LiveTournamentLobby() {
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
         {awardCeremony}
 
-        <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
+        <TournamentPreview
+          tournamentId={id}
+          started={hasStarted(tournament)}
+          schedule={tournament.schedule ?? null}
+        />
         <LeaderboardPreview tournamentId={id} />
       </div>
 

@@ -1,10 +1,15 @@
 import "./TournamentPreview.css";
 import { useCallback, useEffect, useState } from "react";
-import type { TournamentGamePreview, TournamentGameSeat } from "@gamenite/shared";
+import type {
+  TournamentGamePreview,
+  TournamentGameSeat,
+  TournamentScheduleInfo,
+} from "@gamenite/shared";
 import useLoginContext from "../hooks/useLoginContext.ts";
 import { getTournamentGames } from "../services/tournamentService.ts";
 import { jamboreeCharacterColors } from "../games/jamboreeCharacterColors.ts";
 import { getSpaceGridPosition } from "../games/jamboreeBoardLayout.ts";
+import TournamentRounds from "./TournamentRounds.tsx";
 
 /** Token colors for seats without a character, in seat order */
 const SEAT_COLORS = ["#a83228", "#267c36", "#ad4578", "#795033"];
@@ -107,22 +112,27 @@ function GamePreview({ game, number }: { game: TournamentGamePreview; number: nu
 }
 
 /**
- * The live lobby's tournament preview: a live map of each board game being
- * played in the tournament, showing where each contestant is and their score.
- * It updates as the games are played.
+ * The live lobby's tournament preview: the tournament's rounds (see
+ * `TournamentRounds`), and a live map of each board game being played in the
+ * tournament, showing where each contestant is and their score. It updates
+ * as the games are played and the rounds move on.
  *
  * @param tournamentId - The tournament
  * @param started - Whether the tournament's date has passed, so a tournament
  *   without games says they have concluded rather than that they will appear
+ * @param schedule - The tournament's schedule, or null if it hasn't started;
+ *   leave it out to show only the board games
  */
 export default function TournamentPreview({
   tournamentId,
   started,
+  schedule,
 }: {
   tournamentId: string;
   started: boolean;
+  schedule?: TournamentScheduleInfo | null;
 }) {
-  const { socket } = useLoginContext();
+  const { socket, user } = useLoginContext();
   // Each result remembers which tournament it is for, so a stale one is never shown
   const [loaded, setLoaded] = useState<{ id: string; games: TournamentGamePreview[] } | null>(null);
   const [failed, setFailed] = useState<{ id: string; error: string } | null>(null);
@@ -170,6 +180,12 @@ export default function TournamentPreview({
   return (
     <section className="lobbyCard tournamentPreview" aria-labelledby="tournament-preview-heading">
       <h2 id="tournament-preview-heading">Tournament preview</h2>
+      {schedule !== undefined && (
+        <>
+          <TournamentRounds schedule={schedule} username={user.username} games={games ?? []} />
+          <h3 className="previewSubheading">Board games</h3>
+        </>
+      )}
       {error ? (
         <p className="error-message" role="alert">
           {error}
