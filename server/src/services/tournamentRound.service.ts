@@ -26,6 +26,9 @@ import {
 } from "../models.ts";
 import { GameRepo, TournamentRepo } from "../repository.ts";
 import { awardTournamentXp } from "./xp.service.ts";
+import { withActiveRoundGames } from "./tournamentRoundGames.service.ts";
+import { serializeTournament } from "./tournamentQueue.ts";
+import { sendTournamentUpdate } from "../realtime.ts";
 
 /*
  * Running a tournament's schedule: an organizer starts it once the lineup is
@@ -94,7 +97,8 @@ async function saveSchedule(
 /**
  * Starts a tournament's schedule. The contestants become its slots: the
  * accepted players in the order they joined, then the AI bots that filled the
- * lineup. The tournament's format and round count decide the rounds.
+ * lineup. The tournament's format and round count decide the rounds, and the
+ * first round's board games are made (see `tournamentRoundGames.service.ts`).
  *
  * @param user - The host or cohost
  * @param tournamentId - Ostensible tournament id
@@ -140,14 +144,21 @@ export async function startTournamentSchedule(
     { rotations: tournament.rotations },
     seed,
   );
-  return saveSchedule(tournamentId, tournament, {
+  const schedule: TournamentScheduleRecord = {
     format,
     seed,
     playersPerGame: BOARD_GAME_PLAYER_COUNT,
     slots,
     ...initial,
     startedAt: now.toISOString(),
-  });
+  };
+  // The first round's board games, made before anything is saved, so the
+  // schedule never starts without them
+  return saveSchedule(
+    tournamentId,
+    tournament,
+    await withActiveRoundGames(tournamentId, tournament, schedule, now),
+  );
 }
 
 /**
@@ -333,7 +344,7 @@ async function awardFinishedTournamentXp(
 
 /**
  * Completes the active round once every game has a result, and moves the
- * tournament on to its next round, or to its end.
+ * tournament on to its next round, whose board games are made, or to its end.
  *
  * @param user - The host or cohost
  * @param tournamentId - Ostensible tournament id
@@ -350,7 +361,14 @@ export async function completeScheduledRound(
   now: Date,
 ): Promise<TournamentInfo> {
   const tournament = await loadForOrganizer(user, tournamentId);
-  const schedule = completeRound(tournament.schedule, round, now);
+  // The next round's board games, made before anything is saved, so the round
+  // is never completed without them
+  const schedule = await withActiveRoundGames(
+    tournamentId,
+    tournament,
+    completeRound(tournament.schedule, round, now),
+    now,
+  );
   const info = await saveSchedule(tournamentId, tournament, schedule);
   if (schedule.completedAt !== undefined) {
     try {
@@ -362,4 +380,42 @@ export async function completeScheduledRound(
     }
   }
   return info;
+}
+
+/**
+ * Makes any board games missing from tournaments' active rounds. A round's
+ * games are normally made as it starts; this catches a round left without
+ * them (if the server stopped partway). Run once a minute.
+ *
+ * @param now - The current time
+ * @returns how many tournaments' rounds were filled in
+ */
+export async function fillActiveRoundGames(now: Date): Promise<number> {
+  const keys = await TournamentRepo.getAllKeys();
+  const tournaments = await TournamentRepo.getMany(keys);
+  const missingGames = (tournament: TournamentRecord) =>
+    !tournament.schedule?.completedAt &&
+    tournament.schedule?.rounds.some(
+      ({ status, games }) => status === "active" && games.some(({ gameId }) => !gameId),
+    );
+  let filled = 0;
+  for (const tournamentId of keys.filter((_, i) => missingGames(tournaments[i]))) {
+    const info = await serializeTournament(tournamentId, async () => {
+      // Load it again, in case it changed while waiting
+      const tournament = await TournamentRepo.find(tournamentId);
+      if (!tournament?.schedule || !missingGames(tournament)) return null;
+      const schedule = await withActiveRoundGames(
+        tournamentId,
+        tournament,
+        tournament.schedule,
+        now,
+      );
+      return saveSchedule(tournamentId, tournament, schedule);
+    });
+    if (info) {
+      sendTournamentUpdate(info);
+      filled += 1;
+    }
+  }
+  return filled;
 }

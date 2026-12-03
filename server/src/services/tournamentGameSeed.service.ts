@@ -129,7 +129,7 @@ export function playRound(state: BoardGameState, random: () => number = Math.ran
  * Ends a game the way Jamboree does, with the finale's ceremony already
  * played through to the podium, so each bonus winner has their bonus star
  */
-function finish(state: BoardGameState): BoardGameState {
+export function finishGame(state: BoardGameState): BoardGameState {
   const ended = startFinale({ ...state, round: state.totalRounds });
   const finale = ended.finale!;
   return {
@@ -140,6 +140,23 @@ function finish(state: BoardGameState): BoardGameState {
     })),
     finale: { ...finale, stage: "podium" },
   };
+}
+
+/**
+ * Plays a game from its first round to the end, by Jamboree's rules (see
+ * `playRound`), with its finale's ceremony already played through
+ *
+ * @param state - A game that has just started
+ * @param random - Where randomness comes from
+ * @returns the finished game
+ */
+export function playOutGame(
+  state: BoardGameState,
+  random: () => number = Math.random,
+): BoardGameState {
+  let played = state;
+  while (played.round <= played.totalRounds) played = playRound(played, random);
+  return finishGame(played);
 }
 
 /**
@@ -211,7 +228,7 @@ export async function seedTournamentGames(
         ? state.totalRounds
         : 1 + randomBelow(random, Math.max(1, state.totalRounds - 1));
     for (let round = 0; round < rounds; round += 1) state = playRound(state, random);
-    if (mode === "concluded") state = finish(state);
+    if (mode === "concluded") state = finishGame(state);
 
     // Each game is a moment apart, so they keep their order
     const createdAt = new Date(now.getTime() + index).toISOString();

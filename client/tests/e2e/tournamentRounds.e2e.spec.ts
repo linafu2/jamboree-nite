@@ -309,6 +309,8 @@ test.describe("The tournament preview's rounds", () => {
     browser,
     request,
   }) => {
+    // It plays every round robin round through the API, and each round makes its board games
+    test.setTimeout(90_000);
     const tournamentId = await tournament(request, "combination", 16, 7);
     let schedule = await scheduleOf(request, tournamentId);
     const page = await openLive(browser, host, tournamentId);

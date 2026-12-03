@@ -6,10 +6,12 @@ import type {
   TournamentInfo,
   TournamentLeaderboard,
 } from "@gamenite/shared";
-import type { GameServer } from "../src/types.ts";
+import type { GameServer, GameViewUpdates } from "../src/types.ts";
 import {
+  gameUserRoom,
   notifyConversationChange,
   sendChatMessage,
+  sendGameViewUpdates,
   sendNotifications,
   sendTournamentGameUpdate,
   sendTournamentLeaderboardUpdate,
@@ -36,6 +38,10 @@ const notification = { notificationId: "n1" } as NotificationInfo;
 const tournament = { tournamentId: "t1" } as TournamentInfo;
 const game = { gameId: "g1" } as unknown as TournamentGamePreview;
 const leaderboard = { tournamentId: "t1" } as TournamentLeaderboard;
+const views = {
+  watchers: { type: "nim", view: { watcher: true } },
+  players: [{ userId: "u1", view: { type: "nim", view: { player: true } } }],
+} as unknown as GameViewUpdates;
 
 describe("Before the socket server starts", () => {
   it("sends nothing, and doesn't fail", () => {
@@ -46,6 +52,7 @@ describe("Before the socket server starts", () => {
       sendTournamentGameUpdate("t1", game);
       sendTournamentLeaderboardUpdate(leaderboard);
       sendChatMessage("c1", message, ["a"]);
+      sendGameViewUpdates(null, "g1", views);
     }).not.toThrow();
     expect(SENT).toStrictEqual([]);
     expect(LEFT).toStrictEqual([]);
@@ -82,6 +89,36 @@ describe("With a socket server", () => {
     expect(SENT).toStrictEqual([
       { room: "user:a", event: "notificationNew", payload: notification },
     ]);
+  });
+
+  it("sends a game's views to its watchers, and each player's own view to that player", () => {
+    expect(gameUserRoom("g1", "u1")).toBe("g1-u1");
+    sendGameViewUpdates(null, "g1", views);
+    expect(SENT).toStrictEqual([
+      {
+        room: "g1",
+        event: "gameStateUpdated",
+        payload: { type: "nim", view: { watcher: true }, forPlayer: false },
+      },
+      {
+        room: "g1-u1",
+        event: "gameStateUpdated",
+        payload: { type: "nim", view: { player: true }, forPlayer: true },
+      },
+    ]);
+  });
+
+  it("sends a game's views through the socket server it's given", () => {
+    const other: { room: string; event: string }[] = [];
+    const server = {
+      to: (room: string) => ({ emit: (event: string) => other.push({ room, event }) }),
+    } as unknown as GameServer;
+    sendGameViewUpdates(server, "g1", views);
+    expect(other).toStrictEqual([
+      { room: "g1", event: "gameStateUpdated" },
+      { room: "g1-u1", event: "gameStateUpdated" },
+    ]);
+    expect(SENT).toStrictEqual([]);
   });
 
   it("sends tournament updates to the tournament's room", () => {

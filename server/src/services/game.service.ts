@@ -1,4 +1,5 @@
 import {
+  BOARD_GAME_PLAYER_COUNT,
   type BoardGameLobbyConfig,
   type BoardGameCharacterId,
   type GameInfo,
@@ -18,7 +19,8 @@ import { guessGameService } from "../games/guess.ts";
 import { chooseBotDirection, jamboreeGameService } from "../games/jamboree.ts";
 import { type GameViewUpdates, type UserWithId } from "../types.ts";
 import { type GameRecord } from "../models.ts";
-import { ActivityRepo, GameRepo } from "../repository.ts";
+import { ActivityRepo, GameRepo, TournamentRepo } from "../repository.ts";
+import { playedOutByBots, TOURNAMENT_GAME_START_MS } from "./tournamentRoundGames.service.ts";
 /**
  * The service interface for individual games
  */
@@ -181,7 +183,8 @@ async function startGameUnlocked(gameId: string, user: UserWithId): Promise<Game
   if (!game.players.some((userId) => userId === user.userId)) {
     throw new Error(`user ${user.username} starting game they're not in`);
   }
-  if (service.hostOnlyStart && game.createdBy !== user.userId) {
+  // A tournament's game has no host among its players: any of them may start it
+  if (service.hostOnlyStart && !game.tournamentId && game.createdBy !== user.userId) {
     throw new Error(`user ${user.username} starting a game they don't host`);
   }
   const { state, views } = service.create(game.players, game.boardGameLobby);
@@ -191,6 +194,101 @@ async function startGameUnlocked(gameId: string, user: UserWithId): Promise<Game
   await GameRepo.set(gameId, game);
 
   return views;
+}
+
+/**
+ * Notes that a seated player has opened one of a tournament's games before it
+ * started, so it won't give their seat to a bot when it starts itself (see
+ * `startDueTournamentGames`). Anyone else, or a game that has started, is
+ * left alone.
+ *
+ * @param gameId - Ostensible game id
+ * @param user - The player opening the game
+ */
+export async function noteTournamentArrival(gameId: string, user: UserWithId): Promise<void> {
+  await serializeGameUpdate(gameId, async () => {
+    const game = await GameRepo.find(gameId);
+    if (!game?.tournamentId || game.state || !game.players.includes(user.userId)) return;
+    if (game.arrived?.includes(user.userId)) return;
+    await GameRepo.set(gameId, { ...game, arrived: [...(game.arrived ?? []), user.userId] });
+  });
+}
+
+/**
+ * Starts every tournament game that has waited `TOURNAMENT_GAME_START_MS`
+ * without a player starting it. Seated players who never opened it get a bot
+ * in their seat (keeping the others' characters); if nobody did, it is played
+ * out at once by bots, like a game of bots.
+ *
+ * @param now - The current time
+ * @returns each game started, and the views to send to anyone watching it
+ */
+export async function startDueTournamentGames(
+  now: Date,
+): Promise<{ gameId: string; updates: GameViewUpdates | null }[]> {
+  // Only games of tournaments' active rounds can be waiting to start
+  const tournaments = await TournamentRepo.getMany(await TournamentRepo.getAllKeys());
+  const keys = tournaments.flatMap(({ schedule }) =>
+    schedule && !schedule.completedAt
+      ? schedule.rounds
+          .filter(({ status }) => status === "active")
+          .flatMap(({ games }) => games.flatMap(({ gameId }) => gameId ?? []))
+      : [],
+  );
+  const records = await GameRepo.getMany(keys);
+  const due = keys.filter((_, index) => {
+    const game = records[index];
+    return (
+      game.tournamentGame !== undefined &&
+      !game.state &&
+      now.getTime() - new Date(game.createdAt).getTime() >= TOURNAMENT_GAME_START_MS
+    );
+  });
+
+  const started: { gameId: string; updates: GameViewUpdates | null }[] = [];
+  for (const gameId of due) {
+    const updates = await serializeGameUpdate(gameId, async () => {
+      const game = await GameRepo.find(gameId);
+      // Someone may have started it in the meantime
+      if (!game?.boardGameLobby || game.state) return undefined;
+      const lobby = game.boardGameLobby;
+      const present = game.players.filter((userId) => game.arrived?.includes(userId));
+      const characterIds = Array.from(
+        { length: BOARD_GAME_PLAYER_COUNT },
+        (_, index) => lobby.characterIds[game.players.indexOf(present[index])] ?? null,
+      );
+      const startedAt = now.toISOString();
+      if (present.length === 0) {
+        // Nobody came: bots play it out, as in a game of bots
+        await GameRepo.set(gameId, {
+          ...game,
+          players: [],
+          boardGameLobby: { ...lobby, characterIds },
+          state: playedOutByBots({ ...lobby, characterIds }),
+          done: true,
+          startedAt,
+        });
+        return null;
+      }
+      const seated = {
+        ...game,
+        players: present,
+        boardGameLobby: {
+          ...lobby,
+          characterIds,
+          botCount: BOARD_GAME_PLAYER_COUNT - present.length,
+        },
+      };
+      const { state, views } = gameServices[game.type].create(
+        seated.players,
+        seated.boardGameLobby,
+      );
+      await GameRepo.set(gameId, { ...seated, state, startedAt });
+      return views;
+    });
+    if (updates !== undefined) started.push({ gameId, updates });
+  }
+  return started;
 }
 
 export async function selectGameCharacter(

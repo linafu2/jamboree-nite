@@ -24,7 +24,9 @@ import {
   getGameById,
   getGames,
   joinGame,
+  noteTournamentArrival,
   runBotTurn,
+  startDueTournamentGames,
   selectGameCharacter,
   startGame,
   updateGame,
@@ -37,7 +39,12 @@ import {
   getTournamentGameUpdate,
   getTournamentLeaderboard,
 } from "../services/tournamentGames.service.ts";
-import { sendTournamentGameUpdate, sendTournamentLeaderboardUpdate } from "../realtime.ts";
+import {
+  gameUserRoom as userRoom,
+  sendGameViewUpdates,
+  sendTournamentGameUpdate,
+  sendTournamentLeaderboardUpdate,
+} from "../realtime.ts";
 
 /**
  * If a game is part of a tournament, sends its new preview and the
@@ -104,19 +111,6 @@ export const getList: RestAPI<GameInfo[]> = async (req, res) => {
 };
 
 /**
- * Each active game player gets a dedicated room that sends messages
- * to just their socket connections. This function derives that room name from
- * the game id and the username.
- *
- * @param gameId - the game id, also the 'base' room name
- * @param userId - user id (not username!)
- * @returns a room name unique to that game id and user
- */
-function userRoom(gameId: string, user: string) {
-  return `${gameId}-${user}`;
-}
-
-/**
  * Handle the socket request sent by a user when they load to a game page. The
  * server's job is to respond with full information about the game's current
  * players and the appropriate view of the game's state. The server also needs
@@ -127,6 +121,8 @@ export const socketWatch: SocketAPI = (socket, io) => async (body) => {
     const { auth, payload: gameId } = withAuth(z.string()).parse(body);
     const user = await enforceAuth(auth);
     await socket.join(gameId);
+    // A tournament's game notes who has shown up, before it starts
+    await noteTournamentArrival(gameId, user);
     const { isPlayer, view, players, boardGameLobby } = await viewGame(gameId, user);
     if (isPlayer) await socket.join(userRoom(gameId, user.userId));
     socket.emit("gameWatched", { gameId, view, players, boardGameLobby });
@@ -155,10 +151,7 @@ export const socketSelectCharacter =
  * Broadcast view updates to appropriate users
  */
 function sendViewUpdates(io: GameServer, gameId: string, updates: GameViewUpdates) {
-  io.to(gameId).emit("gameStateUpdated", { ...updates.watchers, forPlayer: false });
-  for (const { userId, view } of updates.players) {
-    io.to(userRoom(gameId, userId)).emit("gameStateUpdated", { ...view, forPlayer: true });
-  }
+  sendGameViewUpdates(io, gameId, updates);
 }
 
 const botTurnTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -304,3 +297,20 @@ export const socketMakeMove =
       acknowledge?.(false);
     }
   };
+
+/**
+ * Starts the tournament games that have waited too long for a player to start
+ * them (see `startDueTournamentGames`), and sends each one's new views and
+ * tournament preview to anyone watching. Run once a minute.
+ *
+ * @param now - The current time
+ * @returns how many games were started
+ */
+export async function startDueTournamentGamesAndNotify(now: Date): Promise<number> {
+  const started = await startDueTournamentGames(now);
+  for (const { gameId, updates } of started) {
+    if (updates) sendGameViewUpdates(null, gameId, updates);
+    await updateTournamentPreview(gameId);
+  }
+  return started.length;
+}
