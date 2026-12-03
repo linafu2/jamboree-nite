@@ -353,18 +353,46 @@ tests can check exact numbers.
 | Profile and edit profile | `profile.e2e.spec.ts`                                           |
 | Level and XP             | `level.e2e.spec.ts`                                             |
 | Achievement collection   | `achievementCollection.e2e.spec.ts`                             |
+| Online status            | `onlineStatus.e2e.spec.ts`                                      |
 | Titles and badges        | `profileTitleBadges.e2e.spec.ts`, `titlesAndBadges.e2e.spec.ts` |
 | Charts and comparisons   | `statistics.e2e.spec.ts`, `chartDetails.e2e.spec.ts`            |
 | Activity history         | `history.e2e.spec.ts`                                           |
 | Chat inside a game       | `chat.e2e.spec.ts`                                              |
 | Message times            | `server/tests/formatTime.spec.ts`                               |
 
-Online status has no browser test, because it depends on how long a page has
-been open and unused. Its rules are tested without a browser: the status
-thresholds in `shared/src/presence.types.spec.ts`, and the server side in
-`server/tests/presence.*.spec.ts` (see `server/README.md`). The wording of
+Online status is covered by `onlineStatus.e2e.spec.ts` (a friend who has the
+site open, logged out, closed it, or stopped using it, and the status in chats
+and the chat list), and its rules are also tested without a browser: the
+status thresholds in `shared/src/presence.types.spec.ts` and the server side
+in `server/tests/presence.*.spec.ts` (see `server/README.md`). The wording of
 progress and rewards on the collection page is tested in
 `server/tests/achievementFormat.spec.ts`.
+
+### Coverage tests
+
+The `cov*.e2e.spec.ts` files fill in what the feature tests above do not
+reach: error pages, empty and loading states, and the less common branches of
+every page, hook and component. They get there by answering API requests with
+errors or stubbed data (`page.route`), by acting as a second user in a second
+browser context, by injecting socket messages, and, for hooks that no page
+uses in a particular way, by mounting a small probe component in the page
+(`fixtures/covGames.tsx`, `fixtures/covLast.tsx`). Each area has its own
+helper file that the specs share.
+
+| Area                                                 | Specs                                                                                                                                                                                        |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile, statistics, achievements, activity          | `covProfileEdit`, `covProfileActivity`, `covProfileAchievements`, `covProfileMisc` (helpers: `covProfileHelpers.ts`)                                                                         |
+| Tournaments, lobbies, leaderboard                    | `covTournamentCreate`, `covTournamentEdit`, `covTournamentLobby`, `covTournamentLive`, `covTournamentBoard`, `covTournamentChat`, `covTournamentExtras` (helpers: `covTournamentHelpers.ts`) |
+| Login, forum, header, side bar                       | `covShellAuth`, `covShellForum` (helpers: `covShellHelpers.ts`)                                                                                                                              |
+| Games                                                | `covGamesPages`, `covGamesPlay`, `covGamesSockets`, `covGamesBoard` (helpers: `covGamesUtils.ts`)                                                                                            |
+| Chats, friends, groups, notifications, online status | `covChat`, `covFriends`, `covGroups`, `covNotify` (helpers: `covSocketTap.ts`)                                                                                                               |
+| Hooks and helpers the pages never reach on their own | `covLastHooks` (helpers: `covLastHelpers.ts`)                                                                                                                                                |
+
+With the existing specs, the browser tests reach at least 90% of the
+statements, branches, functions and lines of every file in `src/`. The server
+and shared tests do the same for their workspaces (`npm run test -w server`
+prints the table, and `npm run test -w shared -- --coverage` does for shared).
+The client has no coverage command of its own yet.
 
 `formatTime` needs no browser, so its test lives with the server's Vitest
 tests. The chat list, read status and group chats are covered by the server's
