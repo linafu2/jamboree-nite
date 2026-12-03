@@ -458,6 +458,8 @@ test.describe("The all tournaments page", () => {
       await route.fulfill({ json: [] });
     });
     await open(page, "/tournaments");
+    // The home page it came from has its own Loading... messages, so wait until it is gone
+    await expect(page.getByRole("heading", { name: "All tournaments" })).toBeVisible();
     await expect(page.getByText("Loading...")).toBeVisible();
     await expect(page.getByText("No tournaments found...")).toBeVisible();
 

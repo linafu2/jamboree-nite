@@ -96,6 +96,8 @@ test.describe("The Friends page's requests", () => {
       await gate;
       await route.fulfill({ status: 400, json: { error: "Friends are unavailable" } });
     });
+    // The page it starts from may have its own Loading... messages, so let them finish
+    await expect(alice.page.getByText("Loading...")).toHaveCount(0);
     await alice.page.getByRole("link", { name: "Friends", exact: true }).click();
     await expect(alice.page.getByText("Loading...")).toBeVisible();
 

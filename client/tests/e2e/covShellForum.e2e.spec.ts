@@ -222,6 +222,8 @@ test.describe("A forum thread", () => {
       await gate;
       await route.continue();
     });
+    // The home page has its own Loading... messages, so let it finish before leaving it
+    await expect(page.getByText("Loading...")).toHaveCount(0);
     await navigateInApp(page, `/forum/post/${threadId}`);
     await expect(page.getByText("Loading...")).toBeVisible();
     release();
