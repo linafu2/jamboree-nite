@@ -815,6 +815,15 @@ describe("scheduleProgression", () => {
     ]);
   });
 
+  it("has nothing to show for a schedule with no rounds", () => {
+    const schedule = { ...newSchedule("combination", 16, 7), rounds: [] };
+    expect(scheduleProgression(schedule)).toEqual({
+      advancing: [],
+      upcomingRounds: [],
+      bracketEntrantCount: 8,
+    });
+  });
+
   it("keeps who advanced from earlier rounds as later rounds are played", () => {
     let schedule = newSchedule("bracket", 16, 3);
     schedule = playActiveRound(schedule, bySlot);
