@@ -145,10 +145,7 @@ test.describe("The tournament lobby, when things go wrong", () => {
     ).toBeEnabled();
   });
 
-  test("shows a banned player, and a tournament with no format set", async ({
-    browser,
-    request,
-  }) => {
+  test("says when a tournament has no format set", async ({ browser, request }) => {
     const host = await newUser(browser);
     const player = await newUser(browser);
     const { tournamentId } = await createTournament(request, made, host);
@@ -156,6 +153,21 @@ test.describe("The tournament lobby, when things go wrong", () => {
       ...tournament,
       roundRobin: false,
       bracket: false,
+    }));
+    await openLobby(player.page, tournamentId);
+
+    await expect(player.page.getByText("Format: Not set")).toBeVisible();
+  });
+
+  test("shows a banned player only the tournament's name and hosts", async ({
+    browser,
+    request,
+  }) => {
+    const host = await newUser(browser);
+    const player = await newUser(browser);
+    const { tournamentId, name } = await createTournament(request, made, host);
+    await patchTournament(player.page, tournamentId, (tournament) => ({
+      ...tournament,
       participants: [
         {
           user: { username: player.username, display: player.username, createdAt: "" },
@@ -163,13 +175,13 @@ test.describe("The tournament lobby, when things go wrong", () => {
         },
       ],
     }));
-    await openLobby(player.page, tournamentId);
+    await open(player.page, `/tournament/${tournamentId}`);
 
-    await expect(player.page.getByText("Format: Not set")).toBeVisible();
-    await expect(player.page.getByText("You are banned from this tournament.")).toBeVisible();
-    await expect(player.page.getByRole("heading", { name: "Banned" })).toBeVisible();
+    await expect(player.page.getByRole("heading", { name })).toBeVisible();
+    await expect(player.page.getByText("You have been banned from this tournament")).toBeVisible();
+    await expect(player.page.getByText(`Hosted by ${host.username}`)).toBeVisible();
     // A banned player has no way in
-    await expect(card(player.page, "Contestants").getByRole("button")).toHaveCount(0);
+    await expect(side(player.page)).toHaveCount(0);
   });
 
   test("offers to accept a request onto the waitlist once the tournament is full", async ({

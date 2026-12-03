@@ -88,7 +88,7 @@ test.describe("The app shell", () => {
 
     await page.getByRole("button", { name: "Log Out" }).click();
     await page.waitForURL("/login");
-    await expect(page.getByRole("heading", { name: "Log into GameNite" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
 
     // Logged out, even the pages inside the app send the player back to the login page
     await navigateInApp(page, "/forum");

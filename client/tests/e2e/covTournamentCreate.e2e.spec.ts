@@ -438,7 +438,7 @@ test.describe("The all tournaments page", () => {
     const item = page.getByRole("listitem").filter({ hasText: `A tournament: ${name}` });
     await expect(item).toContainText("0/4 players");
     await item.getByText("0/4 players").click();
-    await page.waitForURL(`/tournament/${tournamentId}/edit`);
+    await page.waitForURL(`/tournament/${tournamentId}`);
 
     await open(page, "/tournaments");
     await page.getByRole("button", { name: "Host Tournament" }).click();
