@@ -3,6 +3,7 @@ import { zBoardGameLobbyConfig, zBoardGameMiniGameKind } from "./boardGame.types
 import {
   MINIGAME_LEVELS,
   MINIGAME_LEVEL_WEIGHTS,
+  type MiniGameLevel,
   type MiniGameLevelWeights,
   miniGameLevelCounts,
   miniGameLevels,
@@ -41,6 +42,10 @@ describe("miniGameLevels", () => {
   it("makes Digging Dash level 1, Fishing Frenzy level 2, and Lumber Tumble level 3", () => {
     expect(miniGameLevels).toEqual({ digging: 1, fishing: 2, "lumber-tumble": 3 });
     expect(MINIGAME_LEVELS.map(miniGameOfLevel)).toEqual(["digging", "fishing", "lumber-tumble"]);
+  });
+
+  it("has no mini-game for a level outside 1 to 3", () => {
+    expect(() => miniGameOfLevel(4 as MiniGameLevel)).toThrow("No mini-game has level 4");
   });
 });
 
@@ -209,6 +214,10 @@ describe("pickMiniGameLevel", () => {
     for (let i = 0; i < 1000; i += 1) {
       expect(pickMiniGameLevel({ 1: 0, 2: 1, 3: 0 }, random)).toBe(2);
     }
+  });
+
+  it("falls back to the hardest level if no level has any weight", () => {
+    expect(pickMiniGameLevel({ 1: 0, 2: 0, 3: 0 }, () => 0.5)).toBe(3);
   });
 });
 
