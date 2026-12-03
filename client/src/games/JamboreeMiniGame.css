@@ -32,6 +32,32 @@
   overflow-wrap: anywhere;
 }
 
+/* The mini-game's name, and its level from 1 (easiest) to 3 (hardest) */
+.jamboreeMiniGameTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
+
+.jamboreeMiniGameLevel {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  color: #fff;
+  background-color: #427f68;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.jamboreeMiniGameLevel.is-level-2 {
+  background-color: #a3620a;
+}
+
+.jamboreeMiniGameLevel.is-level-3 {
+  background-color: #b3261e;
+}
+
 .jamboreeMiniGameEyebrow {
   color: #427f68;
   font-size: 0.75rem;
@@ -400,6 +426,12 @@
 
     .jamboreeMiniGameHeader {
       gap: 0.2rem;
+    }
+
+    .jamboreeMiniGameLevel {
+      padding: 0 0.3rem;
+      font-size: 0.55rem;
+      line-height: 1.2;
     }
 
     .jamboreeMiniGameRankings li {

@@ -6,6 +6,9 @@ import {
   BOARD_GAME_FISH_BITE_WINDOWS_MS,
   BOARD_GAME_FISH_REEL_GRACE_MS,
   type BoardGameState,
+  type MiniGameTournamentRound,
+  tournamentMiniGame,
+  tournamentMiniGames,
 } from "@gamenite/shared";
 import { jamboreeGameService, jamboreeLogic } from "../../src/games/jamboree.ts";
 
@@ -1256,5 +1259,61 @@ describe("Jamboree star purchases", () => {
       jamboreeLogic.update(poorPlayerState, { type: "buyStar", purchase: true }, 0),
     ).toBeNull();
     expect(poorPlayerState.players[0]).toMatchObject({ coins: 19, stars: 0 });
+  });
+});
+
+describe("Jamboree mini-game levels", () => {
+  const tournament: MiniGameTournamentRound = { round: 1, totalRounds: 4, seed: 42 };
+
+  /** The mini-game played after a game round, by a game started with this lobby */
+  function miniGameAfterRound(round: number, gameLobby: object = lobby) {
+    let state: BoardGameState = { ...jamboreeLogic.start(4, gameLobby, PLAYER_IDS), round };
+    for (let playerIndex = 0; playerIndex < 4; playerIndex += 1) {
+      state = finishTurn(state, playerIndex);
+    }
+    return state.miniGame!.kind;
+  }
+
+  it("picks at random, as before, outside tournaments", () => {
+    const random = vi.spyOn(Math, "random");
+    for (const [value, kind] of [
+      [0, "digging"],
+      [0.5, "fishing"],
+      [0.99, "lumber-tumble"],
+    ] as const) {
+      random.mockReturnValue(value);
+      expect(miniGameAfterRound(1)).toBe(kind);
+    }
+    expect(startGame().tournament).toBeUndefined();
+  });
+
+  it("plays a tournament round's planned mini-games, whatever Math.random gives", () => {
+    const gameLobby = { ...lobby, tournament };
+    const planned = tournamentMiniGames(tournament, 5);
+    for (const value of [0, 0.99]) {
+      vi.spyOn(Math, "random").mockReturnValue(value);
+      expect([1, 2, 3, 4, 5].map((round) => miniGameAfterRound(round, gameLobby))).toEqual(planned);
+    }
+  });
+
+  it("plays the same mini-games for the same seed, and the round's mix", () => {
+    const final = { ...lobby, rounds: 15 as const, tournament: { ...tournament, round: 4 } };
+    const rounds = Array.from({ length: 15 }, (_, index) => index + 1);
+    const first = rounds.map((round) => miniGameAfterRound(round, final));
+    expect(rounds.map((round) => miniGameAfterRound(round, final))).toEqual(first);
+    // The final round of four plays 10% / 20% / 70% of levels 1 / 2 / 3
+    expect(first.filter((kind) => kind === "lumber-tumble")).toHaveLength(11);
+  });
+
+  it("still picks by the round's weights past the planned mini-games", () => {
+    const gameLobby = { ...lobby, tournament };
+    expect(miniGameAfterRound(6, gameLobby)).toBe(tournamentMiniGame(tournament, 5, 6));
+  });
+
+  it("keeps the tournament round in the game, but not in what players see", () => {
+    const state = jamboreeLogic.start(4, { ...lobby, tournament }, PLAYER_IDS);
+    expect(state.tournament).toEqual(tournament);
+    expect(jamboreeLogic.viewAs(state, 0)).not.toHaveProperty("tournament");
+    expect(jamboreeLogic.viewAs(state, -1)).not.toHaveProperty("tournament");
   });
 });

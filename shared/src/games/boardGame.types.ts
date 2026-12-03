@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type MiniGameTournamentRound, zMiniGameTournamentRound } from "./miniGameLevels.ts";
 
 export const BOARD_GAME_PLAYER_COUNT = 4 as const;
 export const BOARD_GAME_STARTING_COINS = 10 as const;
@@ -115,9 +116,16 @@ export const boardGameCharacterLabels: Record<BoardGameCharacterId, string> = {
   boo: "Boo",
 };
 
+/**
+ * A board game's settings in its lobby. `tournament` is only set for a board
+ * game played for a tournament round: its mini-games then get harder as the
+ * tournament goes on (see `miniGameLevels.ts`). Without it, mini-games are
+ * picked at random, as they always have been.
+ */
 export const zBoardGameLobbyConfig = zBoardGameSetup.extend({
   characterIds: z.array(zBoardGameCharacterId.nullable()).length(BOARD_GAME_PLAYER_COUNT),
   botCount: zBoardGameBotCount,
+  tournament: zMiniGameTournamentRound.optional(),
 });
 export type BoardGameLobbyConfig = z.infer<typeof zBoardGameLobbyConfig>;
 
@@ -230,9 +238,12 @@ export interface BoardGameState {
   miniGame: BoardGameMiniGameState | null;
   activityLog: BoardGameLogEntry[];
   finale?: BoardGameFinale;
+  /** For a board game played for a tournament round: which round, for its mini-games */
+  tournament?: MiniGameTournamentRound;
 }
 
-export type BoardGameView = Omit<BoardGameState, "playerIds" | "miniGame"> & {
+/** What players see of a board game: not who is who, upcoming bot moves, or the mini-game seed */
+export type BoardGameView = Omit<BoardGameState, "playerIds" | "miniGame" | "tournament"> & {
   miniGame: Omit<BoardGameMiniGameState, "botTargetScores" | "fishingBots"> | null;
 };
 

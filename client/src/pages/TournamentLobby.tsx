@@ -249,12 +249,6 @@ export default function TournamentLobby() {
         {organizer && !locked && (
           <LobbyInvites tournament={tournament} onSent={lobby.setTournament} />
         )}
-
-        {/* The chat sits with the details, so the side only has the lineup's own controls */}
-        <TournamentChat
-          tournamentId={tournament.tournamentId}
-          onTournamentUpdate={lobby.setTournament}
-        />
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">
@@ -403,6 +397,11 @@ export default function TournamentLobby() {
         <FullLeaderboardButton
           tournamentId={tournament.tournamentId}
           tournamentName={tournament.tournamentName}
+        />
+
+        <TournamentChat
+          tournamentId={tournament.tournamentId}
+          onTournamentUpdate={lobby.setTournament}
         />
 
         {organizer && requests.length > 0 && (

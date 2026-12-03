@@ -66,8 +66,11 @@ export const zGameCreatePayload = z.union([
   z.literal("guess"),
   z.object({
     type: z.literal("jamboree"),
-    lobby: zBoardGameLobbyConfig.refine((lobby) =>
-      lobby.characterIds.every((character) => character === null),
+    // Players pick characters in the lobby, and only tournaments set a tournament round
+    lobby: zBoardGameLobbyConfig.refine(
+      (lobby) =>
+        lobby.characterIds.every((character) => character === null) &&
+        lobby.tournament === undefined,
     ),
   }),
 ]);

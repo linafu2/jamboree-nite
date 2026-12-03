@@ -5,6 +5,8 @@ import {
   BOARD_GAME_MINIGAME_REWARD,
   type BoardGameAction,
   type BoardGameView,
+  miniGameLevels,
+  miniGameNames,
   type SafeUserInfo,
 } from "@gamenite/shared";
 import "./JamboreeMiniGame.css";
@@ -176,12 +178,8 @@ export default function JamboreeMiniGame({
     return boardPlayer?.isBot ? `Bot ${index - players.length + 1}` : `Player ${index + 1}`;
   };
 
-  const title =
-    miniGame.kind === "digging"
-      ? "Digging Dash"
-      : miniGame.kind === "fishing"
-        ? "Fishing Frenzy"
-        : "Lumber Tumble";
+  const title = miniGameNames[miniGame.kind];
+  const level = miniGameLevels[miniGame.kind];
 
   const instructions =
     miniGame.kind === "digging"
@@ -202,7 +200,10 @@ export default function JamboreeMiniGame({
       <header className="jamboreeMiniGameHeader">
         <div>
           <p className="jamboreeMiniGameEyebrow">Round {miniGame.round} minigame</p>
-          <h3>{title}</h3>
+          <div className="jamboreeMiniGameTitle">
+            <h3>{title}</h3>
+            <span className={`jamboreeMiniGameLevel is-level-${level}`}>Level {level}</span>
+          </div>
         </div>
         <div
           className={`jamboreeMiniGameTimer${view.phase === "minigame" && tutorialTimeLeft === 0 ? " is-active" : ""}`}

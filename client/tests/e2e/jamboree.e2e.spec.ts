@@ -236,6 +236,24 @@ test("instructions fit narrow minigame panels", async ({ page }) => {
   }
 });
 
+test("introduces each minigame with its level", async ({ page }) => {
+  for (const [kind, name, level] of [
+    ["digging", "Digging Dash", 1],
+    ["fishing", "Fishing Frenzy", 2],
+    ["lumber-tumble", "Lumber Tumble", 3],
+  ] as const) {
+    await page.goto("/login");
+    await page.evaluate(async (gameKind) => {
+      const path = "/tests/e2e/fixtures/minigame.tsx";
+      const fixture: typeof import("./fixtures/minigame") = await import(/* @vite-ignore */ path);
+      fixture.mount(gameKind, false, false, 0);
+    }, kind);
+    const header = page.getByRole("region", { name: `${name} minigame` }).locator("header");
+    await expect(header.getByRole("heading", { name })).toBeVisible();
+    await expect(header.getByText(`Level ${level}`, { exact: true })).toBeVisible();
+  }
+});
+
 test("digging clicks advance tunnels without keyboard controls", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(async () => {
