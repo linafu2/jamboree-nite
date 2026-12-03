@@ -423,12 +423,17 @@ test.describe("Pages that load their data from the server", () => {
     };
     const slowGood = gate();
     const slowBad = gate();
+    const slowHold = gate();
     await page.route("**/api/tournament/failing", (route) =>
       route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
     );
     await page.route("**/api/tournament/slowgood", async (route) => {
       await slowGood.wait;
       await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    await page.route("**/api/tournament/slowhold", async (route) => {
+      await slowHold.wait;
+      await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
     });
     await page.route("**/api/tournament/slowbad", async (route) => {
       await slowBad.wait;
@@ -451,7 +456,8 @@ test.describe("Pages that load their data from the server", () => {
     // So is a failure that arrives late
     await navigateInApp(page, "/tournament/slowbad/edit");
     await expect(page.getByText("Loading...")).toBeVisible();
-    await navigateInApp(page, "/tournament/slowgood/edit");
+    // (Not the page that was answered above: this one has to stay unanswered)
+    await navigateInApp(page, "/tournament/slowhold/edit");
     await expect(page.getByText("Loading...")).toBeVisible();
     slowBad.open();
     await expect(page.getByText("Loading...")).toBeVisible();
