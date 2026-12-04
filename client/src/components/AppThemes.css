@@ -258,7 +258,7 @@
     background-color: color-mix(in srgb, var(--profile-accent) 22%, var(--profile-surface));
   }
 
-    /* Reactions under a message */
+  /* Reactions under a message */
   & div.chatScroller .reactionChip,
   & div.chatScroller .reactionAdd,
   & div.chatScroller .reactionPicker {
