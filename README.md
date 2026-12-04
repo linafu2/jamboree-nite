@@ -143,13 +143,14 @@ endpoints in `server/src/app.ts`.
 
 #### `/api/user`
 
-| Endpoint     | Method | Description                           |
-| ------------ | ------ | ------------------------------------- |
-| `/list`      | POST   | Get details of a list of users        |
-| `/login`     | POST   | Validate username/password entry      |
-| `/signup`    | POST   | Create a new user                     |
-| `/:username` | POST   | Update user's displayname or password |
-| `/:username` | GET    | Get information about a user          |
+| Endpoint                       | Method | Description                                            |
+| ------------------------------ | ------ | ------------------------------------------------------ |
+| `/list`                        | POST   | Get details of a list of users                         |
+| `/login`                       | POST   | Validate username/password entry                       |
+| `/signup`                      | POST   | Create a new user                                      |
+| `/:username`                   | POST   | Update user's displayname or password                  |
+| `/:username`                   | GET    | Get information about a user                           |
+| `/:username/tournament-badges` | GET    | Every tournament badge a user has earned, newest first |
 
 #### `/api/profile`
 
@@ -264,6 +265,15 @@ username, whose own row comes back as `you` even when it isn't on the page).
 | `/:id/games`                   | GET    | The tournament preview of each board game being played in the tournament               |
 | `/:id/leaderboard`             | GET    | Each player's stars, coins, and mini-game wins across the tournament's games, ranked   |
 | `/:id/leaderboard/full`        | GET    | Every player in the tournament, ranked, with achievements (`?viewer=` marks your row)  |
+| `/:id/chat`                    | POST   | The tournament's chat as the user sees it (and whether they are muted)                 |
+| `/:id/chat/mute`               | POST   | Host or cohost mutes or unmutes a player in the tournament's chat                      |
+| `/:id/ban`                     | POST   | Host or cohost bans a player from the tournament                                       |
+| `/:id/schedule`                | GET    | The rounds, games, results, standings, and who advances, once the rounds have started  |
+| `/:id/schedule/start`          | POST   | Host or cohost starts the rounds, once the lineup locks (makes round 1's board games)  |
+| `/:id/schedule/result`         | POST   | Host or cohost records how a game of the current round ended, by hand                  |
+| `/:id/schedule/abandon`        | POST   | Host or cohost ends a game that won't finish, with the score it has                    |
+| `/:id/schedule/complete-round` | POST   | Host or cohost completes a round once every game has a result                          |
+| `/:id/ceremony`                | GET    | A finished tournament's award ceremony: winner, standings, and badges                  |
 
 ### Websockets
 
@@ -582,8 +592,18 @@ Design decisions:
 ### Tournament models
 
 These models back tournaments. The types for the client and server are in
-`shared/src/tournament.types.ts`, and the database record is in
-`server/src/models.ts`.
+`shared/src/tournament.types.ts`, and the database records are in
+`server/src/models.ts`. How a tournament moves through them is drawn in
+[`docs/tournaments.md`](docs/tournaments.md).
+
+- **The schedule lives inside the tournament.** It is written once an
+  organizer starts the rounds, and identifies contestants by _slot_, so a
+  replacement (or a bot) who takes over a spot keeps the slot's games and
+  standing.
+- **A tournament's board games are ordinary games,** marked with the
+  tournament and the scheduled game they are played for. Each one's key is
+  `<tournamentId>-round-<n>-game-<k>`, so a scheduled game never gets two.
+- **Chats and invites are stored apart from the tournament,** keyed by it.
 
 ```mermaid
 erDiagram
@@ -597,21 +617,24 @@ erDiagram
         userId host ""
         userId coHost "can be null"
         Participant[] participants "user and ParticipantStatus"
-        boolean roundRobin ""
-        boolean bracket ""
-        string[] bannedWords ""
-        number bannedWordLimit "can be null; 1 to 1000"
-        boolean kickOut "kick out after the banned word limit"
+        enum format "roundRobin, partialRoundRobin, bracket, or combination; can be null"
+        number rotations "partial round robin only; 1 to 10"
+        boolean roundRobin "older flag, kept in step with format"
+        boolean bracket "older flag, kept in step with format"
         number roundCount "can be null; 1 to 10"
         number gameRoundCount "board game rounds per game; 5, 10, or 15"
-        number capacity "most accepted participants; 2 to 100"
+        number capacity "most contestants; 2 to 100"
+        string[] bannedWords ""
+        number bannedWordLimit "can be null; 1 to 1000"
+        boolean kickOut "can only be on with a limit"
         boolean hasBeenFull "set once contestants first reach capacity; never cleared"
         number botCount "AI bots that filled open spots when the lineup locked"
         Date lineupFilledAt "can be null; when the lineup was filled"
+        LeaveRequest[] leaveRequests "contestants asking to leave after the lock"
+        Schedule schedule "can be null until an organizer starts it"
         Date editedAt "can be null"
-        Date date "when the tournament is hosted"
+        Date date "when the tournament starts"
     }
-    Tournament ||--|| User: "Tournament.createdBy"
     Tournament ||--|| User: "Tournament.host"
     Tournament |o--o| User: "Tournament.coHost"
     Tournament ||--o{ User: "Tournament.participants"
@@ -620,6 +643,57 @@ erDiagram
         enum status "invited, accepted, banned, waitlist, or requested"
     }
     Tournament ||--o{ ParticipantStatus: "Tournament.participants"
+
+    LeaveRequest {
+        string requestId "random; names the open spot"
+        userId userId "the contestant leaving"
+        Date createdAt ""
+        userId[] interested "waitlisted players who want the spot"
+    }
+    Tournament ||--o{ LeaveRequest: "Tournament.leaveRequests"
+
+    Schedule {
+        enum format ""
+        number seed "shuffles who plays whom"
+        number playersPerGame "4"
+        userIdOrNull[] slots "who holds each slot now; null for a bot"
+        number roundRobinRounds ""
+        number bracketRounds ""
+        ScheduledRound[] rounds "bracket rounds are made one at a time"
+        number[] bracketEntrants "combination only: slots that reached the bracket"
+        Date startedAt ""
+        Date completedAt "can be null"
+        numberOrNull winner "the winning slot; null if no player could win"
+    }
+    Tournament |o--o| Schedule: "Tournament.schedule"
+
+    ScheduledRound {
+        number round "from 1"
+        enum phase "roundRobin or bracket"
+        enum status "pending, active, or complete"
+    }
+    Schedule ||--|{ ScheduledRound: "Schedule.rounds"
+
+    ScheduledGame {
+        number[] slots "the contestants seated in it"
+        gameId gameId "can be null until its board game is made"
+        GameResult result "can be null until it ends"
+    }
+    ScheduledRound ||--|{ ScheduledGame: "ScheduledRound.games"
+    ScheduledGame |o--o| Game: "ScheduledGame.gameId"
+
+    GameResult {
+        enum status "completed or abandoned"
+        Placement[] placements "each seat's slot, rank, stars, coins, mini-games won"
+    }
+    ScheduledGame |o--o| GameResult: "ScheduledGame.result"
+
+    Game {
+        tournamentId tournamentId "can be null; set for a tournament's games"
+        RoundAndGame tournamentGame "which scheduled game it is played for"
+        userId[] arrived "seated players who opened it before it started"
+    }
+    Game }o--o| Tournament: "Game.tournamentId"
 
     TournamentInvite {
         string inviteId "random key; the secret part of the link"
@@ -633,12 +707,30 @@ erDiagram
     TournamentInvite }o--o| User: "audience.userId"
     TournamentInvite }o--o| Chat: "audience.chatId"
 
-    TournamentRounds {
-        number fullRoundRobinRounds "every contestant plays every other"
-        number partialRoundRobins "partial round rotations"
-        number normalRounds "one contestant progresses"
-        number[] brackets "contestants progressing per bracket round; defaults to []"
+    TournamentChat {
+        tournamentId key "one per tournament"
+        chatId chatId "the chat in both lobbies"
+        Record strikes "banned words each user has said"
+        userId[] muted "can't send messages"
     }
+    TournamentChat ||--|| Tournament: "key"
+    TournamentChat ||--|| Chat: "TournamentChat.chatId"
+
+    TournamentWaitlistChat {
+        string key "tournamentId:userId"
+        chatId chatId "group chat of the organizers and one waitlisted player"
+    }
+    TournamentWaitlistChat }o--|| Tournament: "key"
+    TournamentWaitlistChat ||--|| Chat: "TournamentWaitlistChat.chatId"
+
+    Notification {
+        userId userId "who it is for"
+        enum kind "tournamentInvite, tournamentGameReady, and other tournament news"
+        userId sentBy "the organizer who caused it"
+        tournamentId tournamentId ""
+        gameId gameId "tournamentGameReady only: the game to open"
+    }
+    Notification }o--|| Tournament: "Notification.tournamentId"
 ```
 
 ## Games
@@ -712,14 +804,15 @@ To create a new game `example`, you need to take the following steps:
     All players still standing when time expires win; if only one remains, the
     game ends early. If everyone is eliminated, nobody wins. Bots plan moves
     to dodge logs and push opponents toward the edges or into a log's path.
-- After the final minigame, the host advances a shared final ceremony showing
-  pre-bonus standings, two randomly selected distinct bonus categories, final
-  standings, and the superstar podium. Each category gives a star to every
-  player tied for its best result: Minigame (wins, including ties), Rich (most
-  coins held at once), Eventful (red spaces landed on), Sightseer (most spaces
-  traveled), and Slowpoke (fewest spaces traveled). Zero results can tie.
-  Final standings rank stars first, then coins. A tie on both is a shared win.
-  The podium includes expandable match statistics.
+- After the final minigame, the host (in a tournament's game, any seated
+  player) advances a shared final ceremony showing pre-bonus standings, two
+  randomly selected distinct bonus categories, final standings, and the
+  superstar podium. Each category gives a star to every player tied for its
+  best result: Minigame (wins, including ties), Rich (most coins held at
+  once), Eventful (red spaces landed on), Sightseer (most spaces traveled),
+  and Slowpoke (fewest spaces traveled). Zero results can tie. Final standings
+  rank stars first, then coins. A tie on both is a shared win. The podium
+  includes expandable match statistics.
 
 Initial board spaces, indexed from 0 (`B` = +3 coins, `R` = -3 coins):
 
@@ -773,9 +866,14 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   cohost or invite themself.
 - The host sets the tournament's date and time (with a time zone), which must
   be in the future.
-- The host sets the format: round robin (every player plays every other in the
-  first half), bracket (the top two players progress each round in the second
-  half), or both, and a number of rounds from 1 to 10.
+- The host picks a format and a number of rounds from 1 to 10: round robin
+  (everyone plays every round), partial round robin (everyone meets a set
+  number of times, its _rotations_), bracket (the top two people of each game
+  advance until a single final), or round robin then bracket (the round
+  robin's best go on to a bracket). The form says how many rounds a format
+  needs. A tournament can be created without a format, but can't start until
+  it has one. How each format advances players is drawn in
+  [`docs/tournaments.md`](docs/tournaments.md).
 - Capacity is the most contestants (accepted players), from 2 to 100.
 - The host also picks how many board game rounds each Jamboree game in the
   tournament lasts: 5, 10, or 15.
@@ -791,9 +889,10 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   words, and date and time (which must stay in the future). They can also
   delete the tournament, after confirming "Are you sure you want to delete
   [name]?"; this also deletes its invite links.
-- The host can list banned words for tournament chat, with a limit from 1 to
-  1000 uses. If kick out is turned on, a limit is required, and a player who
-  reaches it is banned from the tournament.
+- The host can list banned words for tournament chat, which are hidden in
+  every message, with a limit from 1 to 1000 uses. A player who reaches the
+  limit can no longer send messages. Kick out can only be turned on with a
+  limit, and for now does nothing more: nobody is removed from the tournament.
 - Each participant has a status: `invited` (sent an invite they haven't used),
   `accepted` (a contestant), `waitlist`, `requested` (asked to join without an
   invite), or `banned`.
@@ -850,26 +949,33 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   waiting room open is moved there when the start time arrives. Before the
   start, the live lobby sends visitors back to the waiting room.
 - On the left, the live lobby shows the tournament's name, hosts, start time,
-  and the **tournament preview**: a live map of each board game being played
-  in the tournament, with a numbered token for each contestant on the space
-  they're on, the star, the game round, and each seat's stars and coins. Dummy
-  Jamboree games have no board, so they show the scores only. The preview
-  updates live as the games are played. A tournament whose date has passed
-  with no games says "Games have concluded." (tournaments don't launch games
-  yet, so for now every live lobby says this). Games are linked to their
-  tournament by the game's `tournamentId`.
-- Under the tournament preview is the **leaderboard preview**, built from
-  every game the tournament has played so far: the top 3 players for **Most
-  Stars**, **Most Coins**, and **Most Mini-games** (wins, with ties counted as
-  wins, as the game's finale does), and the top 6 of the **Overall
+  and the **tournament preview**. It has two parts:
+  - **The rounds view:** each round as a column, each of its board games as a
+    card with 4 positions. Empty positions fill in as players advance;
+    advancing players are marked with where they go next, eliminated players
+    are struck through, and your own position and the current round are
+    highlighted. Each card links to its board game ("Play your game" or "Watch
+    game"). **Next** jumps to the current round, and to your own game in it.
+    Organizers also get **Start tournament**, **Abandon** on each game, and
+    **Complete round N** (see Running the Rounds).
+  - **Board games:** a live map of each board game, with a numbered token for
+    each player on the space they're on, the star, the game round, and each
+    seat's stars and coins. Games are linked to their tournament by the game's
+    `tournamentId`.
+- Under the tournament preview is the **leaderboard preview**. Once the rounds
+  have started it shows the official standings (placement points, then stars
+  and coins, updated as each game finishes); before that, it is built from
+  every board game linked to the tournament so far: the top 3 players for
+  **Most Stars**, **Most Coins**, and **Most Mini-games** (wins, with ties
+  counted as wins, as the game's finale does), and the top 6 of the **Overall
   Leaderboard**, which ranks by total stars, then total coins (players with
   equal stars and coins share a rank). Each bot seat in each game counts as
   its own bot ("Bot N"). It updates live: after every move in a tournament
   game, the server sends the new leaderboard to the live lobby
   (`tournamentLeaderboardUpdated`), and the page reloads it after
   reconnecting.
-- Tournaments don't launch their games yet. To give a tournament data for the
-  previews, run
+- Tournaments make their own board games once their rounds start. To give a
+  tournament example data for the previews without playing it, run
   `node ./src/seedTournamentGames.ts "<tournament id or name>" [ongoing|concluded]`
   from the `server` folder. It adds real Jamboree games linked to the
   tournament, one per four of its contestants and bots (people spread evenly,
@@ -882,6 +988,40 @@ B B R B B B B R B B B B R B B B R B B B R B B B
 - On the right are the contestants (with bots, and an "asked to leave" tag),
   the waitlist, and the open spots.
 
+#### Running the Rounds
+
+How a round is played is drawn in
+[`docs/tournaments.md`](docs/tournaments.md).
+
+- **Starting:** once the lineup has locked, the host or cohost presses **Start
+  tournament** in the live lobby. The schedule is built from the format, the
+  round count, and a random seed, and round 1's board games are made at once,
+  one per scheduled game: its contestants seated in the schedule's order, AI
+  bots in the other seats, and its mini-games picked by the round's level mix.
+  Each seated player is notified, with a link to their game. Other players see
+  "Rounds begin when the host starts the tournament."
+- **Playing:** any seated player can start their game; it isn't listed on the
+  public Games page. A game nobody starts within 5 minutes starts itself, with
+  bots in the seats of players who never opened it; if nobody came, bots play
+  it out. A game seating only bots is played out the moment it is made.
+- **Results:** a game's result is recorded the moment it reaches its finale.
+  Once every game of a round has finished, the round completes itself and the
+  next round's games are made (and their players notified). After the final
+  round, the winner is set and every player who held a spot is awarded XP (300
+  for the winner, 75 for the others).
+- **By hand:** the host or cohost can **Abandon** a game that won't finish
+  (after confirming), ending it with the score it has, and then **Complete
+  round N** once every game has a result. Results entered by hand never
+  complete a round by themselves.
+- **Mini-game levels:** Digging Dash is level 1, Fishing Frenzy level 2, and
+  Lumber Tumble level 3, shown in each mini-game's header. Early rounds play
+  mostly level 1; the final round mostly level 3
+  (`shared/src/games/miniGameLevels.ts`).
+- **Catching up:** once a minute, the server starts tournament games that are
+  due, makes any board games an active round is missing, and records any
+  finished game whose result wasn't recorded, so nothing is left waiting if a
+  step fails.
+
 #### Leaderboard
 
 - The waiting room and the live lobby both have a **Full Leaderboard** button
@@ -890,13 +1030,14 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   the default) and **Global** (right). The arrow keys move between the tabs,
   and the choice and page are kept in the URL (`?view=global&page=2`).
 - **Local:** the tournament's players. Before the start, contestants (and any
-  AI bots) are ranked by their total wins across GameNite. After the start,
-  everyone in the tournament's games is ranked by stars, then coins (how
-  Jamboree ranks a game), with contestants who haven't played yet at 0. A
-  tournament that has started without any games says "No tournament results
-  yet." Bots appear as "🤖 Bot N · AI player". It updates live as the
-  tournament or its games change. Tournaments have no eliminations yet, so
-  nobody is marked eliminated.
+  AI bots) are ranked by their total wins across GameNite. Once the rounds
+  have started, it shows the official standings, with a Points column:
+  placement points (3, 2, 1, 0 for first to fourth in each game), then stars
+  and coins, with players who went further in a bracket first. Before any game
+  has a result it says "No tournament results yet." (A tournament without
+  rounds but with linked example games ranks them by stars, then coins.) Bots
+  appear as "🤖 Bot N · AI player". It updates live as the tournament or its
+  games change.
 - **Global:** every GameNite user (never bots) ranked by total wins, 20 to a
   page. Only Nim and Number Guesser record wins; Jamboree games don't count
   yet. If your own row isn't on the page, it's pinned below the table.
@@ -914,6 +1055,21 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   They come in the leaderboard response, worked out for every player at once
   from one read each of the users, activities, and achievement progress, with
   the same code as profiles.
+
+#### Award Ceremony and Badges
+
+- Once a tournament's final round ends, the live lobby shows **🏆 View Award
+  Ceremony**, which opens `/tournament/:tournamentId/ceremony`.
+- The ceremony shows the champion, a podium for the top three, the final
+  standings of every contestant (ties and bots included), and every badge
+  awarded. A short opening animation plays once the ceremony has loaded; it
+  can be skipped, and never plays for someone who prefers reduced motion.
+- **Badges:** Champion (the winner), Runner-up (second), and either Finalist
+  (the rest of a bracket's final) or Third place (in a round robin), plus any
+  achievement a contestant unlocked between the tournament's start and its
+  finish. Bots can be placed, but only people's badges appear on profiles.
+- Every player's profile lists their badges under **Achievements → Tournament
+  badges**, for anyone to see, each linking back to its ceremony.
 
 #### Leaving After the Lineup Locks
 
@@ -936,9 +1092,10 @@ B B R B B B B R B B B B R B B B R B B B R B B B
   contestant (and takes them off the waitlist), notifies them both, and tells
   the other waitlisted players' chats that the spot has been filled. Replacing
   with a bot notifies the leaving player and tells the chats the same.
-- Swaps change the lineup straight away. Board game seats can't change
-  mid-game, so once tournaments run games, a replacement plays from the next
-  game.
+- Swaps change the lineup straight away, and the replacement takes over the
+  leaving player's slot in the schedule, results so far included. A board
+  game's seats can't change once it has started, so a replacement plays from
+  the next round's game.
 - Every change to a tournament is queued, one at a time per tournament
   (`serializeTournament` in `server/src/services/tournamentQueue.ts`), so two
   hosts can't fill one spot, and one player can't be elected for two spots.
