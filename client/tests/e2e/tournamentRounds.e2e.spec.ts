@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import type { TournamentInfo, TournamentScheduleInfo } from "@gamenite/shared";
+import { flushCoverage } from "./covShellHelpers.ts";
 import { deleteGroup, deleteTournaments, logInUser } from "./testUtils.ts";
 
 /*
@@ -231,6 +232,7 @@ test.describe("The tournament preview's rounds", () => {
     const mine = rounds(page).getByRole("listitem").filter({ hasText: "You" });
     await expect(mine).toHaveCount(1);
     await expect(mine).toContainText(`@${PLAYERS[0].username}`);
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -284,6 +286,7 @@ test.describe("The tournament preview's rounds", () => {
     await expect(round(page, 2).getByRole("listitem").filter({ hasText: "@user5" })).toContainText(
       "Winner",
     );
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -303,6 +306,7 @@ test.describe("The tournament preview's rounds", () => {
     await playRound(request, tournamentId, byUsername);
     await expect(round(page, 2)).toHaveAttribute("aria-current", "step");
     await expect(rounds(page).getByText(/Advances|Eliminated/)).toHaveCount(0);
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -340,6 +344,7 @@ test.describe("The tournament preview's rounds", () => {
       lastRoundRobin.getByRole("listitem").filter({ hasText: "AI contestant" }).first(),
     ).toContainText("Eliminated");
     await expectScheduledPlacement(page, schedule);
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -361,6 +366,7 @@ test.describe("The tournament preview's rounds", () => {
       clientWidth: el.clientWidth,
     }));
     expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+    await flushCoverage(page);
     await page.close();
   });
 });
@@ -377,6 +383,7 @@ test.describe("The tournament preview's Next button", () => {
     await expect(nextButton(page)).toBeDisabled({ timeout: 15_000 });
     await expect(page.getByText("Rounds begin when the host starts the tournament.")).toBeVisible();
     await expect(rounds(page)).toHaveCount(0);
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -393,6 +400,7 @@ test.describe("The tournament preview's Next button", () => {
     await expect(page.getByRole("status").filter({ hasText: "Your game" })).toContainText(
       `Your game: Round 1, Game ${myGame + 1}.`,
     );
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -404,6 +412,7 @@ test.describe("The tournament preview's Next button", () => {
     await nextButton(page).click();
     await expect(round(page, 2)).toBeFocused();
     await expect(page.getByText("You aren't playing in this tournament.")).toBeVisible();
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -425,6 +434,7 @@ test.describe("The tournament preview's Next button", () => {
     await expect(
       game(page, 1, myGame).getByRole("listitem").filter({ hasText: "You" }),
     ).toContainText("Eliminated");
+    await flushCoverage(page);
     await page.close();
   });
 
@@ -437,6 +447,7 @@ test.describe("The tournament preview's Next button", () => {
     await nextButton(page).click();
     await expect(round(page, 2)).toBeFocused();
     await expect(page.getByText("The tournament is over.")).toBeVisible();
+    await flushCoverage(page);
     await page.close();
   });
 });

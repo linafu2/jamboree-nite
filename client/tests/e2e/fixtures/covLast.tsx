@@ -25,7 +25,7 @@ interface EmitRecord {
 
 /**
  * A stand-in for the Socket.IO client. With `leaky`, taking a listener off the
- * chat message events does nothing, as if the page had forgotten to.
+ * chat events does nothing, as if the page had forgotten to.
  */
 class FakeSocket {
   emitted: EmitRecord[] = [];
@@ -40,7 +40,12 @@ class FakeSocket {
   }
 
   off(event: string, listener: Listener) {
-    if (this.leaky && (event === "chatNewMessage" || event === "chatUserJoined")) return this;
+    if (
+      this.leaky &&
+      (event === "chatNewMessage" || event === "chatMessageUpdated" || event === "chatUserJoined")
+    ) {
+      return this;
+    }
     this._listeners.get(event)?.delete(listener);
     return this;
   }

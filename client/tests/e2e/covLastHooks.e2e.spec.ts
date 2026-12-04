@@ -121,7 +121,18 @@ test.describe("The chat hook", () => {
     await expect(page.getByRole("listitem").last()).toHaveText("second");
     await trigger(page, "chatNewMessage", { chatId: "somewhere-else", message: message("lost") });
     await trigger(page, "chatUserJoined", { chatId: "somewhere-else", user: other });
+    // A message that changes, such as one that gets a reaction, is replaced where it is
+    await trigger(page, "chatMessageUpdated", {
+      chatId: "somewhere-else",
+      message: { ...message("second"), text: "from another chat" },
+    });
     await settle(page);
+    await expect(page.getByRole("listitem").last()).toHaveText("second");
+    await trigger(page, "chatMessageUpdated", {
+      chatId: "cov-chat",
+      message: { ...message("second"), text: "second, reacted to" },
+    });
+    await expect(page.getByRole("listitem").last()).toHaveText("second, reacted to");
     await expect(page.getByLabel("State")).toHaveText("4 items");
   });
 
@@ -163,6 +174,7 @@ test.describe("The chat hook", () => {
 
     await trigger(page, "chatNewMessage", { chatId: "cov-chat", message: message("early") });
     await trigger(page, "chatUserJoined", { chatId: "cov-chat", user: other });
+    await trigger(page, "chatMessageUpdated", { chatId: "cov-chat", message: message("early") });
     await settle(page);
     await expect(page.getByLabel("State")).toHaveText("loading");
     expect(errors).toEqual([]);
