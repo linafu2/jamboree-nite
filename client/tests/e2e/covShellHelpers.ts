@@ -22,6 +22,8 @@ export async function signUp(page: Page, prefix = "shell"): Promise<ShellAuth> {
   await page.getByLabel("Confirm Password").fill(password);
   await page.getByRole("button", { name: "Sign Up" }).click();
   await page.waitForURL("/");
+  // Wait for the home page itself, or moving to another page could race the app's own navigation
+  await expect(page.getByRole("heading", { name: "Recent games" })).toBeVisible();
   return { username, password };
 }
 

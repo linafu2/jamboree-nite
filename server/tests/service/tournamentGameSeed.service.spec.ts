@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import supertest from "supertest";
+import { scheduledMiniGameRound, tournamentMiniGame, tournamentMiniGames } from "@gamenite/shared";
 import type {
   BoardGameState,
   TournamentCreatePayload,
@@ -99,6 +100,31 @@ describe("playRound", () => {
   });
 });
 
+describe("playRound mini-game levels", () => {
+  /** The mini-game every seat logged for a round */
+  const playedKind = (state: BoardGameState) =>
+    state.activityLog.findLast(({ type }) => type === "minigame") as { kind: string };
+
+  it("plays a tournament round's planned mini-games, in order", () => {
+    const tournament = { round: 3, totalRounds: 3, seed: 11 };
+    let state = jamboreeLogic.start(1, { ...LOBBY, tournament }, ["u0"]);
+    const played: string[] = [];
+    for (let round = 0; round < 5; round += 1) {
+      state = playRound(state);
+      played.push(playedKind(state).kind);
+    }
+    expect(played).toEqual(tournamentMiniGames(tournament, 5));
+    // A sixth mini-game, past the five planned, still picks by the round's weights
+    expect(playedKind(playRound(state)).kind).toBe(tournamentMiniGame(tournament, 5, 6));
+  });
+
+  it("still picks at random outside a tournament round", () => {
+    const state = jamboreeLogic.start(1, LOBBY, ["u0"]);
+    expect(playedKind(playRound(state, () => 0)).kind).toBe("digging");
+    expect(playedKind(playRound(state, () => 0.99)).kind).toBe("lumber-tumble");
+  });
+});
+
 describe("seedTournamentGames", () => {
   it("adds ongoing games, seated with the contestants, that the previews show", async () => {
     const tournamentId = await tournamentWith(5, 3);
@@ -160,6 +186,48 @@ describe("seedTournamentGames", () => {
     const { standings } = await getTournamentLeaderboard(tournamentId);
     expect(standings).toHaveLength(8);
     expect(standings.every(({ user }) => user === null)).toBe(true);
+  });
+
+  it("plays no tournament round before the schedule starts", async () => {
+    const tournamentId = await tournamentWith(5, 3);
+    for (const gameId of await seedTournamentGames(tournamentId, "ongoing")) {
+      const record = await GameRepo.get(gameId);
+      expect(record.boardGameLobby?.tournament).toBeUndefined();
+      expect((record.state as BoardGameState).tournament).toBeUndefined();
+    }
+  });
+
+  it("plays the schedule's active round, with each game's own seed", async () => {
+    const tournamentId = await tournamentWith(5, 3);
+    const record = await TournamentRepo.get(tournamentId);
+    const schedule = {
+      format: "roundRobin" as const,
+      seed: 77,
+      playersPerGame: 4,
+      slots: [],
+      roundRobinRounds: 3,
+      bracketRounds: 0,
+      rounds: [
+        { round: 1, phase: "roundRobin" as const, status: "complete" as const, games: [] },
+        { round: 2, phase: "roundRobin" as const, status: "active" as const, games: [] },
+        { round: 3, phase: "roundRobin" as const, status: "pending" as const, games: [] },
+      ],
+      startedAt: new Date().toISOString(),
+    };
+    await TournamentRepo.set(tournamentId, { ...record, schedule });
+
+    const gameIds = await seedTournamentGames(tournamentId, "concluded");
+    for (const [index, gameId] of gameIds.entries()) {
+      const game = await GameRepo.get(gameId);
+      const expected = scheduledMiniGameRound(schedule, 2, index);
+      expect(game.boardGameLobby?.tournament).toEqual(expected);
+      const state = game.state as BoardGameState;
+      expect(state.tournament).toEqual(expected);
+      const played = state.activityLog
+        .filter((entry) => entry.type === "minigame" && entry.playerIndex === 0)
+        .map((entry) => (entry as { kind: string }).kind);
+      expect(played).toEqual(tournamentMiniGames(expected, 5));
+    }
   });
 
   it("can delete a tournament's games again", async () => {

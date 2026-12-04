@@ -243,6 +243,20 @@ describe("Reading a game's result from its board game", () => {
     await start(id);
     const [first, second] = [0, 1];
 
+    // Starting makes each game's board game, which hasn't finished yet
+    await expect(recordLinkedGameResult(id, 1, first)).rejects.toThrow(
+      "Game 0 of round 1 hasn't finished",
+    );
+    // A game left without its board game (as after a failure)
+    const record = await TournamentRepo.get(id);
+    const unlinked = record.schedule!.rounds[0].games.map(({ slots }) => ({ slots }));
+    await TournamentRepo.set(id, {
+      ...record,
+      schedule: {
+        ...record.schedule!,
+        rounds: [{ ...record.schedule!.rounds[0], games: unlinked }],
+      },
+    });
     await expect(recordLinkedGameResult(id, 1, first)).rejects.toThrow(
       "Game 0 of round 1 has no board game",
     );
@@ -291,13 +305,15 @@ describe("Reading a game's result from its board game", () => {
   it("seats people a replacement took over from in the slots bots now hold", async () => {
     const id = await readyTournament();
     await load(id);
-    // Every contestant leaves, so bots hold all the slots
+    // The rounds start with the players seated, then every contestant leaves,
+    // so bots hold all the slots of games the players were seated in
+    await start(id);
     for (const player of PLAYERS) {
       const left = await post(`${id}/leave-request`, player);
       expect(left.body, JSON.stringify(left.body)).toMatchObject({ replacedByBot: true });
     }
-    const schedule = await start(id);
-    expect(schedule.slots.every(({ user }) => user === null)).toBe(true);
+    const schedule = (await TournamentRepo.get(id)).schedule!;
+    expect(schedule.slots.every((holder) => holder === null)).toBe(true);
 
     const { slots } = schedule.rounds[0].games[0];
     const { gameId } = await storeGame(id, await userIds(), 5, true);
@@ -351,28 +367,13 @@ describe("Abandoning a game linked to a board game", () => {
 });
 
 describe("A tournament only bots can win", () => {
-  it("ends with no winner when no contestant holds a slot", async () => {
+  it("plays itself out at once, with no winner, when no contestant holds a slot", async () => {
     const id = await readyTournament({ roundRobin: true, bracket: false, capacity: 4 }, []);
     const schedule = await start(id);
     expect(schedule.slots.every(({ user }) => user === null)).toBe(true);
-
-    for (let game = 0; game < schedule.rounds[0].games.length; game += 1) {
-      expect((await post(`${id}/schedule/abandon`, host, { round: 1, game })).status).toBe(200);
-    }
-    let response = await post(`${id}/schedule/complete-round`, host, { round: 1 });
-    // A round robin may take more rounds; finish them all the same way
-    let { schedule: current } = response.body as TournamentInfo;
-    while (!current!.done) {
-      const active = current!.rounds.find(({ status }) => status === "active")!;
-      for (let game = 0; game < active.games.length; game += 1) {
-        expect(
-          (await post(`${id}/schedule/abandon`, host, { round: active.round, game })).status,
-        ).toBe(200);
-      }
-      response = await post(`${id}/schedule/complete-round`, host, { round: active.round });
-      expect(response.status, JSON.stringify(response.body)).toBe(200);
-      current = (response.body as TournamentInfo).schedule;
-    }
-    expect(current!.winner).toBeNull();
+    // Every game seats only bots, so each is played out as it is made
+    expect(schedule.done).toBe(true);
+    expect(schedule.rounds.every(({ status }) => status === "complete")).toBe(true);
+    expect(schedule.winner).toBeNull();
   });
 });

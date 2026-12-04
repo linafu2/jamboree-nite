@@ -76,19 +76,13 @@ test.describe("Things the app's own pages never leave out", () => {
 
 test.describe("The award ceremony button", () => {
   test("opens the ceremony when the tournament has finished", async ({ page }) => {
-    await mount(page, "mountAwardLink");
+    await mount(page, "mountAwardLink", "finished");
     await page.getByRole("button", { name: "View award ceremony for Cov Cup" }).click();
     await expect(page.getByText("Ceremony page")).toBeVisible();
   });
 
   test("shows nothing when the tournament has not finished", async ({ page }) => {
-    // Outside development builds, no tournament counts as finished
-    await page.route("**/src/mocks/awardCeremonyMock.ts*", async (route) => {
-      const response = await route.fetch();
-      const source = (await response.text()).replace(/import\.meta\.env\.DEV/g, "false");
-      await route.fulfill({ response, body: source });
-    });
-    await mount(page, "mountAwardLink");
+    await mount(page, "mountAwardLink", "playing");
     await expect(page.getByText("Tournament page")).toBeVisible();
     await expect(page.getByRole("button", { name: /View award ceremony/ })).toHaveCount(0);
   });
@@ -127,7 +121,18 @@ test.describe("The chat hook", () => {
     await expect(page.getByRole("listitem").last()).toHaveText("second");
     await trigger(page, "chatNewMessage", { chatId: "somewhere-else", message: message("lost") });
     await trigger(page, "chatUserJoined", { chatId: "somewhere-else", user: other });
+    // A message that changes, such as one that gets a reaction, is replaced where it is
+    await trigger(page, "chatMessageUpdated", {
+      chatId: "somewhere-else",
+      message: { ...message("second"), text: "from another chat" },
+    });
     await settle(page);
+    await expect(page.getByRole("listitem").last()).toHaveText("second");
+    await trigger(page, "chatMessageUpdated", {
+      chatId: "cov-chat",
+      message: { ...message("second"), text: "second, reacted to" },
+    });
+    await expect(page.getByRole("listitem").last()).toHaveText("second, reacted to");
     await expect(page.getByLabel("State")).toHaveText("4 items");
   });
 
@@ -169,6 +174,7 @@ test.describe("The chat hook", () => {
 
     await trigger(page, "chatNewMessage", { chatId: "cov-chat", message: message("early") });
     await trigger(page, "chatUserJoined", { chatId: "cov-chat", user: other });
+    await trigger(page, "chatMessageUpdated", { chatId: "cov-chat", message: message("early") });
     await settle(page);
     await expect(page.getByLabel("State")).toHaveText("loading");
     expect(errors).toEqual([]);

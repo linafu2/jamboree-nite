@@ -547,7 +547,7 @@
 /* Kawaii: little hearts in front of section headings, and a heart sticker on the avatar */
 @scope ([data-profile-theme="kawaii"]) to ([data-profile-theme]:not([data-profile-theme="kawaii"])) {
   h3:not(.jamboreeFrame *)::before {
-    content: "♡ ";
+    content: "♡ " / "";
     color: var(--profile-accent);
   }
 
@@ -586,7 +586,7 @@
   }
 
   h3:not(.jamboreeFrame *)::before {
-    content: "❦ ";
+    content: "❦ " / "";
     color: var(--profile-accent-2);
     font-style: normal;
   }
@@ -615,7 +615,7 @@
   }
 
   h3:not(.jamboreeFrame *)::before {
-    content: "❧";
+    content: "❧" / "";
     margin-right: 0.4em;
     color: var(--profile-accent);
   }
@@ -658,7 +658,7 @@
 /* Arcade: a blinking cursor after the main heading */
 @scope ([data-profile-theme="arcade"]) to ([data-profile-theme]:not([data-profile-theme="arcade"])) {
   h2:not(.jamboreeFrame *)::after {
-    content: "_";
+    content: "_" / "";
     margin-left: 0.15em;
     animation: arcadeBlink 1s steps(1) infinite;
   }

@@ -5,8 +5,9 @@ import {
   type TournamentLeaderboard,
   type TournamentStanding,
 } from "@gamenite/shared";
-import { type GameRecord } from "../models.ts";
-import { GameRepo } from "../repository.ts";
+import { type GameRecord, type TournamentScheduleRecord } from "../models.ts";
+import { GameRepo, TournamentRepo } from "../repository.ts";
+import { scheduleStandings } from "./tournamentFormat.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 
 /** Seat ids for AI bots start with this */
@@ -160,7 +161,10 @@ export function rankStandings(games: TournamentGamePreview[]): Omit<TournamentSt
 }
 
 /**
- * A tournament's leaderboard, from every game it has played so far.
+ * A tournament's leaderboard. Once its schedule has started, these are its
+ * official standings (see `officialStandings`), so the leaderboard always
+ * agrees with who advances and who wins. Before that, they come from every
+ * board game linked to it so far (such as example games).
  *
  * @param tournamentId - The tournament
  * @returns each player's totals and overall rank, best first
@@ -168,6 +172,8 @@ export function rankStandings(games: TournamentGamePreview[]): Omit<TournamentSt
 export async function getTournamentLeaderboard(
   tournamentId: string,
 ): Promise<TournamentLeaderboard> {
+  const schedule = (await TournamentRepo.find(tournamentId))?.schedule;
+  if (schedule) return { tournamentId, standings: await officialStandings(schedule) };
   const ordered = rankStandings(await getTournamentGamePreviews(tournamentId));
   return {
     tournamentId,
@@ -182,4 +188,37 @@ export async function getTournamentLeaderboard(
         ).length,
     })),
   };
+}
+
+/**
+ * A schedule's official standings, as a leaderboard: every contestant ranked
+ * by placement points, then stars and coins (see `scheduleStandings`), with
+ * the player who holds each slot now, or "Bot N" for the Nth bot slot. Empty
+ * until a game has a result, so a leaderboard never shows a round of zeros.
+ *
+ * @param schedule - The tournament's schedule
+ * @returns the standings, best first
+ */
+export async function officialStandings(
+  schedule: TournamentScheduleRecord,
+): Promise<TournamentStanding[]> {
+  const standings = scheduleStandings(schedule);
+  if (standings.every(({ gamesPlayed }) => gamesPlayed === 0)) return [];
+  const botSlots = schedule.slots.flatMap((userId, slot) => (userId === null ? [slot] : []));
+  return Promise.all(
+    standings.map(async (standing) => {
+      const userId = schedule.slots[standing.slot];
+      const user = userId === null ? null : await populateSafeUserInfo(userId);
+      return {
+        user,
+        name: user ? user.display : `Bot ${botSlots.indexOf(standing.slot) + 1}`,
+        stars: standing.stars,
+        coins: standing.coins,
+        minigamesWon: standing.minigamesWon,
+        gamesPlayed: standing.gamesPlayed,
+        rank: standing.rank,
+        points: standing.points,
+      };
+    }),
+  );
 }

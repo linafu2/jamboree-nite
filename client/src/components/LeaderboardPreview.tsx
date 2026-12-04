@@ -63,7 +63,8 @@ function Category({
 /**
  * The live lobby's leaderboard preview: the top players for most stars, most
  * coins, and most mini-games won across the tournament's games, and the top
- * of the overall leaderboard (stars first, then coins). It updates live, over
+ * of the overall leaderboard (stars first, then coins, or once the rounds have
+ * started, the official standings by placement points). It updates live, over
  * the socket, as the games are played.
  *
  * @param tournamentId - The tournament
@@ -148,11 +149,19 @@ export default function LeaderboardPreview({ tournamentId }: { tournamentId: str
                   <span className="leaderboardRank">{standing.rank}.</span>
                   <StandingName standing={standing} />
                   <span className="leaderboardValue">
-                    <span aria-label={`${standing.stars} stars, ${standing.coins} coins`}>
-                      <span aria-hidden="true">
-                        ★ {standing.stars} · ● {standing.coins}
+                    {standing.points === undefined ? (
+                      <span aria-label={`${standing.stars} stars, ${standing.coins} coins`}>
+                        <span aria-hidden="true">
+                          ★ {standing.stars} · ● {standing.coins}
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span aria-label={`${standing.points} points, ${standing.stars} stars`}>
+                        <span aria-hidden="true">
+                          {standing.points} pts · ★ {standing.stars}
+                        </span>
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

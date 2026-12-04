@@ -1,4 +1,11 @@
-import { type SafeUserInfo, withAuth, zUserAuth, zUserUpdateRequest } from "@gamenite/shared";
+import {
+  type ProfileTournamentBadge,
+  type SafeUserInfo,
+  withAuth,
+  zUserAuth,
+  zUserUpdateRequest,
+} from "@gamenite/shared";
+import { getProfileTournamentBadges } from "../services/awardCeremony.service.ts";
 import {
   createUser,
   getUsersByUsername,
@@ -79,6 +86,22 @@ export const getByUsername: RestAPI<SafeUserInfo, { username: string }> = async 
     return;
   }
   res.send(await populateSafeUserInfo(user.userId));
+};
+
+/**
+ * Retrieves every tournament badge a user has earned, for their profile.
+ * @param req The request containing the username as a route parameter.
+ * @param res The response, either returning the badges (200) or an error (404).
+ */
+export const getTournamentBadges: RestAPI<ProfileTournamentBadge[], { username: string }> = async (
+  req,
+  res,
+) => {
+  if (!(await getUserByUsername(req.params.username))) {
+    res.status(404).send({ error: "User not found" });
+    return;
+  }
+  res.send(await getProfileTournamentBadges(req.params.username));
 };
 
 /**

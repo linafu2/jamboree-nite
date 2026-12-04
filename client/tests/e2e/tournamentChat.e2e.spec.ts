@@ -90,12 +90,12 @@ test.describe("A tournament's chat", () => {
     const { tournamentId } = await createTournament(request);
     const sender = await openLobby(browser, player, `/tournament/${tournamentId}`);
     const reader = await openLobby(browser, viewer, `/tournament/${tournamentId}`);
-    // The chat sits with the details, not in the contestants and waitlist
+    // The chat sits in the side, with the contestants and waitlist
     await expect(
       sender
         .getByRole("complementary", { name: "Contestants and waitlist" })
-        .getByRole("region", { name: "Chat" }),
-    ).toHaveCount(0);
+        .getByRole("region", { name: "Chat", exact: true }),
+    ).toHaveCount(1);
 
     await say(sender, "hello boo");
     await expect(chat(reader).getByText("hello ***")).toBeVisible({ timeout: 15_000 });

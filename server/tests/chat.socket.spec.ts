@@ -1,7 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
 import { io as connect, type Socket } from "socket.io-client";
-import type { ChatInfo, ClientToServerEvents, ServerToClientEvents } from "@gamenite/shared";
+import type {
+  ChatInfo,
+  ClientToServerEvents,
+  MessageInfo,
+  ReactionEmoji,
+  ServerToClientEvents,
+} from "@gamenite/shared";
 import { httpServer } from "../src/app.ts";
 import { getUserByUsername } from "../src/services/auth.service.ts";
 import { createPrivateChat } from "../src/services/conversation.service.ts";
@@ -207,6 +213,113 @@ describe("Reading a chat", () => {
     const got = receivesWithin(a, "chatReadUpdate");
     send(outsider, "chatRead", { auth: auth3, payload: chatId });
     expect(await got).toBe(false);
+  });
+});
+
+/** Sends a message to a chat both players are in, and returns its id */
+async function sendText(sender: Client, receiver: Client, auth: object, chatId: string) {
+  const delivered = next(receiver, "chatNewMessage");
+  send(sender, "chatSendMessage", { auth, payload: { chatId, text: "react to me" } });
+  const { message } = (await delivered) as { message: MessageInfo };
+  return message.messageId;
+}
+
+/**
+ * Reacts to a message and returns the message as everyone in the chat is told about it. Both
+ * players are told every time, so each is waited for, or an unread update would be mistaken for
+ * the answer to the next reaction.
+ */
+async function react(
+  reactor: Client,
+  other: Client,
+  auth: object,
+  chatId: string,
+  messageId: string,
+  emoji: ReactionEmoji,
+): Promise<MessageInfo> {
+  const toReactor = next(reactor, "chatMessageUpdated");
+  const toOther = next(other, "chatMessageUpdated");
+  send(reactor, "chatReact", { auth, payload: { chatId, messageId, emoji } });
+  const { message } = (await toReactor) as { chatId: string; message: MessageInfo };
+  expect(await toOther).toMatchObject({ chatId, message: { messageId } });
+  return message;
+}
+
+/** Each reaction as a pair of the emoji and who reacted with it */
+const summarize = (message: MessageInfo) =>
+  (message.reactions ?? []).map((r) => [r.emoji, r.users.map((u) => u.username)]);
+
+describe("Reacting to a message", () => {
+  it("adds a reaction and tells everyone in the chat, and a second one takes it away", async () => {
+    const chatId = await directChat();
+    const a = await connectClient();
+    const b = await connectClient();
+    await join(a, auth0, chatId);
+    await join(b, auth1, chatId);
+    const messageId = await sendText(a, b, auth0, chatId);
+
+    const added = await react(b, a, auth1, chatId, messageId, "👍");
+    expect(summarize(added)).toStrictEqual([["👍", ["user1"]]]);
+
+    const removed = await react(b, a, auth1, chatId, messageId, "👍");
+    expect(removed.reactions).toBeUndefined();
+  });
+
+  it("keeps each player's reactions apart, in the order of the emoji", async () => {
+    const chatId = await directChat();
+    const a = await connectClient();
+    const b = await connectClient();
+    await join(a, auth0, chatId);
+    await join(b, auth1, chatId);
+    const messageId = await sendText(a, b, auth0, chatId);
+
+    await react(a, b, auth0, chatId, messageId, "🎉");
+    await react(b, a, auth1, chatId, messageId, "👍");
+    const both = await react(a, b, auth0, chatId, messageId, "👍");
+    expect(summarize(both)).toStrictEqual([
+      ["👍", ["user1", "user0"]],
+      ["🎉", ["user0"]],
+    ]);
+
+    // One player taking theirs back leaves the other's
+    const oneLeft = await react(b, a, auth1, chatId, messageId, "👍");
+    expect(summarize(oneLeft)).toStrictEqual([
+      ["👍", ["user0"]],
+      ["🎉", ["user0"]],
+    ]);
+  });
+
+  it("refuses reactions from outside the chat, to other chats' messages, or with an unknown emoji", async () => {
+    const chatId = await directChat();
+    const a = await connectClient();
+    const b = await connectClient();
+    const outsider = await connectClient();
+    await join(a, auth0, chatId);
+    await join(b, auth1, chatId);
+    const messageId = await sendText(a, b, auth0, chatId);
+
+    const got = receivesWithin(a, "chatMessageUpdated");
+    send(outsider, "chatReact", { auth: auth3, payload: { chatId, messageId, emoji: "👍" } });
+    send(b, "chatReact", {
+      auth: auth1,
+      payload: { chatId, messageId: "not-a-message", emoji: "👍" },
+    });
+    send(b, "chatReact", { auth: auth1, payload: { chatId, messageId, emoji: "🙈" } });
+    expect(await got).toBe(false);
+  });
+});
+
+describe("Subscribing to a player's chat list", () => {
+  it("does nothing for someone who cannot prove who they are", async () => {
+    const chatId = await directChat();
+    const a = await connectClient();
+    const b = await connectClient();
+    send(b, "userSubscribe", { auth: { ...auth1, password: "wrong" }, payload: null });
+    await join(a, auth0, chatId);
+
+    const listUpdate = receivesWithin(b, "conversationUpdated");
+    send(a, "chatSendMessage", { auth: auth0, payload: { chatId, text: "hello" } });
+    expect(await listUpdate).toBe(false);
   });
 });
 

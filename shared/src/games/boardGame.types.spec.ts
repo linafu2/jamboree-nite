@@ -1,36 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { boardGameShortestDistance } from "./boardGame.types.ts";
+import { BOARD_GAME_SPACE_COUNT, boardGameShortestDistance } from "./boardGame.types.ts";
 
 describe("boardGameShortestDistance", () => {
-  it("is zero from a space to itself", () => {
-    expect(boardGameShortestDistance(5, 5, 24)).toBe(0);
+  it.each([
+    [0, 0, 0],
+    [0, 5, 5],
+    [5, 0, 5],
+    [0, 12, 12],
+    [0, 13, 11],
+    [2, 22, 4],
+    [23, 0, 1],
+  ])("goes from %s to %s in %s spaces, either way round the board", (from, to, distance) => {
+    expect(boardGameShortestDistance(from, to, BOARD_GAME_SPACE_COUNT)).toBe(distance);
   });
 
-  it("counts the way that doesn't wrap, when it is shorter", () => {
-    expect(boardGameShortestDistance(2, 5, 24)).toBe(3);
-    expect(boardGameShortestDistance(5, 2, 24)).toBe(3);
+  it("is the same in both directions", () => {
+    for (let from = 0; from < BOARD_GAME_SPACE_COUNT; from += 1) {
+      for (let to = 0; to < BOARD_GAME_SPACE_COUNT; to += 1) {
+        expect(boardGameShortestDistance(from, to, BOARD_GAME_SPACE_COUNT)).toBe(
+          boardGameShortestDistance(to, from, BOARD_GAME_SPACE_COUNT),
+        );
+      }
+    }
   });
 
-  it("goes around the end of the board when that is shorter", () => {
-    expect(boardGameShortestDistance(1, 22, 24)).toBe(3);
-    expect(boardGameShortestDistance(23, 0, 24)).toBe(1);
-  });
-
-  it("is half the board for opposite spaces", () => {
-    expect(boardGameShortestDistance(0, 12, 24)).toBe(12);
-  });
-
-  it("rejects a board with no spaces, or a fractional size", () => {
-    expect(() => boardGameShortestDistance(0, 0, 0)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(0, 0, 2.5)).toThrow("invalid board positions");
-  });
-
-  it("rejects spaces that are not on the board", () => {
-    expect(() => boardGameShortestDistance(-1, 3, 24)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(24, 3, 24)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(1.5, 3, 24)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(3, -1, 24)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(3, 24, 24)).toThrow("invalid board positions");
-    expect(() => boardGameShortestDistance(3, 1.5, 24)).toThrow("invalid board positions");
+  it.each([
+    ["a fractional board size", 0, 1, 2.5],
+    ["an empty board", 0, 0, 0],
+    ["a negative board size", 0, 0, -4],
+    ["a fractional start", 1.5, 2, 24],
+    ["a negative start", -1, 2, 24],
+    ["a start off the board", 24, 2, 24],
+    ["a fractional end", 1, 2.5, 24],
+    ["a negative end", 1, -2, 24],
+    ["an end off the board", 1, 24, 24],
+  ])("rejects %s", (_, from, to, spaceCount) => {
+    expect(() => boardGameShortestDistance(from, to, spaceCount)).toThrow(
+      "Cannot calculate distance for invalid board positions",
+    );
   });
 });

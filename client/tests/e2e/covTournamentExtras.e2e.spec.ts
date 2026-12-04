@@ -71,9 +71,29 @@ test.describe("Around the tournament lobby", () => {
 });
 
 test.describe("Profiles", () => {
-  test("show tournament badges on the player's own profile only", async ({ browser }) => {
+  test("show the tournament badges a player has earned, and none for a player without", async ({
+    browser,
+  }) => {
     const me = await newUser(browser);
     const other = await newUser(browser);
+    // A new player has never finished a tournament, so give them a badge from one
+    await me.page.route(`**/api/user/${me.username}/tournament-badges`, (route) =>
+      route.fulfill({
+        json: [
+          {
+            badgeId: "champion",
+            kind: "placement",
+            name: "Champion",
+            description: "Won the tournament",
+            icon: "🏆",
+            recipient: { user: { username: me.username, display: me.username }, name: me.username },
+            tournamentId: "stub-ceremony",
+            tournamentName: "Stub Cup",
+            date: "2026-11-14T19:00:00.000Z",
+          },
+        ],
+      }),
+    );
     await open(me.page, `/profile/${me.username}`);
     await expect(me.page.getByRole("heading", { name: "Tournament badges" })).toBeVisible();
     await me.page.locator('a[href$="/ceremony"]').first().click();

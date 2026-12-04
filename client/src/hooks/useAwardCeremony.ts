@@ -1,27 +1,12 @@
-import { useSearchParams } from "react-router-dom";
+import type { TournamentInfo } from "@gamenite/shared";
 import useAsyncData from "./useAsyncData.ts";
-import useLoginContext from "./useLoginContext.ts";
-import {
-  loadAwardCeremonyMock,
-  MOCK_TOURNAMENTS_FINISHED,
-  type MockScenario,
-  profileTournamentBadgesMock,
-} from "../mocks/awardCeremonyMock.ts";
+import { getAwardCeremony, getProfileTournamentBadges } from "../services/tournamentService.ts";
 import type { AwardCeremony, ProfileTournamentBadge } from "../types/awardCeremony.ts";
 
 /*
- * Where the award ceremony gets its data. For now, everything comes from
- * `mocks/awardCeremonyMock.ts`; connecting the real API means changing only
- * the functions in this file.
+ * Where the award ceremony gets its data: the server makes each finished
+ * tournament's ceremony from its schedule (see `awardCeremony.service.ts`).
  */
-
-/** The development scenario picked with `?mock=` on the URL, if any */
-function useMockScenario(): MockScenario | null {
-  const [params] = useSearchParams();
-  if (!import.meta.env.DEV) return null;
-  const scenario = params.get("mock");
-  return scenario === "loading" || scenario === "empty" || scenario === "error" ? scenario : null;
-}
 
 /**
  * Loads a tournament's award ceremony.
@@ -32,32 +17,29 @@ function useMockScenario(): MockScenario | null {
 export default function useAwardCeremony(
   tournamentId: string,
 ): { message: string } | AwardCeremony {
-  const { user } = useLoginContext();
-  const scenario = useMockScenario();
-  return useAsyncData(`${tournamentId}:${user.username}:${scenario}`, () =>
-    loadAwardCeremonyMock(tournamentId, user, scenario),
-  );
+  return useAsyncData(`ceremony:${tournamentId}`, () => getAwardCeremony(tournamentId));
 }
 
 /**
  * Whether a tournament has finished, so its award ceremony can be watched.
  *
- * @param _tournamentId - The tournament
+ * @param tournament - The tournament
  */
-export function isTournamentFinished(_tournamentId: string): boolean {
-  return MOCK_TOURNAMENTS_FINISHED;
+export function isTournamentFinished(tournament: TournamentInfo): boolean {
+  return tournament.schedule?.done === true;
 }
 
 /**
- * The tournament badges to show on a profile: the logged-in user's own, on
- * their own profile, and nobody else's (yet). Like the ceremony buttons, the
- * mock badges only show during development.
+ * The tournament badges to show on a profile: every badge its player has
+ * earned at an award ceremony. While they load, or if they can't be loaded,
+ * there are none to show.
  *
  * @param username - Whose profile it is
  * @returns the badges, each with the tournament it came from
  */
 export function useProfileTournamentBadges(username: string): ProfileTournamentBadge[] {
-  const { user } = useLoginContext();
-  if (!MOCK_TOURNAMENTS_FINISHED || user.username !== username) return [];
-  return profileTournamentBadgesMock(user);
+  const badges = useAsyncData(`tournament-badges:${username}`, () =>
+    getProfileTournamentBadges(username),
+  );
+  return "message" in badges ? [] : badges;
 }

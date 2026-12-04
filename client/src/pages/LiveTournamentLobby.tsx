@@ -15,7 +15,7 @@ import TournamentPreview from "../components/TournamentPreview.tsx";
 import useAuth from "../hooks/useAuth.ts";
 import useTournamentUpdates from "../hooks/useTournamentUpdates.ts";
 import { getTournamentById, leaveTournament } from "../services/tournamentService.ts";
-import { hasStarted } from "../util/tournamentLinks.ts";
+import { hasStarted, isOrganizer } from "../util/tournamentLinks.ts";
 
 /** A link to a player's profile, with their username */
 function PlayerLink({ user }: { user: SafeUserInfo }) {
@@ -86,7 +86,7 @@ export default function LiveTournamentLobby() {
   const title = `${tournament.tournamentName}: Live Lobby`;
   const awardCeremony = (
     <div>
-      <AwardCeremonyLink tournamentId={id} tournamentName={tournament.tournamentName} />
+      <AwardCeremonyLink tournament={tournament} />
     </div>
   );
 
@@ -103,10 +103,13 @@ export default function LiveTournamentLobby() {
         <p>Started {new Date(tournament.date).toLocaleString()}</p>
         {awardCeremony}
 
-        <TournamentPreview tournamentId={id} started={hasStarted(tournament)} />
+        <TournamentPreview
+          tournamentId={id}
+          started={hasStarted(tournament)}
+          schedule={tournament.schedule ?? null}
+          onUpdate={isOrganizer(tournament, auth.username) ? update : undefined}
+        />
         <LeaderboardPreview tournamentId={id} />
-
-        <TournamentChat tournamentId={id} onTournamentUpdate={update} />
       </div>
 
       <aside className="lobbySide" aria-label="Contestants and waitlist">
@@ -181,6 +184,8 @@ export default function LiveTournamentLobby() {
           tournamentId={tournament.tournamentId}
           tournamentName={tournament.tournamentName}
         />
+
+        <TournamentChat tournamentId={id} onTournamentUpdate={update} />
 
         <TournamentLeaveRequests tournament={tournament} onUpdate={update} />
       </aside>

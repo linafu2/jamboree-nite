@@ -1,7 +1,7 @@
 import { useContext, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import type { ConversationSummary, SafeUserInfo } from "@gamenite/shared";
+import type { ConversationSummary, SafeUserInfo, TournamentInfo } from "@gamenite/shared";
 import { LoginContext } from "../../../src/contexts/LoginContext.ts";
 import { TimeContext } from "../../../src/contexts/TimeContext.tsx";
 import { ViewerThemeContext } from "../../../src/contexts/ViewerThemeContext.ts";
@@ -25,7 +25,7 @@ interface EmitRecord {
 
 /**
  * A stand-in for the Socket.IO client. With `leaky`, taking a listener off the
- * chat message events does nothing, as if the page had forgotten to.
+ * chat events does nothing, as if the page had forgotten to.
  */
 class FakeSocket {
   emitted: EmitRecord[] = [];
@@ -40,7 +40,12 @@ class FakeSocket {
   }
 
   off(event: string, listener: Listener) {
-    if (this.leaky && (event === "chatNewMessage" || event === "chatUserJoined")) return this;
+    if (
+      this.leaky &&
+      (event === "chatNewMessage" || event === "chatMessageUpdated" || event === "chatUserJoined")
+    ) {
+      return this;
+    }
     this._listeners.get(event)?.delete(listener);
     return this;
   }
@@ -157,11 +162,19 @@ export function mountTime(provided: "none" | "fixed") {
   );
 }
 
-/** Mounts the award ceremony button inside a router, with a stand-in ceremony page */
-export function mountAwardLink() {
+/**
+ * Mounts the award ceremony button inside a router, with a stand-in ceremony
+ * page, for a tournament whose schedule has finished or is still being played
+ */
+export function mountAwardLink(state: "finished" | "playing") {
+  const tournament = {
+    tournamentId: "cov-tournament",
+    tournamentName: "Cov Cup",
+    schedule: { done: state === "finished" },
+  } as unknown as TournamentInfo;
   start().root.render(
     <MemoryRouter>
-      <AwardCeremonyLink tournamentId="cov-tournament" tournamentName="Cov Cup" />
+      <AwardCeremonyLink tournament={tournament} />
       <Routes>
         <Route path="/" element={<p>Tournament page</p>} />
         <Route path="/tournament/:id/ceremony" element={<p>Ceremony page</p>} />

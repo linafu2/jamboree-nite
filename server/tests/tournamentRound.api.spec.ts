@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import supertest from "supertest";
 import type {
   BoardGameLobbyConfig,
@@ -254,6 +254,10 @@ describe("Validating a tournament's round count", () => {
 });
 
 describe("Running a tournament's schedule", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("won't start a tournament with neither round robin nor bracket", async () => {
     const id = await readyTournament({ roundRobin: false, bracket: false });
     const response = await post(`${id}/schedule/start`, host);
@@ -322,6 +326,75 @@ describe("Running a tournament's schedule", () => {
     expect(schedule.standings[0]).toMatchObject({ slot: schedule.winner, rank: 1 });
   });
 
+  it("says who advances, and which bracket rounds are still to come", async () => {
+    const id = await readyTournament();
+    let schedule = await start(id);
+    expect(schedule.progression?.advancing).toEqual([]);
+    expect(schedule.progression?.upcomingRounds).toHaveLength(1);
+    expect(schedule.progression?.upcomingRounds[0]).toMatchObject({ round: 2, phase: "bracket" });
+    expect(schedule.progression?.upcomingRounds[0].gameSizes).toHaveLength(1);
+
+    // Once the round's results are in, before it's completed
+    await reportRound(id, schedule);
+    const fetched = await supertest(app).get(`/api/tournament/${id}/schedule`);
+    const { advancing } = (fetched.body as TournamentScheduleInfo).progression!;
+    expect(advancing.map(({ round, game }) => [round, game])).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+    for (const { slots } of advancing) {
+      expect(slots.every((slot) => schedule.slots[slot].user !== null)).toBe(true);
+    }
+
+    // Completing the round seats exactly them in the final
+    const response = await post(`${id}/schedule/complete-round`, host, { round: 1 });
+    schedule = (response.body as TournamentInfo).schedule!;
+    expect([...schedule.rounds[1].games[0].slots].sort()).toEqual(
+      advancing.flatMap(({ slots }) => slots).sort(),
+    );
+    expect(schedule.progression?.upcomingRounds).toEqual([]);
+  });
+
+  it("makes each round's board games as the round starts, linked to its games", async () => {
+    const id = await readyTournament();
+    let schedule = await start(id);
+    const ids = await userIds();
+    const expectLinked = async (round: number) => {
+      for (const [game, { slots, gameId }] of schedule.rounds[round - 1].games.entries()) {
+        const record = await GameRepo.get(gameId!);
+        const people = slots.flatMap((slot) => {
+          const user = schedule.slots[slot].user;
+          return user ? [ids[PLAYERS.findIndex((p) => p.username === user.username)]] : [];
+        });
+        expect(record).toMatchObject({
+          type: "jamboree",
+          tournamentId: id,
+          tournamentGame: { round, game },
+          players: people,
+        });
+        expect(record.boardGameLobby?.botCount).toBe(4 - people.length);
+      }
+    };
+    await expectLinked(1);
+
+    const round = await reportRound(id, schedule);
+    const response = await post(`${id}/schedule/complete-round`, host, { round });
+    schedule = (response.body as TournamentInfo).schedule!;
+    await expectLinked(2);
+  });
+
+  it("doesn't start the tournament if its board games can't be made", async () => {
+    const id = await readyTournament();
+    vi.spyOn(GameRepo, "set").mockRejectedValue(new Error("The database is down"));
+    const response = await post(`${id}/schedule/start`, host, { seed: 7 });
+    expect(response.status).toBe(400);
+    vi.restoreAllMocks();
+    expect((await TournamentRepo.get(id)).schedule).toBeUndefined();
+    // Trying again works
+    const schedule = await start(id);
+    expect(schedule.rounds[0].games.every(({ gameId }) => gameId !== undefined)).toBe(true);
+  });
+
   it("lets only one of two simultaneous requests complete a round", async () => {
     const id = await readyTournament();
     const schedule = await start(id);
@@ -380,7 +453,13 @@ describe("Running a tournament's schedule", () => {
     const first = await start(await readyTournament());
     // The same players again, in a new tournament
     const second = await start(await readyTournament());
-    expect(second.rounds).toEqual(first.rounds);
+    // Each tournament has its own board games; who plays whom is the same
+    const seating = (schedule: TournamentScheduleInfo) =>
+      schedule.rounds.map(({ games, ...round }) => ({
+        ...round,
+        games: games.map(({ gameId: _gameId, ...game }) => game),
+      }));
+    expect(seating(second)).toEqual(seating(first));
   });
 
   it("hands a leaving player's slot to a bot", async () => {

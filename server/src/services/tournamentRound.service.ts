@@ -9,7 +9,7 @@ import {
   tournamentFormatOf,
 } from "@gamenite/shared";
 import { isOrganizer, populateTournamentInfo } from "./tournament.service.ts";
-import { previewGame } from "./tournamentGames.service.ts";
+import { getTournamentLeaderboard, previewGame } from "./tournamentGames.service.ts";
 import {
   buildSchedule,
   completeRound,
@@ -26,12 +26,23 @@ import {
 } from "../models.ts";
 import { GameRepo, TournamentRepo } from "../repository.ts";
 import { awardTournamentXp } from "./xp.service.ts";
+import { withActiveRoundGames } from "./tournamentRoundGames.service.ts";
+import { serializeTournament } from "./tournamentQueue.ts";
+import {
+  sendNotifications,
+  sendTournamentLeaderboardUpdate,
+  sendTournamentUpdate,
+} from "../realtime.ts";
+import { createGameReadyNotification } from "./notification.service.ts";
 
 /*
  * Running a tournament's schedule: an organizer starts it once the lineup is
- * final, games' results are recorded, and an organizer completes each round,
- * which makes the next one (see `completeRound` in `tournamentFormat.ts` for
- * how each format moves on).
+ * final, and each round's board games are made as it starts (see
+ * `tournamentRoundGames.service.ts`). As each board game finishes, its result
+ * is recorded, and once every game of a round has finished, the round is
+ * completed and the next one starts (see `completeRound` in
+ * `tournamentFormat.ts` for how each format moves on). Organizers can also
+ * record or abandon a game by hand, and then complete the round themselves.
  *
  * Every function here changes a tournament, so callers run it through
  * `serializeTournament`. Together with the checks on each round's status,
@@ -94,7 +105,8 @@ async function saveSchedule(
 /**
  * Starts a tournament's schedule. The contestants become its slots: the
  * accepted players in the order they joined, then the AI bots that filled the
- * lineup. The tournament's format and round count decide the rounds.
+ * lineup. The tournament's format and round count decide the rounds, and the
+ * first round's board games are made (see `tournamentRoundGames.service.ts`).
  *
  * @param user - The host or cohost
  * @param tournamentId - Ostensible tournament id
@@ -140,14 +152,31 @@ export async function startTournamentSchedule(
     { rotations: tournament.rotations },
     seed,
   );
-  return saveSchedule(tournamentId, tournament, {
+  const schedule: TournamentScheduleRecord = {
     format,
     seed,
     playersPerGame: BOARD_GAME_PLAYER_COUNT,
     slots,
     ...initial,
     startedAt: now.toISOString(),
-  });
+  };
+  // The first round's board games, made before anything is saved, so the
+  // schedule never starts without them
+  const settled = await settleSchedule(
+    tournamentId,
+    tournament,
+    await withActiveRoundGames(tournamentId, tournament, schedule, now),
+    now,
+  );
+  const info = await saveSchedule(tournamentId, tournament, settled.schedule);
+  await afterSave(
+    tournamentId,
+    tournament.host,
+    settled.schedule,
+    [1, ...settled.startedRounds],
+    now,
+  );
+  return info;
 }
 
 /**
@@ -244,6 +273,149 @@ async function seatScores(
   }));
 }
 
+/** Whether a board game's result is final: it is done, or has reached its finale */
+function hasFinished(record: GameRecord): boolean {
+  return record.done || (record.state as { finale?: unknown } | undefined)?.finale !== undefined;
+}
+
+/**
+ * Brings a schedule up to date with its board games: records the result of
+ * each game of the active round whose board game has finished, and once every
+ * game of the round has a result, completes the round and makes the next
+ * one's board games. That repeats, since a round of bots finishes at once.
+ * Nothing is saved here.
+ *
+ * @param tournamentId - The tournament
+ * @param tournament - Its host, and how many game rounds its board games have
+ * @param schedule - Its schedule
+ * @param now - The current time
+ * @returns the schedule, and the rounds this started
+ */
+async function settleSchedule(
+  tournamentId: string,
+  tournament: Pick<TournamentRecord, "host" | "gameRoundCount">,
+  schedule: TournamentScheduleRecord,
+  now: Date,
+): Promise<{ schedule: TournamentScheduleRecord; startedRounds: number[] }> {
+  let current = schedule;
+  const startedRounds: number[] = [];
+  for (;;) {
+    const active = current.rounds.find(({ status }) => status === "active");
+    if (!active || current.completedAt !== undefined) break;
+    for (const [game, { gameId, result, slots }] of active.games.entries()) {
+      if (result || !gameId) continue;
+      const record = await GameRepo.find(gameId);
+      if (!record || !hasFinished(record)) continue;
+      const seats = await seatScores(gameId, record, slots, current.slots);
+      if (seats) current = withGameResult(current, active.round, game, seats);
+    }
+    const played = current.rounds.find(({ round }) => round === active.round)!;
+    if (played.games.some(({ result }) => !result)) break;
+
+    // Every game has finished: on to the next round, with its board games
+    current = completeRound(current, active.round, now);
+    const next = current.rounds.find(({ status }) => status === "active");
+    current = await withActiveRoundGames(tournamentId, tournament, current, now);
+    if (next && !current.completedAt) startedRounds.push(next.round);
+  }
+  return { schedule: current, startedRounds };
+}
+
+/**
+ * What follows saving a schedule: telling each player seated in a round that
+ * just started that their board game is ready, and, if the tournament just
+ * finished, awarding XP. Both are only logged if they fail, since the
+ * schedule is already saved.
+ *
+ * @param tournamentId - The tournament
+ * @param hostId - Its host, who sends the notifications
+ * @param schedule - The schedule, as saved
+ * @param startedRounds - The rounds that just started
+ * @param now - The current time
+ */
+async function afterSave(
+  tournamentId: string,
+  hostId: string,
+  schedule: TournamentScheduleRecord,
+  startedRounds: number[],
+  now: Date,
+): Promise<void> {
+  try {
+    const seated = schedule.rounds
+      .filter(({ round }) => startedRounds.includes(round))
+      .flatMap(({ games }) =>
+        games.flatMap(({ gameId, result, slots }) =>
+          gameId && !result
+            ? slots.flatMap((slot) => {
+                const userId = schedule.slots[slot];
+                return userId ? [{ userId, gameId }] : [];
+              })
+            : [],
+        ),
+      );
+    sendNotifications(
+      await Promise.all(
+        seated.map(({ userId, gameId }) =>
+          createGameReadyNotification(hostId, userId, tournamentId, gameId, now),
+        ),
+      ),
+    );
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(
+      `Could not tell tournament ${tournamentId}'s players their games are ready`,
+      error,
+    );
+  }
+  if (schedule.completedAt !== undefined) {
+    try {
+      await awardFinishedTournamentXp(tournamentId, schedule);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error(`Could not award XP for tournament ${tournamentId}`, error);
+    }
+  }
+}
+
+/**
+ * Records the result of a tournament's board game once it has finished, and
+ * moves the tournament on if that was the last game of its round (see
+ * `settleSchedule`). Called after every change to a game; games that aren't
+ * a tournament's, or haven't finished, are left alone.
+ *
+ * @param gameId - The board game
+ * @param now - The current time
+ * @returns the tournament's updated info object, or null if nothing changed
+ */
+export async function recordFinishedTournamentGame(
+  gameId: string,
+  now: Date,
+): Promise<TournamentInfo | null> {
+  const record = await GameRepo.find(gameId);
+  if (!record?.tournamentId || !record.tournamentGame || !hasFinished(record)) return null;
+  return settleTournament(record.tournamentId, now);
+}
+
+/**
+ * Brings one tournament's schedule up to date with its board games (see
+ * `settleSchedule`), making any board games its active round is missing.
+ *
+ * @returns the tournament's updated info object, or null if nothing changed
+ */
+async function settleTournament(tournamentId: string, now: Date): Promise<TournamentInfo | null> {
+  return serializeTournament(tournamentId, async () => {
+    const tournament = await TournamentRepo.find(tournamentId);
+    if (!tournament?.schedule || tournament.schedule.completedAt !== undefined) return null;
+    const before = tournament.schedule;
+    const linked = await withActiveRoundGames(tournamentId, tournament, before, now);
+    const settled = await settleSchedule(tournamentId, tournament, linked, now);
+    if (JSON.stringify(settled.schedule) === JSON.stringify(before)) return null;
+    const info = await saveSchedule(tournamentId, tournament, settled.schedule);
+    await afterSave(tournamentId, tournament.host, settled.schedule, settled.startedRounds, now);
+    return info;
+  });
+}
+
 /**
  * Records a game's result from the board game linked to it. The result is
  * final once the board game reaches its finale.
@@ -263,9 +435,9 @@ export async function recordLinkedGameResult(
   const scheduled = tournament.schedule.rounds.find((r) => r.round === round)?.games[game];
   if (!scheduled?.gameId) throw new Error(`Game ${game} of round ${round} has no board game`);
   const record = await GameRepo.find(scheduled.gameId);
-  const finished =
-    record?.done || (record?.state as { finale?: unknown } | undefined)?.finale !== undefined;
-  if (!record || !finished) throw new Error(`Game ${game} of round ${round} hasn't finished`);
+  if (!record || !hasFinished(record)) {
+    throw new Error(`Game ${game} of round ${round} hasn't finished`);
+  }
   const seats = await seatScores(
     scheduled.gameId,
     record,
@@ -333,7 +505,7 @@ async function awardFinishedTournamentXp(
 
 /**
  * Completes the active round once every game has a result, and moves the
- * tournament on to its next round, or to its end.
+ * tournament on to its next round, whose board games are made, or to its end.
  *
  * @param user - The host or cohost
  * @param tournamentId - Ostensible tournament id
@@ -350,16 +522,51 @@ export async function completeScheduledRound(
   now: Date,
 ): Promise<TournamentInfo> {
   const tournament = await loadForOrganizer(user, tournamentId);
-  const schedule = completeRound(tournament.schedule, round, now);
-  const info = await saveSchedule(tournamentId, tournament, schedule);
-  if (schedule.completedAt !== undefined) {
-    try {
-      await awardFinishedTournamentXp(tournamentId, schedule);
-    } catch (error) {
-      // The result is already saved, so it must not fail now.
-      // eslint-disable-next-line no-console
-      console.error(`Could not award XP for tournament ${tournamentId}`, error);
+  // The next round's board games, made before anything is saved, so the round
+  // is never completed without them
+  const completed = completeRound(tournament.schedule, round, now);
+  const next = completed.rounds.find(({ status }) => status === "active");
+  const settled = await settleSchedule(
+    tournamentId,
+    tournament,
+    await withActiveRoundGames(tournamentId, tournament, completed, now),
+    now,
+  );
+  const info = await saveSchedule(tournamentId, tournament, settled.schedule);
+  await afterSave(
+    tournamentId,
+    tournament.host,
+    settled.schedule,
+    [...(next && !completed.completedAt ? [next.round] : []), ...settled.startedRounds],
+    now,
+  );
+  return info;
+}
+
+/**
+ * Brings every running tournament up to date with its board games: makes any
+ * board games its active round is missing (if the server stopped partway
+ * through making them), records any finished game whose result wasn't
+ * recorded, and moves the tournament on (see `settleSchedule`). Run once a
+ * minute, so nothing is left waiting if a step failed.
+ *
+ * @param now - The current time
+ * @returns how many tournaments changed
+ */
+export async function catchUpTournaments(now: Date): Promise<number> {
+  const keys = await TournamentRepo.getAllKeys();
+  const tournaments = await TournamentRepo.getMany(keys);
+  const running = keys.filter(
+    (_, i) => tournaments[i].schedule && tournaments[i].schedule.completedAt === undefined,
+  );
+  let changed = 0;
+  for (const tournamentId of running) {
+    const info = await settleTournament(tournamentId, now);
+    if (info) {
+      sendTournamentUpdate(info);
+      sendTournamentLeaderboardUpdate(await getTournamentLeaderboard(tournamentId));
+      changed += 1;
     }
   }
-  return info;
+  return changed;
 }

@@ -237,7 +237,17 @@ export async function decideParticipant(
   tournamentId: string,
   { username, action }: TournamentParticipantDecision,
   now: Date,
-): Promise<{ tournament: TournamentInfo; playerId: string; notify: NotificationKind }> {
+): Promise<{
+  tournament: TournamentInfo;
+  playerId: string;
+  notify: Extract<
+    NotificationKind,
+    | "tournamentRequestDeclined"
+    | "tournamentRemoved"
+    | "tournamentAccepted"
+    | "tournamentWaitlisted"
+  >;
+}> {
   const tournament = await openTournament(tournamentId, now);
   if (!isOrganizer(tournament, host.userId)) {
     throw new Error("Only the host or cohost can do this");

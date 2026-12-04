@@ -57,6 +57,12 @@ const TOURNAMENT_COLUMNS: Column[] = [
   { heading: "Games", value: ({ tournament }) => tournament?.gamesPlayed ?? 0, optional: true },
 ];
 
+/** Columns for a tournament's official standings, once its rounds have started */
+const POINTS_COLUMNS: Column[] = [
+  { heading: "Points", value: ({ tournament }) => tournament?.points ?? 0 },
+  ...TOURNAMENT_COLUMNS,
+];
+
 /** Whether a row is the viewer's own */
 const isMine = (row: LeaderboardRow, username: string) => row.user?.username === username;
 
@@ -223,13 +229,20 @@ function LocalLeaderboard({ tournamentId }: { tournamentId: string }) {
   }
   if (!board) return <p className="smallAndGray">Loading leaderboard…</p>;
 
-  const columns = board.metric === "stars" ? TOURNAMENT_COLUMNS : WIN_COLUMNS;
+  const columns =
+    board.metric === "points"
+      ? POINTS_COLUMNS
+      : board.metric === "stars"
+        ? TOURNAMENT_COLUMNS
+        : WIN_COLUMNS;
   return (
     <>
       <p className="smallAndGray leaderboardExplain">
-        {board.started
-          ? "Ranked by stars, then coins, across this tournament's games."
-          : "The tournament hasn't started yet, so contestants are ranked by their total wins across JamboreeNite."}
+        {board.metric === "points"
+          ? "The official standings: ranked by placement points (3 for first in a game, 2 for second, 1 for third), then stars and coins. In a bracket, players who went further come first."
+          : board.started
+            ? "Ranked by stars, then coins, across this tournament's games."
+            : "The tournament hasn't started yet, so contestants are ranked by their total wins across JamboreeNite."}
       </p>
       {!board.hasResults ? (
         <p className="leaderboardEmpty">

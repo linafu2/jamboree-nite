@@ -249,8 +249,8 @@ test.describe("The tournament lobby", () => {
     await expect(card(page, "Contestants")).toContainText("3/3");
     await expect(card(page, "Contestants").getByText("Bot 3")).toBeVisible();
     await expect(page.getByText("Players: 3/3 (3 AI bots)")).toBeVisible();
-    // Nobody can join or leave a locked lineup; the only button left opens the leaderboard
-    await expect(side(page).getByRole("button")).toHaveCount(1);
+    // Nobody can join or leave a locked lineup; the leaderboard still opens
+    await expect(side(page).getByRole("button", { name: /Join|Leave|Request/ })).toHaveCount(0);
     await expect(side(page).getByRole("button", { name: /^Full leaderboard for / })).toBeVisible();
     await expect(page.getByRole("link", { name: "View Live Lobby" })).toHaveCount(0);
   });

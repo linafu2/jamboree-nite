@@ -7,8 +7,10 @@ import {
   MIN_BANNED_WORD_LIMIT,
   MIN_TOURNAMENT_CAPACITY,
   MIN_TOURNAMENT_ROUNDS,
+  type TournamentFormat,
   type TournamentInfo,
   type TournamentSettings,
+  tournamentFormatOf,
 } from "@gamenite/shared";
 import {
   dateToZonedTime,
@@ -56,8 +58,11 @@ export default function useTournamentSettings(initial?: TournamentInfo) {
   const [date, setDate] = useState(
     initial ? dateToZonedTime(new Date(initial.date), startTimeZone) : "",
   );
-  const [roundRobin, setRoundRobin] = useState(initial?.roundRobin ?? false);
-  const [bracket, setBracket] = useState(initial?.bracket ?? false);
+  // How the rounds are organized; empty until the host picks one
+  const [format, setFormat] = useState<TournamentFormat | "">(
+    (initial && tournamentFormatOf(initial)) ?? "",
+  );
+  const [rotations, setRotations] = useState(initial?.rotations?.toString() ?? "1");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [rules, setRules] = useState(initial?.rules ?? "");
 
@@ -109,6 +114,15 @@ export default function useTournamentSettings(initial?: TournamentInfo) {
       return `Capacity must be a whole number from ${MIN_TOURNAMENT_CAPACITY} to ${MAX_TOURNAMENT_CAPACITY}`;
     }
 
+    let rotationCount: number | undefined;
+    if (format === "partialRoundRobin") {
+      const parsed = parseWholeNumber(rotations, 1, MAX_TOURNAMENT_ROUNDS);
+      if (parsed === null) {
+        return `Rotations must be a whole number from 1 to ${MAX_TOURNAMENT_ROUNDS}`;
+      }
+      rotationCount = parsed;
+    }
+
     if (date === "") return "Select a time for the tournament";
     if (timeZone === "") return "Select a time zone";
     const when = zonedTimeToDate(date, timeZone);
@@ -119,8 +133,12 @@ export default function useTournamentSettings(initial?: TournamentInfo) {
       tournamentName: tournamentName.trim(),
       description: description.trim(),
       rules: rules.trim(),
-      roundRobin,
-      bracket,
+      // The format, and the older flags that say the same
+      roundRobin:
+        format === "roundRobin" || format === "partialRoundRobin" || format === "combination",
+      bracket: format === "bracket" || format === "combination",
+      ...(format !== "" ? { format } : {}),
+      ...(rotationCount !== undefined ? { rotations: rotationCount } : {}),
       bannedWords,
       ...(limit !== undefined ? { bannedWordLimit: limit } : {}),
       kickOut,
@@ -153,10 +171,10 @@ export default function useTournamentSettings(initial?: TournamentInfo) {
     setDate,
     timeZone,
     setTimeZone,
-    roundRobin,
-    setRoundRobin,
-    bracket,
-    setBracket,
+    format,
+    setFormat,
+    rotations,
+    setRotations,
     description,
     setDescription,
     rules,

@@ -6,6 +6,7 @@ import {
   BOARD_GAME_MINIGAME_REWARD,
   boardGameShortestDistance,
   boardGameCharacterLabels,
+  miniGameNames,
   type BoardGameAction,
   type BoardGameLogEntry,
   type BoardGamePlayerState,
@@ -134,12 +135,7 @@ function describeActivity(event: BoardGameLogEntry) {
     case "star":
       return "purchased a star";
     case "minigame": {
-      const name =
-        event.kind === "digging"
-          ? "Digging Dash"
-          : event.kind === "fishing"
-            ? "Fishing Frenzy"
-            : "Lumber Tumble";
+      const name = miniGameNames[event.kind];
       if (event.result === "loss") return `lost ${name}`;
       return `${event.result === "tie" ? "tied" : "won"} ${name} and earned ${BOARD_GAME_MINIGAME_REWARD} coins`;
     }

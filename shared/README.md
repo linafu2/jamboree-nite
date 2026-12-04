@@ -1,4 +1,4 @@
-# GameNite shared
+# JameboreeNite shared
 
 `shared` holds the TypeScript types and validation schemas that the `client`
 and `server` both use, so the two cannot disagree about the shape of a
@@ -10,7 +10,7 @@ Many request types are [zod](https://zod.dev) schemas with the TypeScript type
 derived from them (`type X = z.infer<typeof zX>`). The server uses the schema
 to reject a malformed request, and the client uses the type to build one.
 
-## Sprint 2 features
+## Features
 
 Each feature's types live in one file, so a reader can start from the file
 named for the feature.

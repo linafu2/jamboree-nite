@@ -174,6 +174,9 @@ test.describe("A forum thread", () => {
     const threadId = await createThreadViaApi(page.request, author, title, "One reply only");
     await commentViaApi(page, author, threadId, "The only reply to this thread");
 
+    // Signing up lands on the home page, which listed threads before this one existed. Leaving
+    // it first makes the Home link load the list again.
+    await openForum(page);
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL("/");
     const entry = threadEntry(page, title);

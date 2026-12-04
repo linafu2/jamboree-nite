@@ -32,6 +32,8 @@ export function notificationText({ kind, sentBy, tournamentName }: NotificationI
       return `An AI bot took your spot in ${tournamentName}, so you've left`;
     case "tournamentMuted":
       return `${sentBy.username} has muted you in ${tournamentName}`;
+    case "tournamentGameReady":
+      return `Your next game in ${tournamentName} is ready to play`;
   }
 }
 

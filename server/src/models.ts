@@ -83,9 +83,14 @@ export interface CommentRecord {
  * - `createdAt`: when the game was created
  * - `startedAt`: when the game started, if it has
  * - `completedAt`: when the game finished, if it has
- * - `createdBy`: user id of the person who created the game
- * - `tournamentId`: the tournament the game is part of, if any. Nothing sets
- *   this yet; it is for when tournaments launch their games
+ * - `createdBy`: user id of the person who created the game (for a
+ *   tournament's game, the tournament's host, who isn't seated in it)
+ * - `tournamentId`: the tournament the game is part of, if any
+ * - `tournamentGame`: for a game the tournament made for its schedule, which
+ *   scheduled game it is played for: the round's number, and the game's place
+ *   in the round (from 0)
+ * - `arrived`: for a tournament's game, the seated players who have opened it
+ *   (a player who never does gets a bot in their seat when it starts itself)
  */
 export interface GameRecord {
   type: GameKey;
@@ -99,6 +104,8 @@ export interface GameRecord {
   completedAt?: DateISO;
   createdBy: RecordId; // References User records
   tournamentId?: RecordId; // References Tournament records, for games played in a tournament
+  tournamentGame?: { round: number; game: number };
+  arrived?: RecordId[]; // References User records
 }
 
 /**
@@ -399,7 +406,8 @@ export type NotificationRecord = {
       inviteId: RecordId; // References TournamentInvite records
       chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
     }
-  | { kind: Exclude<NotificationKind, "tournamentInvite"> }
+  | { kind: "tournamentGameReady"; gameId: RecordId } // References Game records
+  | { kind: Exclude<NotificationKind, "tournamentInvite" | "tournamentGameReady"> }
 );
 
 /**

@@ -15,56 +15,27 @@
  * into as few games as fit them, with game sizes as even as possible.
  */
 import {
+  type Random,
+  seededRandom,
+  shuffled,
   type TournamentFormat,
   type TournamentGameResult,
   type TournamentPlacement,
   type TournamentScheduledGame,
   type TournamentScheduledRound,
+  type TournamentScheduleProgression,
+  type TournamentUpcomingRound,
 } from "@gamenite/shared";
 import { type TournamentScheduleRecord } from "../models.ts";
+
+// Seeded randomness lives in shared code, so the board game can use it too
+export { type Random, seededRandom, shuffled };
 
 /** How many contestants advance from each bracket game */
 export const ADVANCE_PER_GAME = 2;
 
-/** A number from 0 (inclusive) up to 1 (exclusive) */
-export type Random = () => number;
-
 /** One round's games: each game is the slots seated in it */
 export type RoundGroups = number[][];
-
-/**
- * A seeded random number generator (mulberry32): the same seed always gives
- * the same numbers.
- *
- * @param seed - Any 32-bit number
- * @returns a function giving the next number from 0 up to 1
- */
-export function seededRandom(seed: number): Random {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * A shuffled copy of a list (Fisher-Yates).
- *
- * @param items - The list
- * @param random - Where randomness comes from
- * @returns the items in a random order
- */
-export function shuffled<T>(items: readonly T[], random: Random): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 /** The numbers 0 to count - 1 */
 const range = (count: number) => Array.from({ length: count }, (_, i) => i);
@@ -1414,4 +1385,86 @@ export function completeRound(
   );
   if (advancers.length <= 1) return finish(advancers[0]?.slot ?? null);
   return startBracketRound(groupBracketRound(advancers, schedule.playersPerGame, totals, tieOrder));
+}
+
+/*** PROGRESSION ***/
+
+/**
+ * How contestants move through a schedule, for showing its rounds: who
+ * advances from each bracket game with a result, and the bracket rounds still
+ * to be made. Both follow `completeRound`'s own rules, so they never disagree
+ * with what happens when a round is completed.
+ *
+ * - Who advances from a game comes from `gameAdvancers`, with the totals as
+ *   they were when its round was played (later rounds can't change it).
+ * - Each bracket round still to come seats the contestants advancing from the
+ *   round before (`bracketGroupSizes`), until a round with a single game, the
+ *   final. A combination's first bracket round seats the round robin's
+ *   advancers (`combinationAdvancerCount`, never more than there are
+ *   players). A round with fewer than two contestants is never made.
+ *
+ * @param schedule - The schedule
+ * @returns its progression
+ */
+export function scheduleProgression(
+  schedule: TournamentScheduleRecord,
+): TournamentScheduleProgression {
+  const slotCount = schedule.slots.length;
+  const { playersPerGame } = schedule;
+  const isBot = (slot: number) => schedule.slots[slot] === null;
+  const tieOrder = tieBreakOrder(slotCount, schedule.seed);
+
+  const advancing = schedule.rounds.flatMap((round, index) => {
+    if (round.phase !== "bracket") return [];
+    const totals = tallyRounds(slotCount, schedule.rounds.slice(0, index + 1), playersPerGame);
+    return round.games.flatMap((game, gameIndex) =>
+      game.result
+        ? [
+            {
+              round: round.round,
+              game: gameIndex,
+              slots: gameAdvancers(game, isBot, totals, tieOrder),
+            },
+          ]
+        : [],
+    );
+  });
+
+  const bracketEntrantCount =
+    schedule.format === "combination"
+      ? combinationAdvancerCount(slotCount, playersPerGame)
+      : undefined;
+
+  // How many contestants enter the next bracket round to be made, if there is one
+  const last = schedule.rounds.at(-1);
+  let entering = 0;
+  if (schedule.completedAt === undefined && last) {
+    if (last.phase === "bracket") {
+      entering =
+        last.games.length === 1
+          ? 0
+          : last.games.reduce(
+              (sum, game) =>
+                sum + Math.min(ADVANCE_PER_GAME, game.slots.filter((s) => !isBot(s)).length),
+              0,
+            );
+    } else if (bracketEntrantCount !== undefined) {
+      const players = range(slotCount).filter((slot) => !isBot(slot)).length;
+      entering = Math.min(bracketEntrantCount, players);
+    }
+  }
+
+  const upcomingRounds: TournamentUpcomingRound[] = [];
+  for (let round = (last?.round ?? 0) + 1; entering > 1; round += 1) {
+    const gameSizes = bracketGroupSizes(entering, playersPerGame);
+    upcomingRounds.push({ round, phase: "bracket", gameSizes });
+    if (gameSizes.length === 1) break;
+    entering = gameSizes.reduce((sum, size) => sum + Math.min(ADVANCE_PER_GAME, size), 0);
+  }
+
+  return {
+    advancing,
+    upcomingRounds,
+    ...(bracketEntrantCount !== undefined ? { bracketEntrantCount } : {}),
+  };
 }

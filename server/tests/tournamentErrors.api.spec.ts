@@ -315,23 +315,6 @@ describe("Notifications that fail", () => {
     expect(log).toHaveBeenCalledWith("ERR! couldn't send lobby notification: Error: disk full");
     expect(await notificationsOf(auth4)).toEqual([]);
   });
-
-  it("sends no lobby notification for a decision that asks for an invite one", async () => {
-    const id = await withWaitlistedPlayer();
-    const tournament = (await supertest(app).get(`/api/tournament/${id}`)).body as TournamentInfo;
-    const { userId } = (await TournamentRepo.get(id)).participants.find(
-      ({ status }) => status === "waitlist",
-    )!;
-    vi.mocked(lobbyService.decideParticipant).mockResolvedValueOnce({
-      tournament,
-      playerId: userId,
-      notify: "tournamentInvite",
-    });
-    const response = await post(`${id}/participant`, host, { username: "user4", action: "remove" });
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual(tournament);
-    expect(await notificationsOf(auth4)).toEqual([]);
-  });
 });
 
 describe("Watching a tournament over a socket", () => {

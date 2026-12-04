@@ -19,6 +19,8 @@ import {
   type BoardGameLogEntry,
   type BoardGameMiniGameKind,
   type BoardGameState,
+  scheduledMiniGameRound,
+  tournamentMiniGame,
 } from "@gamenite/shared";
 import { jamboreeLogic, startFinale } from "../games/jamboree.ts";
 import { GameRepo, TournamentRepo } from "../repository.ts";
@@ -37,7 +39,9 @@ const randomBelow = (random: () => number, below: number) =>
  * Plays one game round by Jamboree's rules: each seat rolls and moves, gains
  * 3 coins on a blue space or loses up to 3 on a red one, and buys the star if
  * it lands on it with enough coins (the star then moves). Then a mini-game:
- * one seat wins, or two tie, and each winner gets the mini-game reward.
+ * one seat wins, or two tie, and each winner gets the mini-game reward. A
+ * game played for a tournament round plays the mini-game its level mix
+ * gives; any other game plays a random one.
  *
  * @param state - The game before the round
  * @param random - Where randomness comes from
@@ -86,7 +90,9 @@ export function playRound(state: BoardGameState, random: () => number = Math.ran
   }
 
   // The mini-game: usually one winner, sometimes a tie between two seats
-  const kind = MINIGAME_KINDS[randomBelow(random, MINIGAME_KINDS.length)];
+  const kind = state.tournament
+    ? tournamentMiniGame(state.tournament, state.totalRounds, round)
+    : MINIGAME_KINDS[randomBelow(random, MINIGAME_KINDS.length)];
   const first = randomBelow(random, players.length);
   const second = (first + 1 + randomBelow(random, players.length - 1)) % players.length;
   const winners = random() < 0.2 ? [first, second] : [first];
@@ -123,7 +129,7 @@ export function playRound(state: BoardGameState, random: () => number = Math.ran
  * Ends a game the way Jamboree does, with the finale's ceremony already
  * played through to the podium, so each bonus winner has their bonus star
  */
-function finish(state: BoardGameState): BoardGameState {
+export function finishGame(state: BoardGameState): BoardGameState {
   const ended = startFinale({ ...state, round: state.totalRounds });
   const finale = ended.finale!;
   return {
@@ -134,6 +140,23 @@ function finish(state: BoardGameState): BoardGameState {
     })),
     finale: { ...finale, stage: "podium" },
   };
+}
+
+/**
+ * Plays a game from its first round to the end, by Jamboree's rules (see
+ * `playRound`), with its finale's ceremony already played through
+ *
+ * @param state - A game that has just started
+ * @param random - Where randomness comes from
+ * @returns the finished game
+ */
+export function playOutGame(
+  state: BoardGameState,
+  random: () => number = Math.random,
+): BoardGameState {
+  let played = state;
+  while (played.round <= played.totalRounds) played = playRound(played, random);
+  return finishGame(played);
 }
 
 /**
@@ -155,6 +178,8 @@ export function groupSeats(humanIds: string[], botCount: number): string[][] {
 /**
  * Creates a tournament's example games: one Jamboree game per four of its
  * contestants and bots, linked to it, either partway through or finished.
+ * If the tournament's schedule has a round being played, the games are
+ * played for that round, so their mini-games follow its level mix.
  *
  * @param tournamentId - The tournament
  * @param mode - Whether the games are still being played, or have finished
@@ -175,6 +200,9 @@ export async function seedTournamentGames(
     .filter(({ status }) => status === "accepted")
     .map(({ userId }) => userId);
 
+  const { schedule } = tournament;
+  const activeRound = schedule?.rounds.find(({ status }) => status === "active");
+
   const gameIds: string[] = [];
   for (const [index, seated] of groupSeats(humans, tournament.botCount ?? 0).entries()) {
     const lobby: BoardGameLobbyConfig = {
@@ -182,6 +210,9 @@ export async function seedTournamentGames(
       boardLayoutId: "classic",
       characterIds: [null, null, null, null],
       botCount: BOARD_GAME_PLAYER_COUNT - Math.max(1, seated.length),
+      ...(schedule && activeRound
+        ? { tournament: scheduledMiniGameRound(schedule, activeRound.round, index) }
+        : {}),
     };
     // Jamboree needs at least one person; an all-bot game seats a bot there instead
     const allBots = seated.length === 0;
@@ -197,7 +228,7 @@ export async function seedTournamentGames(
         ? state.totalRounds
         : 1 + randomBelow(random, Math.max(1, state.totalRounds - 1));
     for (let round = 0; round < rounds; round += 1) state = playRound(state, random);
-    if (mode === "concluded") state = finish(state);
+    if (mode === "concluded") state = finishGame(state);
 
     // Each game is a moment apart, so they keep their order
     const createdAt = new Date(now.getTime() + index).toISOString();

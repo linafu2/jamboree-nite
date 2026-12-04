@@ -33,6 +33,7 @@ import {
   zBoardGameAction,
   zBoardGameCharacterId,
   zBoardGameLobbyConfig,
+  tournamentMiniGame,
 } from "@gamenite/shared";
 import { GameService } from "./gameServiceManager.ts";
 import type { GameLogic } from "./gameLogic.ts";
@@ -77,8 +78,18 @@ function randomInt(max: number) {
   return Math.floor(Math.random() * max);
 }
 
+/**
+ * The mini-game to play after this game round. A board game played for a
+ * tournament round picks by level, harder as the tournament goes on (the
+ * same each time for its seed); any other board game picks at random.
+ */
+function chooseMiniGame(state: BoardGameState): BoardGameMiniGameKind {
+  if (state.tournament) return tournamentMiniGame(state.tournament, state.totalRounds, state.round);
+  return MINIGAME_KINDS[randomInt(MINIGAME_KINDS.length)];
+}
+
 function startMiniGame(state: BoardGameState): BoardGameState {
-  const kind = MINIGAME_KINDS[randomInt(MINIGAME_KINDS.length)];
+  const kind = chooseMiniGame(state);
   const botScores = state.players.map((player) => {
     if (!player.isBot) return 0;
     if (kind === "digging") return randomInt(31) + 60;
@@ -697,6 +708,7 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       lastRoll: null,
       miniGame: null,
       activityLog: [],
+      ...(lobby.tournament ? { tournament: lobby.tournament } : {}),
     };
   },
   update: (state, payload, playerIndex) => {
@@ -1009,7 +1021,7 @@ export const jamboreeLogic: GameLogic<BoardGameState, BoardGameView> = {
       : updatedState;
   },
   isDone: ({ phase, finale }) => phase === "finished" && (!finale || finale.stage === "podium"),
-  viewAs: ({ playerIds: _playerIds, miniGame, ...view }) => {
+  viewAs: ({ playerIds: _playerIds, tournament: _tournament, miniGame, ...view }) => {
     if (!miniGame) return { ...view, miniGame: null };
     const {
       botTargetScores: _botTargetScores,

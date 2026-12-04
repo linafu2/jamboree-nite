@@ -4,6 +4,7 @@ import {
   MAX_BANNED_WORD_LIMIT,
   MAX_TOURNAMENT_CAPACITY,
   MAX_TOURNAMENT_ROUNDS,
+  type TournamentFormat,
   MIN_BANNED_WORD_LIMIT,
   MIN_TOURNAMENT_CAPACITY,
   MIN_TOURNAMENT_ROUNDS,
@@ -191,19 +192,68 @@ export function RuleFields({ form, isNew }: { form: TournamentSettingsForm; isNe
   );
 }
 
+/** The formats a host can pick, and what each one means */
+const FORMAT_CHOICES: { value: TournamentFormat; label: string; description: string }[] = [
+  {
+    value: "roundRobin",
+    label: "Round robin",
+    description: "Everyone plays every round, against as many others as possible.",
+  },
+  {
+    value: "partialRoundRobin",
+    label: "Partial round robin",
+    description: "A shorter round robin: everyone plays each other a set number of times.",
+  },
+  {
+    value: "bracket",
+    label: "Bracket",
+    description: "The top two in each game advance, until one game decides the winner.",
+  },
+  {
+    value: "combination",
+    label: "Round robin, then bracket",
+    description: "A round robin, whose best players go on to a bracket.",
+  },
+];
+
 /**
- * Round robin, bracket, and capacity.
+ * The tournament's format (and, for a partial round robin, its rotations), and capacity.
  */
 export function FormatFields({ form }: { form: TournamentSettingsForm }) {
+  const chosen = FORMAT_CHOICES.find(({ value }) => value === form.format);
   return (
     <>
-      <YesNo
-        label="Round robin?"
-        name="roundRobin"
-        value={form.roundRobin}
-        onChange={form.setRoundRobin}
-      />
-      <YesNo label="Bracket?" name="bracket" value={form.bracket} onChange={form.setBracket} />
+      <Field label="Format:">
+        <select
+          className="pillInput"
+          value={form.format}
+          onChange={(e) => form.setFormat(e.target.value as TournamentFormat | "")}
+          aria-describedby="format-description"
+        >
+          <option value="">Choose later</option>
+          {FORMAT_CHOICES.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <p id="format-description" className="smallAndGray">
+        {chosen ? chosen.description : "The tournament can't start until it has a format."}
+      </p>
+      {form.format === "partialRoundRobin" && (
+        <Field label="Rotations:">
+          <input
+            className="pillInput small"
+            type="number"
+            min={1}
+            max={MAX_TOURNAMENT_ROUNDS}
+            step={1}
+            value={form.rotations}
+            onChange={(e) => form.setRotations(e.target.value)}
+          />
+        </Field>
+      )}
 
       <Field label="Capacity:">
         <input

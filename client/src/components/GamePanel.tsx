@@ -25,6 +25,7 @@ export default function GamePanel({
   minPlayers,
   maxPlayers,
   boardGameLobby,
+  tournamentId,
   onPlayingChange,
 }: GamePanelProps) {
   const { user } = useLoginContext();
@@ -47,6 +48,8 @@ export default function GamePanel({
   const botCount = isJamboree ? (lobby?.botCount ?? 0) : 0;
   const humanSeatCount = isJamboree ? 4 - botCount : (maxPlayers ?? Number.POSITIVE_INFINITY);
   const isHost = user.username === createdBy.username;
+  // A tournament's game has no host among its players: any of them can start it
+  const canStart = isHost || (tournamentId !== undefined && userPlayerIndex >= 0);
   const isFull = players.length >= humanSeatCount;
   const playersNeeded = Math.max(0, humanSeatCount - players.length);
   const isPlayingBoardGame = isJamboree && !!view;
@@ -157,10 +160,10 @@ export default function GamePanel({
           userPlayerIndex >= 0 && !view && isJamboree && (
             <button
               className="primary narrow"
-              disabled={!isHost || players.length !== humanSeatCount || selectionPending}
+              disabled={!canStart || players.length !== humanSeatCount || selectionPending}
               onClick={startGame}
             >
-              {!isHost ? "Host starts game" : "Start Game"}
+              {!canStart ? "Host starts game" : "Start Game"}
             </button>
           )
         }
@@ -180,7 +183,7 @@ export default function GamePanel({
             userPlayerIndex={userPlayerIndex}
             players={players}
             view={view}
-            isHost={isHost}
+            isHost={canStart}
           />
         </div>
       ) : hasCharacterSelection && lobby ? (

@@ -11,6 +11,8 @@ import { resetEverythingToDefaults } from "./initRepository.ts";
 import { recordUnrecordedGames } from "./services/game.service.ts";
 import { awardAllMissingXp } from "./services/xpSync.service.ts";
 import { fillDueLineups } from "./services/tournamentLineup.service.ts";
+import { catchUpTournaments } from "./services/tournamentRound.service.ts";
+import { startDueTournamentGamesAndNotify } from "./controllers/game.controller.ts";
 import { createRepo, setDbInitializer } from "./keyv.ts";
 
 // If a MONGO_STR environment variable is given (or set in `server/.env`),
@@ -56,6 +58,22 @@ const checkLineups = () =>
   });
 await checkLineups();
 setInterval(() => void checkLineups(), LINEUP_CHECK_MS);
+
+// A tournament's board games start themselves if no player has started them after a few
+// minutes, and running tournaments catch up on anything a failure left undone: a round
+// without its board games, or a finished game whose result wasn't recorded. Check once a
+// minute too.
+const checkTournamentGames = async () => {
+  const now = new Date();
+  try {
+    await catchUpTournaments(now);
+    await startDueTournamentGamesAndNotify(now);
+  } catch (error) {
+    console.log(`ERR! couldn't check tournament games: ${String(error)}`);
+  }
+};
+await checkTournamentGames();
+setInterval(() => void checkTournamentGames(), LINEUP_CHECK_MS);
 
 // This if-then-else check for MODE=production helps avoid a common source of
 // pain:

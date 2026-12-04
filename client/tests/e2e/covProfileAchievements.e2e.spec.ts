@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import type { LeaderboardAchievement, ProfileInfo } from "@gamenite/shared";
 import { changeJson, flushCoverageAfterEach, goTo, openAs, signUp } from "./covProfileHelpers.ts";
 
@@ -251,9 +251,29 @@ test.describe("Choosing players for a tournament", () => {
 });
 
 test.describe("The award ceremony's opening animation", () => {
-  const ceremony = "/tournament/mock-ceremony/ceremony";
+  const tournamentId = "stub-ceremony";
+  const ceremony = `/tournament/${tournamentId}/ceremony`;
+  const ceremonyApi = `**/api/tournament/${tournamentId}/ceremony`;
+  // What the server sends for a finished tournament (dates arrive as strings)
+  const champion = { user: { username: "user2", display: "Sénior Dos" }, name: "Sénior Dos" };
+  const finished = {
+    tournamentId,
+    tournamentName: "Stub Cup",
+    date: "2026-11-14T19:00:00.000Z",
+    winner: champion,
+    standings: [{ ...champion, rank: 1, stars: 3, coins: 40, minigamesWon: 2, gamesPlayed: 3 }],
+    badges: [],
+  };
+
+  /** Answers the ceremony's request with `body`, or never answers it */
+  async function stubCeremony(page: Page, body: object | "never") {
+    await page.route(ceremonyApi, async (route) => {
+      if (body !== "never") await route.fulfill({ json: body });
+    });
+  }
 
   test("should end by itself", async ({ page }) => {
+    await stubCeremony(page, finished);
     await openAs(page, user2.username, user2.password, ceremony);
     await expect(page.getByRole("button", { name: "Skip animation" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Skip animation" })).toBeHidden({
@@ -262,18 +282,28 @@ test.describe("The award ceremony's opening animation", () => {
   });
 
   test("should end when skipped", async ({ page }) => {
+    await stubCeremony(page, finished);
     await openAs(page, user2.username, user2.password, ceremony);
     await page.getByRole("button", { name: "Skip animation" }).click();
     await expect(page.getByRole("button", { name: "Skip animation" })).toHaveCount(0);
     await expect(page.locator(".ceremony")).not.toHaveClass(/ceremonyAnimating/);
   });
 
-  test("should say when it is loading, failed, or has no results", async ({ page }) => {
-    await openAs(page, user2.username, user2.password, `${ceremony}?mock=loading`);
+  test("should say when it is loading", async ({ page }) => {
+    await stubCeremony(page, "never");
+    await openAs(page, user2.username, user2.password, ceremony);
     await expect(page.getByRole("status").filter({ hasText: "Loading..." })).toBeVisible();
-    await goTo(page, `${ceremony}?mock=error`);
+  });
+
+  test("should say when it failed", async ({ page }) => {
+    await stubCeremony(page, { error: "Couldn't load the award ceremony" });
+    await openAs(page, user2.username, user2.password, ceremony);
     await expect(page.getByRole("alert")).toContainText("Couldn't load the award ceremony");
-    await goTo(page, `${ceremony}?mock=empty`);
+  });
+
+  test("should say when it has no results", async ({ page }) => {
+    await stubCeremony(page, { ...finished, winner: null, standings: [] });
+    await openAs(page, user2.username, user2.password, ceremony);
     await expect(page.getByText("There are no results yet")).toBeVisible();
   });
 });

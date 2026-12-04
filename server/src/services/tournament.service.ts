@@ -10,7 +10,7 @@ import {
   tournamentFormatOf,
 } from "@gamenite/shared";
 import { getUserByUsername } from "./auth.service.ts";
-import { roundCountError, scheduleStandings } from "./tournamentFormat.ts";
+import { roundCountError, scheduleProgression, scheduleStandings } from "./tournamentFormat.ts";
 import { populateSafeUserInfo } from "./user.service.ts";
 import { type UserWithId } from "../types.ts";
 import { type TournamentRecord, type TournamentScheduleRecord } from "../models.ts";
@@ -138,6 +138,7 @@ export async function populateScheduleInfo(
     })),
     done: schedule.completedAt !== undefined,
     ...(schedule.winner !== undefined ? { winner: schedule.winner } : {}),
+    progression: scheduleProgression(schedule),
   };
 }
 

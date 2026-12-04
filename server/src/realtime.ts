@@ -6,7 +6,7 @@ import {
   type TournamentInfo,
   type TournamentLeaderboard,
 } from "@gamenite/shared";
-import { type GameServer } from "./types.ts";
+import { type GameServer, type GameViewUpdates } from "./types.ts";
 
 let io: GameServer | null = null;
 
@@ -17,6 +17,39 @@ let io: GameServer | null = null;
  */
 export function setSocketServer(server: GameServer) {
   io = server;
+}
+
+/**
+ * Each active game player gets a dedicated room that sends messages
+ * to just their socket connections. This function derives that room name from
+ * the game id and the user id.
+ *
+ * @param gameId - the game id, also the 'base' room name
+ * @param userId - user id (not username!)
+ * @returns a room name unique to that game id and user
+ */
+export function gameUserRoom(gameId: string, userId: string) {
+  return `${gameId}-${userId}`;
+}
+
+/**
+ * Sends a game's new views: the watchers' view to everyone watching it, and
+ * each player's own view to that player.
+ * @param server - The socket server (the stored one if left out)
+ * @param gameId - The game
+ * @param updates - The views to send
+ */
+export function sendGameViewUpdates(
+  server: GameServer | null,
+  gameId: string,
+  updates: GameViewUpdates,
+) {
+  const sender = server ?? io;
+  if (!sender) return;
+  sender.to(gameId).emit("gameStateUpdated", { ...updates.watchers, forPlayer: false });
+  for (const { userId, view } of updates.players) {
+    sender.to(gameUserRoom(gameId, userId)).emit("gameStateUpdated", { ...view, forPlayer: true });
+  }
 }
 
 /**
