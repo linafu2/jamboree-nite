@@ -136,6 +136,9 @@ export async function enforceMessageInChat(chatId: string, messageId: string): P
   if (!chat?.messages.includes(messageId)) {
     throw new Error(`message ${messageId} is not in chat ${chatId}`);
   }
+}
+
+/**
  * The tournament a chat is the live lobby chat of.
  *
  * @param chatId - Ostensible chat id

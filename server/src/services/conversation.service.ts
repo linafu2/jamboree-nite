@@ -8,6 +8,8 @@ import { withLock } from "../lock.ts";
 
 /**
  * Finds if there is an existing private and create one if not.
+ * Chats made before chats stored their conversation are filled in here, so
+ * read counts and notifications work for them too.
  * @param userId the id of the player
  * @param friendId the id of the player's friend
  * @returns creates a new private chat or return the previous one
@@ -17,10 +19,33 @@ export async function createPrivateChat(userId: string, friendId: string): Promi
   if (!areFriend) throw new Error("Can only message between friends.");
 
   const key = friendKey(userId, friendId);
-  const existingChat = await ConversationRepo.find(key);
-  if (existingChat) return existingChat.chat;
-
   const members = [userId, friendId];
+  const existing = await ConversationRepo.find(key);
+
+  if (existing) {
+    const chat = await ChatRepo.find(existing.chat);
+    if (chat) {
+      // Repair an old chat that doesn't know its conversation or members
+      if (chat.conversationId !== key || !chat.members || chat.kind !== "direct") {
+        await ChatRepo.set(existing.chat, {
+          ...chat,
+          kind: "direct",
+          members: existing.members,
+          conversationId: key,
+        });
+      }
+      return existing.chat;
+    }
+    // The conversation points at a chat that no longer exists: start a new one
+    const { chatId } = await createChat(new Date(), {
+      kind: "direct",
+      members,
+      conversationId: key,
+    });
+    await ConversationRepo.set(key, { ...existing, chat: chatId, readCounts: {} });
+    return chatId;
+  }
+
   const { chatId } = await createChat(new Date(), { kind: "direct", members, conversationId: key });
 
   await ConversationRepo.set(key, {
@@ -98,8 +123,24 @@ export async function getConversations(userId: string): Promise<ConversationSumm
  */
 export async function markChatRead(chatId: string, userId: string): Promise<number | null> {
   const chat = await ChatRepo.find(chatId);
-  if (!chat?.conversationId) return null;
-  const conversationId = chat.conversationId;
+  if (!chat) return null;
+
+  // Older chats don't store their conversation, so find it by chat id and
+  // fill it in on the chat
+  let conversationId = chat.conversationId;
+  if (!conversationId) {
+    const keys = await ConversationRepo.getAllKeys();
+    const records = await ConversationRepo.getMany(keys);
+    const index = records.findIndex((record) => record.chat === chatId);
+    if (index === -1) return null;
+    conversationId = keys[index];
+    await ChatRepo.set(chatId, {
+      ...chat,
+      kind: records[index].kind,
+      members: records[index].members,
+      conversationId,
+    });
+  }
 
   // One read count update at a time, so two players marking the chat read
   // at once can't overwrite each other's counts
