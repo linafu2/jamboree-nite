@@ -66,8 +66,10 @@ test.describe("The level and XP on a profile", () => {
   });
 
   test("should show an empty state for a player with no XP", async ({ page }) => {
-    await logInUser(page, "user3", "pwd3333");
-    await openOwnProfile(page, "user3");
+    // A new player, since the example players earn XP in other tests' tournaments
+    const username = "user" + Math.floor(Math.random() * 2_000_000);
+    await signUpUser(page, username, `pwd_for_${username}`);
+    await openOwnProfile(page, username);
 
     const level = levelSection(page);
     await expect(level.getByRole("group", { name: "Level" })).toContainText("1");

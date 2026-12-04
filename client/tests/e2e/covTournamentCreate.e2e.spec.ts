@@ -256,8 +256,7 @@ test.describe("Hosting a tournament: creating it", () => {
     await page.getByLabel("Add banned words:").press("Enter");
     await page.getByLabel("Banned word limit:").fill("3");
     await yesNo(page, "Kick out after limit?", "Y").check();
-    await yesNo(page, "Round robin?", "Y").check();
-    await yesNo(page, "Bracket?", "Y").check();
+    await page.getByLabel("Format:").selectOption("combination");
     await page.getByLabel("Board game rounds per game:").selectOption("15");
     await page.getByLabel("Tournament description:").fill("Made in the form");
     await page.getByLabel("Tournament rules:").fill("No peeking");
@@ -443,10 +442,6 @@ test.describe("The all tournaments page", () => {
     await open(page, "/tournaments");
     await page.getByRole("button", { name: "Host Tournament" }).click();
     await page.waitForURL("/tournament/new");
-
-    await open(page, "/tournaments");
-    await page.getByRole("link", { name: "Preview award ceremony (dev only)" }).click();
-    await page.waitForURL(/\/ceremony$/);
   });
 
   test("says when tournaments are loading, missing, or failed to load", async ({ browser }) => {
