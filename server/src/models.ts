@@ -48,6 +48,8 @@ export interface AuthRecord {
  *   messages, none for public chats
  * - `conversationId`: for a private chat, the conversation it belongs to
  *   none for public chats
+ * - `tournamentId`: for a tournament's live lobby chat, the tournament; its
+ *   banned players can't use it, and its banned word rules apply
  */
 export interface ChatRecord {
   kind?: "direct" | "group";
@@ -55,6 +57,7 @@ export interface ChatRecord {
   createdAt: DateISO;
   members?: RecordId[]; // References User records
   conversationId?: RecordId; // References Conversation records
+  tournamentId?: RecordId; // References Tournament records
 }
 
 /**
@@ -448,4 +451,29 @@ export interface TournamentWaitlistChatRecord {
   tournamentId: RecordId; // References Tournament records
   userId: RecordId; // References User records
   chatId: RecordId; // References Chat records
+}
+
+/**
+ * Represents when a user was last active on the site. Stored under the
+ * user's own `RecordId` as the key. Whether they are connected right now is
+ * kept in memory by the presence service, not here.
+ * - `lastActiveAt`: the last time they interacted with any page
+ */
+export interface PresenceRecord {
+  lastActiveAt: DateISO;
+}
+
+/**
+ * A tournament's live lobby chat. Stored under the tournament's id, so each
+ * tournament has at most one.
+ * - `chatId`: the chat that holds the messages
+ * - `strikes`: how many banned words each user has said in it, by user id; a
+ *   missing user has said none
+ * - `muted`: users a host or cohost has muted, who can read the chat but not
+ *   send to it
+ */
+export interface TournamentChatRecord {
+  chatId: RecordId; // References Chat records
+  strikes: Record<RecordId, number>;
+  muted?: RecordId[]; // References User records
 }

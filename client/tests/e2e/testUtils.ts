@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page, type Browser } from "@playwright/test";
 
 /**
  * Log a user in with a username and password, and wait for successful
@@ -161,4 +161,71 @@ export async function deleteGroup(request: APIRequestContext, chatId: string, me
   for (const auth of members) {
     await request.post("/api/group/leave", { data: { auth, payload: { chatId } } });
   }
+}
+
+/**
+ * Signs up a brand-new player in its own browser context, so tests don't depend on the seed
+ * data or on each other. They are left on the home page.
+ * @returns the player's page, its context (close it after the test), and their username
+ */
+export async function newPlayer(browser: Browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const username = "user" + Math.floor(Math.random() * 2_000_000_000);
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Create New Account" }).click();
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill("pwd_for_" + username);
+  await page.getByLabel("Confirm Password").fill("pwd_for_" + username);
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  await page.waitForURL("/");
+  return { page, context, username };
+}
+
+/** Opens the Friends page fresh, so it loads the latest friends and requests */
+export async function openFriends(page: Page) {
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: "Friends", exact: true }).click();
+  await page.waitForURL("/friends");
+}
+
+/** Makes two players friends: the first sends a request and the second accepts it */
+export async function befriend(
+  sender: { page: Page; username: string },
+  receiver: { page: Page; username: string },
+) {
+  await openFriends(sender.page);
+  await sender.page.getByLabel("Username to add").fill(receiver.username);
+  await sender.page.getByRole("button", { name: "Send request" }).click();
+  await expect(sender.page.getByRole("tab", { name: /^Outgoing/ })).toContainText("1");
+
+  await openFriends(receiver.page);
+  await receiver.page.getByRole("tab", { name: /^Incoming/ }).click();
+  await receiver.page
+    .getByRole("listitem")
+    .filter({ hasText: `@${sender.username}` })
+    .getByRole("button", { name: "Accept" })
+    .click();
+  await receiver.page.getByRole("tab", { name: /^Friends/ }).click();
+  await expect(
+    receiver.page.getByRole("listitem").filter({ hasText: `@${sender.username}` }),
+  ).toBeVisible();
+}
+
+/** Opens the direct chat with a friend from the Friends page */
+export async function openDirectChat(page: Page, friend: string) {
+  await openFriends(page);
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: `@${friend}` })
+    .getByRole("link", { name: "Message" })
+    .click();
+  await page.waitForURL(`/chats/${friend}`);
+  await expect(page.getByPlaceholder("Send a message to chat")).toBeVisible();
+}
+
+/** Types a message in the open chat and sends it */
+export async function sendMessage(page: Page, text: string) {
+  await page.getByPlaceholder("Send a message to chat").fill(text);
+  await page.keyboard.press("Enter");
 }

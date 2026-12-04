@@ -11,7 +11,7 @@ export default function Header() {
 
   return (
     <div id="header" className="header">
-      <div className="title">GameNite!</div>
+      <div className="title">JamboreeNite!</div>
       signed in as {user.display}
       <button
         className="narrowcenter secondary"

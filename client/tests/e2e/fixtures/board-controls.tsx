@@ -116,6 +116,31 @@ function Fixture({
               change: backwards ? -3 : 3,
               reason: backwards ? "red-space" : "blue-space",
             },
+            ...(phase === "landing-gain"
+              ? [
+                  {
+                    type: "minigame" as const,
+                    round: 2,
+                    playerIndex: 0 as const,
+                    kind: "fishing" as const,
+                    result: "tie" as const,
+                  },
+                  {
+                    type: "minigame" as const,
+                    round: 2,
+                    playerIndex: 1 as const,
+                    kind: "fishing" as const,
+                    result: "loss" as const,
+                  },
+                  {
+                    type: "coins" as const,
+                    round: 2,
+                    playerIndex: 0 as const,
+                    change: 10,
+                    reason: "minigame" as const,
+                  },
+                ]
+              : []),
           ]
         : [],
     miniGame:
@@ -152,6 +177,12 @@ function Fixture({
     );
     return () => window.clearTimeout(timer);
   }, [view.phase]);
+  useEffect(() => {
+    document.body.dataset.fixtureReady = "true";
+    return () => {
+      delete document.body.dataset.fixtureReady;
+    };
+  }, []);
   const makeMove = (action: BoardGameAction) => {
     document.body.dataset.fixtureLastMove = JSON.stringify(action);
     if (action.type === "roll") {
@@ -193,6 +224,7 @@ export function mount(
   container.style.cssText = "width:100%;height:100vh";
   document.body.replaceChildren(container);
   delete document.body.dataset.fixtureLastMove;
+  delete document.body.dataset.fixtureReady;
   createRoot(container).render(
     <Fixture
       phase={phase}

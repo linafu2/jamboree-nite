@@ -24,7 +24,8 @@ export async function serializeTournament<T>(
   change: () => Promise<T>,
 ): Promise<T> {
   const previous = queues.get(tournamentId);
-  let release: () => void = () => {};
+  // Assigned right away: a Promise's executor runs synchronously
+  let release!: () => void;
   const current = new Promise<void>((resolve) => {
     release = resolve;
   });

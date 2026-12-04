@@ -1,17 +1,21 @@
 import "./Profile.css";
 import type { ReactNode } from "react";
+import { NavLink } from "react-router-dom";
 import type { AchievementStatus } from "@gamenite/shared";
 
 /**
  * The profile's achievements section: every achievement in the catalog, with
  * a progress bar toward each one and a tag on the ones that are unlocked.
+ * With a `username`, it links to that player's full achievement collection.
  * Anything in `children` (such as tournament badges) follows the list.
  */
 export default function AchievementSummary({
   achievements,
+  username,
   children,
 }: {
   achievements: AchievementStatus[];
+  username?: string;
   children?: ReactNode;
 }) {
   const unlockedCount = achievements.filter(({ progress }) => progress.unlockedAt !== null).length;
@@ -48,6 +52,7 @@ export default function AchievementSummary({
           );
         })}
       </ul>
+      {username && <NavLink to={`/profile/${username}/achievements`}>View full collection</NavLink>}
       {children}
     </section>
   );

@@ -105,34 +105,6 @@ describe("POST /api/game/create", () => {
       });
     expect(response.status).toBe(400);
   });
-
-  it("creates a dummy Jamboree lobby but rejects preselected characters", async () => {
-    const lobby = {
-      rounds: 5,
-      boardLayoutId: "classic",
-      characterIds: [null, null, null, null],
-      botCount: 3,
-    };
-    response = await supertest(app)
-      .post("/api/game/create")
-      .send({ auth: auth3, payload: { type: "jamboreeDummy", lobby } });
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      type: "jamboreeDummy",
-      boardGameLobby: lobby,
-    });
-
-    response = await supertest(app)
-      .post("/api/game/create")
-      .send({
-        auth: auth3,
-        payload: {
-          type: "jamboreeDummy",
-          lobby: { ...lobby, characterIds: ["mario", null, null, null] },
-        },
-      });
-    expect(response.status).toBe(400);
-  });
 });
 
 describe("GET /api/game/:id", () => {
@@ -198,5 +170,16 @@ describe("GET /api/game/list", () => {
     expect(ids).not.toContain(gameId);
     // The game itself can still be opened
     expect((await supertest(app).get(`/api/game/${gameId}`)).status).toBe(200);
+  });
+
+  it("leaves out games with unsupported legacy types", async () => {
+    const gameId = randomUUID();
+    const record = await GameRepo.get((await GameRepo.getAllKeys())[0]);
+    await GameRepo.set(gameId, { ...record, type: "jamboreeDummy" as never });
+
+    response = await supertest(app).get(`/api/game/list`);
+    expect(response.status).toBe(200);
+    const ids = (response.body as { gameId: string }[]).map((game) => game.gameId);
+    expect(ids).not.toContain(gameId);
   });
 });

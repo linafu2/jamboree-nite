@@ -1,6 +1,5 @@
 import {
   type BoardGameState,
-  type DummyJamboreeState,
   type TournamentGamePreview,
   type TournamentGameSeat,
   type TournamentLeaderboard,
@@ -45,32 +44,6 @@ export async function previewGame(
             position: player.position,
             ...finalScore(state, seat),
             minigamesWon: minigamesWon(state, seat),
-          }),
-        ),
-      ),
-    };
-  }
-
-  if (game.type === "jamboreeDummy") {
-    const state = game.state as DummyJamboreeState;
-    return {
-      gameId,
-      type: "jamboreeDummy",
-      // A finished dummy game's next round is one past the last
-      round: Math.min(state.round, state.totalRounds),
-      totalRounds: state.totalRounds,
-      done: game.done,
-      spaces: null,
-      starSpaceIndex: null,
-      seats: await Promise.all(
-        state.players.map(
-          async (player, seat): Promise<TournamentGameSeat> => ({
-            user: await seatUser(state.playerIds[seat]),
-            characterId: null,
-            position: null,
-            stars: player.stars,
-            coins: player.coins,
-            minigamesWon: 0,
           }),
         ),
       ),

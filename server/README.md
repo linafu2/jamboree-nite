@@ -243,6 +243,80 @@ The earlier routes are listed in the root README.
 A request that is not shaped correctly gets 400, wrong credentials get 403,
 and an unknown username or user gets 404.
 
+## Sprint 3 features
+
+Sprint 3 added online status, server checks for the title and badge a player
+chooses, and XP and levels (described above, under "XP and levels"). The
+achievement collection page needs nothing new from the server: it reads the
+`achievements` the profile route already returns.
+
+### Online status
+
+Online status tells friends and chat members who is around. The server decides
+it, from two things it keeps for every player:
+
+- **Which pages are connected.** `services/presence.service.ts` keeps, in
+  memory, which sockets belong to which player. A client sends
+  `presenceActive` (handled by `socketActive` in
+  `controllers/presence.controller.ts`) when a page opens, reconnects, becomes
+  visible, and while it is used, and `presenceLeave` when the player logs out.
+  The socket's own `disconnect` (in `app.ts`) also removes it. A player is
+  **connected** while at least one of their sockets is, so having two tabs
+  open and closing one keeps them connected. A socket that is reused by
+  someone else after a log out is moved to the new player.
+- **When they were last active.** Each `presenceActive` stores the time in the
+  `presence` collection (`PresenceRepo`, a `PresenceRecord` with
+  `lastActiveAt`), so "last online" survives a restart. Connected pages are
+  not stored, because they cannot outlive the server.
+
+`getPresence` combines the two into a `PresenceInfo` (`username`, `connected`,
+`lastActiveAt`). The server does not say "online" or "inactive" itself:
+`presenceStatus` in `shared/src/presence.types.ts` does that from the time, so
+the server and client agree (online: connected and active in the last 5
+minutes; inactive: connected but longer than that; offline: not connected).
+
+Two routes return presence, both `POST` with the signed-in user's credentials:
+
+- `getFriendPresence` returns one entry for each **accepted** friend. A
+  pending request does not show presence.
+- `getChatPresence` returns one entry for each person the player shares a
+  direct or group chat with, once, even if they share several chats. This
+  includes group members who are not friends.
+
+A malformed request gets 400 and wrong credentials get 403, like the other
+routes. A bad socket message is logged and ignored.
+
+### Titles and badges
+
+Titles and badges are rewards of achievements (`reward.title` and
+`reward.badge` in the catalog), and what a player may choose comes from
+`customization.service.ts` ("eligible" items), as for decorations and the
+showcase. `profile.controller.ts` checks this when a profile is saved, after
+the `shared` schema has checked that the title or badge exists at all and that
+there are at most `MAX_PROFILE_BADGES` (3), without repeats:
+
+- `findLockedTitle` returns the title if the player has not unlocked the
+  achievement that rewards it, and the update is rejected with 400 and a
+  message naming the achievement ("The Winner title is locked. Unlock it with
+  the Winner achievement.").
+- `findLockedBadge` does the same for badges.
+- A `null` title removes the title, and an empty `badges` list removes the
+  badges. Leaving them out leaves them as they were.
+
+This check is on the server so that the form's disabled options are not the
+only protection: a request that skips the form is refused as well.
+
+## API routes added in Sprint 3
+
+| Route                        | Method | What it does                                                           |
+| ---------------------------- | ------ | ---------------------------------------------------------------------- |
+| `/api/friend/presence`       | POST   | The presence of each of the player's friends                           |
+| `/api/friend/chats/presence` | POST   | The presence of everyone the player shares a direct or group chat with |
+
+The socket events `presenceActive` and `presenceLeave` are listed in
+`shared/src/socket.types.ts`. `/api/profile/:username` (POST) now also accepts
+a `title` and `badges`.
+
 ## Tests
 
 | Area                    | Tests                                                                                                                                             |
@@ -258,6 +332,9 @@ and an unknown username or user gets 404.
 | Chat and messages       | `chat.api.spec.ts`, `chat.controller.spec.ts`, `service/chat.service.spec.ts`                                                                     |
 | Group chats             | `group.api.spec.ts`, `service/group.service.spec.ts`, `service/conversation.service.spec.ts`                                                      |
 | Time formatting         | `formatTime.spec.ts`                                                                                                                              |
+| Online status           | `presence.api.spec.ts`, `presence.sockets.spec.ts`, `service/presence.service.spec.ts` (and `shared/src/presence.types.spec.ts` for the status)   |
+| Collection page wording | `achievementFormat.spec.ts`                                                                                                                       |
+| Titles and badges       | `service/customization.service.spec.ts`, `profile.api.spec.ts`                                                                                    |
 
 The tests reset the database to the example data before each test, so they do
 not depend on each other.
@@ -269,3 +346,9 @@ not depend on each other.
 - Display names are not checked for uniqueness when they are changed.
 - Read status is a count per member, so the server does not record when a
   message was delivered or read.
+- Which pages are connected is kept in memory, so with more than one server
+  process each would only know about its own sockets. GameNite runs one. After
+  a restart every player is offline until their page reconnects, which it does
+  on its own.
+- Presence is only recomputed when asked, so a friend's status changes on the
+  next reload of the client (every 30 seconds), not instantly.

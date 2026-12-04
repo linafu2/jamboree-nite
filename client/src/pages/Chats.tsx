@@ -9,11 +9,27 @@ import GroupChat from "../components/GroupChats.tsx";
 import useMessageTime from "../hooks/useMessageTime.ts";
 import InviteToTournament from "../components/InviteToTournament.tsx";
 import { findInviteId } from "../util/inviteLinks.ts";
+import type { PresenceInfo } from "@gamenite/shared";
+import useChatPresence from "../hooks/useChatPresence.ts";
+import PresenceStatus from "../components/PresenceStatus.tsx";
+
+/**
+ * A conversation's round avatar: the first letter of its name, with a status
+ * dot when it's a direct chat.
+ */
+function ConversationAvatar({ name, presence }: { name: string; presence?: PresenceInfo }) {
+  return (
+    <div className="conversationAvatar">
+      <span aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+      <PresenceStatus presence={presence} dotOnly />
+    </div>
+  );
+}
 
 /**
  * The open conversation on the right side of the chats page.
  */
-function OpenChat({ username }: { username: string }) {
+function OpenChat({ username, presence }: { username: string; presence?: PresenceInfo }) {
   const { chatId, friendReadCount, error } = useDirectChat(username);
 
   useMarkChatRead(chatId);
@@ -24,9 +40,12 @@ function OpenChat({ username }: { username: string }) {
         <Link to="/chats" className="backToList">
           ←
         </Link>
-        <Link to={`/profile/${username}`} className="openChatName">
-          {username}
-        </Link>
+        <div className="openChatHeaderText">
+          <Link to={`/profile/${username}`} className="openChatName">
+            {username}
+          </Link>
+          <PresenceStatus presence={presence} />
+        </div>
         {chatId && <InviteToTournament chatId={chatId} audience={{ kind: "user", username }} />}
       </div>
       {error && <p className="chatError">{error}</p>}
@@ -54,6 +73,10 @@ export default function Chats() {
   const { conversations, error, reload } = useConversations(username ?? chatId);
   const openGroup = conversations?.find((c) => c.kind === "group" && c.chatId === chatId);
   const hasOpen = Boolean(username || chatId || isNewGroup);
+
+  // Reload statuses as soon as someone joins or leaves one of the player's chats
+  const memberNames = conversations?.flatMap(({ members }) => members.map((m) => m.username));
+  const presence = useChatPresence([...new Set(memberNames)].sort().join(","));
 
   const isListed = conversations?.some(
     ({ kind, members }) => kind === "direct" && members[0]?.username === username,
@@ -86,9 +109,7 @@ export default function Chats() {
           {username && conversations && !isListed && (
             <li>
               <NavLink to={`/chats/${username}`} className="conversationItem selected">
-                <div className="conversationAvatar" aria-hidden="true">
-                  {username.charAt(0).toUpperCase()}
-                </div>
+                <ConversationAvatar name={username} presence={presence.get(username)} />
                 <div className="conversationText">
                   <span className="conversationName">{username}</span>
                   <div className="conversationPreview">New conversation</div>
@@ -101,6 +122,10 @@ export default function Chats() {
             // Direct chats open by the friend's username; groups by their chat id
             const to =
               kind === "group" ? `/chats/group/${chatId}` : `/chats/${members[0]?.username}`;
+
+            // Direct chats show the friend's status on their avatar
+            const friendPresence =
+              kind === "direct" && members[0] ? presence.get(members[0].username) : undefined;
 
             // "You: " for your messages; the sender's name for others' messages in groups
             const prefix = !lastMessage
@@ -119,9 +144,7 @@ export default function Chats() {
                     `conversationItem ${isActive ? "selected" : ""} ${unread > 0 ? "unread" : ""}`
                   }
                 >
-                  <div className="conversationAvatar" aria-hidden="true">
-                    {title.charAt(0).toUpperCase()}
-                  </div>
+                  <ConversationAvatar name={title} presence={friendPresence} />
                   <div className="conversationText">
                     <div className="conversationTop">
                       <span className="conversationName">{title}</span>
@@ -151,7 +174,7 @@ export default function Chats() {
         <NewGroupForm onCreated={reload} />
       ) : chatId ? (
         openGroup ? (
-          <GroupChat key={chatId} group={openGroup} onChange={reload} />
+          <GroupChat key={chatId} group={openGroup} presence={presence} onChange={reload} />
         ) : (
           <section className="openChat emptyChat">
             <p className="chatPlaceholder">
@@ -160,7 +183,7 @@ export default function Chats() {
           </section>
         )
       ) : username ? (
-        <OpenChat key={username} username={username} />
+        <OpenChat key={username} username={username} presence={presence.get(username)} />
       ) : (
         <section className="openChat emptyChat">
           <p className="chatPlaceholder">Select a conversation to start chatting.</p>

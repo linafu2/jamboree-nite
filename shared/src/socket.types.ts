@@ -19,6 +19,7 @@ import { type SafeUserInfo } from "./user.types.ts";
 import { type NotificationInfo } from "./notification.types.ts";
 import {
   type TournamentGamePreview,
+  type TournamentChatInfo,
   type TournamentInfo,
   type TournamentLeaderboard,
 } from "./tournament.types.ts";
@@ -46,6 +47,8 @@ export interface ClientToServerEvents {
   userSubscribe: (payload: WithAuth<null>) => void;
   tournamentWatch: (payload: WithAuth<string>) => void;
   tournamentUnwatch: (payload: WithAuth<string>) => void;
+  presenceActive: (payload: WithAuth<null>) => void;
+  presenceLeave: (payload: WithAuth<null>) => void;
 }
 
 /**
@@ -67,4 +70,6 @@ export interface ServerToClientEvents {
   tournamentUpdated: (payload: TournamentInfo) => void;
   tournamentGameUpdated: (payload: { tournamentId: string; game: TournamentGamePreview }) => void;
   tournamentLeaderboardUpdated: (payload: TournamentLeaderboard) => void;
+  /** Sent to a user when their standing in a tournament's live lobby chat changes */
+  tournamentChatUpdated: (payload: TournamentChatInfo) => void;
 }

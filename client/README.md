@@ -43,6 +43,12 @@ if they are already running. Log in with `user0`/`pwd0000` through
 | `/chats/new-group`              | `Chats`           | Create a group chat (3.10)               |
 | `/chats/group/:chatId`          | `Chats`           | An open group chat (3.10)                |
 
+Sprint 3 adds one route:
+
+| Route                             | Page                    | Feature                                    |
+| --------------------------------- | ----------------------- | ------------------------------------------ |
+| `/profile/:username/achievements` | `AchievementCollection` | The full achievement collection (Sprint 3) |
+
 ## Sprint 2 features
 
 ### Profile overview (3.1)
@@ -249,20 +255,144 @@ and refreshes it on a timer (`UpdatingTimeContext`), so "today" and
 stored as UTC times, so two players in different time zones see the same
 message at their own local times.
 
+## Sprint 3 features
+
+Sprint 3 added the achievement collection page, title and badge selection,
+online status, levels on the profile, and a theme for the whole app. The theme
+and the level are described above ("The theme across the whole app" and
+`LevelSummary` under "Profile overview"); the rest are here. Why each one
+exists, in a sentence: the collection shows a player everything there is to
+earn, titles and badges let them show off what they earned, and online status
+tells friends and chat members who is around to play or talk.
+
+### Achievement collection
+
+`pages/AchievementCollection.tsx` is a full page for one player's
+achievements, reached from **View full collection** in `AchievementSummary` on
+the profile (and **Back to profile** goes back). It shows every achievement in
+the catalog, unlocked and locked, in catalog order.
+
+- A summary bar at the top, "2 of 6 unlocked".
+- Each card (`AchievementCard`) has the icon (with a padlock while locked),
+  the name, **Unlocked** and the date or **Locked**, the requirement, a
+  progress bar with the numbers and a percentage ("2 / 3 wins in a row ·
+  67%"), and the reward, such as
+  `"Winner" title, a profile badge, Bubbles decoration`. Progress never shows
+  more than the target.
+- **All**, **Unlocked** and **Locked** buttons (each with its count) filter
+  the cards. An empty filter says why, for example "No achievements unlocked
+  yet."
+- The page uses the theme of the player whose collection it is.
+
+`util/achievementFormat.ts` turns the catalog data into words: `progressUnit`
+gives what a metric counts ("wins in a row", or "wins in Nim" when the
+achievement counts one game) and `rewardText` lists the reward's title, badge
+and decoration.
+
+### Title and badge selection
+
+The **Title and badges** section of the edit form (`EditProfileForm.tsx`, with
+the state in `useEditProfileForm.ts`) lets a player choose what appears next
+to their display name. Both are rewards for achievements, so only unlocked
+ones can be picked.
+
+- **Title** is a single choice, with **No title** to remove it. The locked
+  titles are listed under the choices, along with the achievement and the
+  requirement that unlock each one.
+- **Badges** are a limited choice of up to three (`MAX_PROFILE_BADGES`). A
+  badge looks like the icon of the achievement that rewards it. Locked badges
+  are disabled and say which achievement unlocks them, and once three are
+  chosen the rest cannot be added.
+- Like the rest of the form, the choice is a draft: the preview beside the
+  form shows the title and badges next to the name, they are listed under the
+  pending changes, **Discard** puts back what was saved, and nothing is saved
+  until the form is submitted. The server checks the choice again, so a locked
+  title or badge is rejected even if someone sends it directly.
+
+`ProfileHeader.tsx` shows the saved title next to the name, and the badges as
+small icons with the achievement's name as a tooltip and for screen readers.
+
+### Online status
+
+Every signed-in page tells the server the player is here, and friends and chat
+members see a colored dot for each person.
+
+| Status   | Dot    | Label                   | When                                                       |
+| -------- | ------ | ----------------------- | ---------------------------------------------------------- |
+| Online   | green  | Online                  | A page is open and used in the last 5 minutes              |
+| Inactive | yellow | Inactive for 12 minutes | A page is open but has not been used for 5 minutes or more |
+| Offline  | red    | Last online 3 hours ago | No page is open (or "Offline" if never seen)               |
+
+- `usePresenceActive` (called once, in `Layout.tsx`) sends a `presenceActive`
+  socket message when the page opens, when the socket reconnects, when the
+  player comes back to the tab, and while they use it (clicks, mouse movement,
+  keys, scrolling and touches, at most once a minute, and only while the tab
+  is visible). When the player logs out, it sends `presenceLeave`. A page that
+  is closed or loses its connection counts as gone because the socket
+  disconnects.
+- `useFriendPresence` (Friends page) and `useChatPresence` (Chats page) load
+  the presence of the player's friends and of everyone they share a chat with,
+  and reload every 30 seconds. They keep the last statuses if a reload fails.
+- `PresenceStatus.tsx` draws the dot and label. With `dotOnly` it shows just
+  the dot, with the label as a tooltip and for screen readers, which is how
+  the chat list does it. Times come from `TimeContext` and `useTimeSince`, so
+  they keep updating.
+- On the **Friends** page each friend has a dot and label. In **Chats**, each
+  conversation in the list has a dot on its avatar, and an open direct chat
+  shows the friend's label. An open group lists each member's status, and the
+  header counts how many people are online in it, including you.
+
 ## Tests
 
 End-to-end tests are in `tests/e2e/` and run with Playwright. Seeded users
 `user0`, `user1` and `user2` have recorded games, so the profile and chart
 tests can check exact numbers.
 
-| Feature                  | Test                                                 |
-| ------------------------ | ---------------------------------------------------- |
-| Profile and edit profile | `profile.e2e.spec.ts`                                |
-| Level and XP             | `level.e2e.spec.ts`                                  |
-| Charts and comparisons   | `statistics.e2e.spec.ts`, `chartDetails.e2e.spec.ts` |
-| Activity history         | `history.e2e.spec.ts`                                |
-| Chat inside a game       | `chat.e2e.spec.ts`                                   |
-| Message times            | `server/tests/formatTime.spec.ts`                    |
+| Feature                  | Test                                                            |
+| ------------------------ | --------------------------------------------------------------- |
+| Profile and edit profile | `profile.e2e.spec.ts`                                           |
+| Level and XP             | `level.e2e.spec.ts`                                             |
+| Achievement collection   | `achievementCollection.e2e.spec.ts`                             |
+| Online status            | `onlineStatus.e2e.spec.ts`                                      |
+| Titles and badges        | `profileTitleBadges.e2e.spec.ts`, `titlesAndBadges.e2e.spec.ts` |
+| Charts and comparisons   | `statistics.e2e.spec.ts`, `chartDetails.e2e.spec.ts`            |
+| Activity history         | `history.e2e.spec.ts`                                           |
+| Chat inside a game       | `chat.e2e.spec.ts`                                              |
+| Message times            | `server/tests/formatTime.spec.ts`                               |
+
+Online status is covered by `onlineStatus.e2e.spec.ts` (a friend who has the
+site open, logged out, closed it, or stopped using it, and the status in chats
+and the chat list), and its rules are also tested without a browser: the
+status thresholds in `shared/src/presence.types.spec.ts` and the server side
+in `server/tests/presence.*.spec.ts` (see `server/README.md`). The wording of
+progress and rewards on the collection page is tested in
+`server/tests/achievementFormat.spec.ts`.
+
+### Coverage tests
+
+The `cov*.e2e.spec.ts` files fill in what the feature tests above do not
+reach: error pages, empty and loading states, and the less common branches of
+every page, hook and component. They get there by answering API requests with
+errors or stubbed data (`page.route`), by acting as a second user in a second
+browser context, by injecting socket messages, and, for hooks that no page
+uses in a particular way, by mounting a small probe component in the page
+(`fixtures/covGames.tsx`, `fixtures/covLast.tsx`). Each area has its own
+helper file that the specs share.
+
+| Area                                                 | Specs                                                                                                                                                                                                                                           |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profile, statistics, achievements, activity          | `covProfileEdit`, `covProfileActivity`, `covProfileAchievements`, `covProfileMisc` (helpers: `covProfileHelpers.ts`)                                                                                                                            |
+| Tournaments, lobbies, leaderboard                    | `covTournamentCreate`, `covTournamentEdit`, `covTournamentLobby`, `covTournamentLive`, `covTournamentBoard`, `covTournamentChat`, `covTournamentChatStates`, `covTournamentInvites`, `covTournamentExtras` (helpers: `covTournamentHelpers.ts`) |
+| Login, forum, header, side bar                       | `covShellAuth`, `covShellForum` (helpers: `covShellHelpers.ts`)                                                                                                                                                                                 |
+| Games                                                | `covGamesPages`, `covGamesPlay`, `covGamesSockets`, `covGamesBoard` (helpers: `covGamesUtils.ts`)                                                                                                                                               |
+| Chats, friends, groups, notifications, online status | `covChat`, `covFriends`, `covGroups`, `covNotify` (helpers: `covSocketTap.ts`)                                                                                                                                                                  |
+| Hooks and helpers the pages never reach on their own | `covLastHooks` (helpers: `covLastHelpers.ts`)                                                                                                                                                                                                   |
+
+With the existing specs, the browser tests reach at least 90% of the
+statements, branches, functions and lines of every file in `src/`. The server
+and shared tests do the same for their workspaces (`npm run test -w server`
+prints the table, and `npm run test -w shared -- --coverage` does for shared).
+The client has no coverage command of its own yet.
 
 `formatTime` needs no browser, so its test lives with the server's Vitest
 tests. The chat list, read status and group chats are covered by the server's
@@ -281,3 +411,10 @@ API and service tests (see `server/README.md`), not by a browser test.
 - There is no button for friending someone from a group's member list. Group
   members link to their profiles, and friend requests are sent from the
   Friends page.
+- Online status is refreshed every 30 seconds, so a friend who just closed the
+  site can still look online for up to that long, and nothing pops up when a
+  friend comes online.
+- The collection page cannot be sorted, and the achievements are always in the
+  catalog's order.
+- A title is only shown on the profile, not next to the name in chats, the
+  friends list or the leaderboard.

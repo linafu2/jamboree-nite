@@ -179,7 +179,7 @@ test.describe("The leaderboard page", () => {
     await tab(page, "Global").click();
     await expect(page).toHaveURL(/view=global/);
     await expect(tab(page, "Global")).toHaveAttribute("aria-selected", "true");
-    await expect(panel(page)).toContainText("Every GameNite player");
+    await expect(panel(page)).toContainText("Every JamboreeNite player");
 
     // The keyboard moves between the tabs too
     await tab(page, "Global").press("ArrowLeft");
@@ -263,6 +263,6 @@ test.describe("The leaderboard page", () => {
     });
     // The global leaderboard still works
     await tab(page, "Global").click();
-    await expect(panel(page)).toContainText("Every GameNite player", { timeout: 15_000 });
+    await expect(panel(page)).toContainText("Every JamboreeNite player", { timeout: 15_000 });
   });
 });

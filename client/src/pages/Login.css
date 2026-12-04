@@ -1,33 +1,218 @@
-/* Container is the base class for the login page */
-.container {
+/* The login page. No one is signed in here, so no profile theme applies: this is the look
+   everyone sees first. Its colors are the Jamboree board's: the green table, blue and red
+   spaces, and the gold star. */
+.loginPage {
+  --login-blue: #287db1;
+  --login-blue-dark: #1c6495;
+  --login-red: #d75c4d;
+  --login-gold: #f1bd42;
+  --login-green: #267c36;
+  --login-edge: #7eaf89;
+  --login-ink: #193b3c;
+  --login-muted: #3f5b57;
+  --login-font: ui-rounded, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   min-height: 100vh;
-  background-color: var(--gray-background);
-  padding: 20px;
-  padding-top: 6rem;
+  padding: 5rem 1rem 2rem;
+  overflow: hidden;
+  /* The board's stripes and green, a little lighter so the card stands out */
+  background:
+    repeating-linear-gradient(35deg, transparent 0 28px, rgb(255 255 255 / 14%) 29px 31px),
+    linear-gradient(145deg, #d6efcc, #a9d8bd 52%, #a6d8d0);
+  color: var(--login-ink);
+  font-family: var(--login-font);
+}
+
+/* Game pieces scattered behind the card, in the colors of the board's spaces */
+.loginDecor span {
+  position: absolute;
+  line-height: 1;
+  opacity: 0.35;
+  pointer-events: none;
+  user-select: none;
+}
+
+.loginDecor span:nth-child(1) {
+  top: 12%;
+  left: 8%;
+  color: var(--login-blue);
+  font-size: 6rem;
+  transform: rotate(-14deg);
+}
+
+.loginDecor span:nth-child(2) {
+  top: 20%;
+  right: 10%;
+  color: var(--login-gold);
+  font-size: 4.5rem;
+  transform: rotate(12deg);
+}
+
+.loginDecor span:nth-child(3) {
+  bottom: 18%;
+  left: 14%;
+  color: var(--login-gold);
+  font-size: 3rem;
+}
+
+.loginDecor span:nth-child(4) {
+  right: 14%;
+  bottom: 14%;
+  color: var(--login-red);
+  font-size: 5.5rem;
+  transform: rotate(18deg);
+}
+
+.loginDecor span:nth-child(5) {
+  bottom: 8%;
+  left: 45%;
+  color: var(--login-gold);
+  font-size: 2.5rem;
+  transform: rotate(-8deg);
+}
+
+.loginDecor span:nth-child(6) {
+  top: 44%;
+  left: 24%;
+  color: var(--login-red);
+  font-size: 2.75rem;
+}
+
+.loginBrand {
+  position: relative;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.loginBrand h1 {
+  margin: 0;
+  background: linear-gradient(90deg, var(--login-blue-dark), var(--login-blue), var(--login-green));
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(2.6rem, 8vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  filter: drop-shadow(0 2px 0 rgb(255 255 255 / 70%));
+}
+
+.loginTagline {
+  margin: 0.25rem 0 0;
+  color: var(--login-muted);
+  font-size: 1.05rem;
+  font-weight: 600;
 }
 
 form.login {
-  width: 300px;
-  padding: 1rem;
-  border-radius: 1.5rem;
-  background-color: #fff;
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 0 5px #000;
+  gap: 0.75rem;
+  width: min(22rem, 100%);
+  padding: 1.75rem 1.5rem 1.5rem;
+  border: 2px solid var(--login-edge);
+  border-radius: 1.25rem;
+  /* The cream of the board's score cards */
+  background-color: #fffdf5;
+  box-shadow:
+    0 1.25rem 2.5rem rgb(25 59 60 / 18%),
+    0 3px 0 rgb(38 72 56 / 18%);
 }
 
-form.login .intertext {
+form.login h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
   text-align: center;
-  font-size: 0.8rem;
-  color: #888;
+}
+
+form.login input.widefill {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding-inline: 0.85rem;
+  border: 1px solid #b1d5bc;
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--login-ink);
+  font: inherit;
+}
+
+form.login input.widefill:focus {
+  border-color: var(--login-blue);
+  outline: 3px solid rgb(40 125 177 / 25%);
+  outline-offset: 0;
 }
 
 form.login .labeled-section {
   display: flex;
   flex-direction: row;
+  align-items: center;
   gap: 0.5rem;
+  color: var(--login-muted);
+  font-size: 0.9rem;
+}
+
+form.login .labeled-section input {
+  accent-color: var(--login-blue);
+}
+
+/* The main button is a blue space */
+form.login button.primary {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  border: 2px solid var(--login-blue-dark);
+  border-radius: 0.65rem;
+  background-color: var(--login-blue);
+  box-shadow: 0 2px 0 var(--login-blue-dark);
+  font: inherit;
+  font-weight: 700;
+}
+
+form.login button.primary:hover {
+  background-color: var(--login-blue-dark);
+}
+
+/* "or" between two lines */
+form.login .intertext {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--login-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+form.login .intertext::before,
+form.login .intertext::after {
+  flex: 1;
+  border-top: 1px solid #c8d6c6;
+  content: "";
+}
+
+/* Switching between logging in and signing up looks like the board's green buttons */
+form.login button.secondary {
+  min-height: 2.5rem;
+  border: 2px solid #79a77a;
+  border-radius: 0.65rem;
+  background-color: #cce6bf;
+  color: var(--login-ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+form.login button.secondary:hover {
+  background-color: #b5d5a5;
+}
+
+.loginWarning {
+  position: relative;
+  max-width: 22rem;
+  margin-top: 1.25rem;
+  color: var(--login-muted);
+  font-size: 0.8rem;
+  text-align: center;
 }

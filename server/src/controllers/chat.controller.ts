@@ -7,7 +7,9 @@ import {
   enforceMessageInChat,
   forceChatById,
   getChatMemberIds,
+  getChatTournamentId,
 } from "../services/chat.service.ts";
+import { screenTournamentMessage } from "../services/tournamentChat.service.ts";
 import { populateSafeUserInfo } from "../services/user.service.ts";
 import { createMessage, toggleReaction } from "../services/message.service.ts";
 import { logSocketError } from "./socket.controller.ts";
@@ -62,7 +64,9 @@ export const socketLeave: SocketAPI = (socket) => async (body) => {
 
 /**
  * Handle a socket request to send a message to the chat: store the chat and
- * let everyone know about the new message.
+ * let everyone know about the new message. In a tournament's chat, banned
+ * words are hidden and count against the sender, who is told their standing
+ * when it changes; a sender who has reached the banned word limit can't send.
  */
 export const socketSendMessage: SocketAPI = (socket, io) => async (body) => {
   try {
@@ -72,8 +76,20 @@ export const socketSendMessage: SocketAPI = (socket, io) => async (body) => {
     } = withAuth(zNewMessageRequest).parse(body);
     const user = await enforceAuth(auth);
     await enforceChatAccess(chatId, user);
+    let sendText = text;
+    const tournamentId = await getChatTournamentId(chatId);
+    if (tournamentId) {
+      const screened = await screenTournamentMessage(tournamentId, user, text);
+      if (screened.changed || screened.text === null) {
+        socket.emit("tournamentChatUpdated", screened.info);
+      }
+      if (screened.text === null) {
+        throw new Error(`user ${user.username} is banned from chat '${chatId}'`);
+      }
+      sendText = screened.text;
+    }
     const now = new Date();
-    const message = await createMessage(user, text, now);
+    const message = await createMessage(user, sendText, now);
     await addMessageToChat(chatId, user, message.messageId);
 
     const members = await getChatMemberIds(chatId);

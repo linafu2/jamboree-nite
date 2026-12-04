@@ -1,0 +1,28 @@
+.presenceStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--gray-foreground);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.presenceDot {
+  flex-shrink: 0;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background-color: var(--presence-color);
+}
+
+.presenceStatus.online {
+  --presence-color: #1e9e45;
+}
+
+.presenceStatus.idle {
+  --presence-color: #e0a800;
+}
+
+.presenceStatus.offline {
+  --presence-color: #d93025;
+}

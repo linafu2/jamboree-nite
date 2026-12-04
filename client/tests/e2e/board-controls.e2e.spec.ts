@@ -1,10 +1,160 @@
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import {
   BOARD_GAME_LANDING_DELAY_MS,
   BOARD_GAME_MOVEMENT_STEP_MS,
   BOARD_GAME_ROLL_ANIMATION_MS,
   BOARD_GAME_STAR_PURCHASE_ANIMATION_MS,
 } from "@gamenite/shared";
+
+base("directions appear at entry and activity log opens on demand", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/board-controls.tsx";
+    const fixture: typeof import("./fixtures/board-controls") = await import(
+      /* @vite-ignore */ path
+    );
+    fixture.mount("landing-gain");
+  });
+
+  const directions = page.getByRole("dialog", { name: "How to play" });
+  await expect(directions).toBeVisible();
+  await expect(directions).toHaveCSS("background-color", "rgb(255, 253, 245)");
+  // The board behind the directions is dimmed
+  await expect(directions.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.35)");
+  await expect(directions.locator("li")).toHaveText([
+    "Roll a 10-sided dice, then choose to move forward or backward.",
+    "Blue spaces give 3 coins. Red spaces take 3 coins.",
+    "One space has a star. Land on it, and spend 20 coins to get the star.",
+    "After each round, play a random minigame (Digging Dash, Fishing Frenzy, Lumber Tumble). Winners earn 10 coins.",
+    "Most stars wins!",
+  ]);
+  const directionsBounds = await directions.evaluate((element) => {
+    const bounds = element.parentElement!.getBoundingClientRect();
+    return { top: bounds.top, left: bounds.left, width: bounds.width, height: bounds.height };
+  });
+  const viewport = page.viewportSize()!;
+  expect(directionsBounds).toEqual({
+    top: 0,
+    left: 0,
+    width: viewport.width,
+    height: viewport.height,
+  });
+  await expect(page.getByRole("button", { name: "Directions" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start playing" }).click();
+  await expect(directions).toHaveCount(0);
+
+  const activityButton = page.getByRole("button", { name: "Activity log" });
+  await expect(activityButton.locator("svg")).toHaveCount(1);
+  const centerBounds = await page.locator(".jamboreeBoardCenter").boundingBox();
+  const activityButtonBounds = await activityButton.boundingBox();
+  expect(centerBounds).not.toBeNull();
+  expect(activityButtonBounds).not.toBeNull();
+  expect(activityButtonBounds!.x).toBeGreaterThanOrEqual(centerBounds!.x);
+  expect(activityButtonBounds!.y).toBeGreaterThanOrEqual(centerBounds!.y);
+  expect(activityButtonBounds!.x + activityButtonBounds!.width).toBeLessThanOrEqual(
+    centerBounds!.x + centerBounds!.width,
+  );
+  expect(activityButtonBounds!.y + activityButtonBounds!.height).toBeLessThanOrEqual(
+    centerBounds!.y + centerBounds!.height,
+  );
+  const topInset = activityButtonBounds!.y - centerBounds!.y;
+  const rightInset =
+    centerBounds!.x + centerBounds!.width - activityButtonBounds!.x - activityButtonBounds!.width;
+  expect(Math.abs(topInset - rightInset)).toBeLessThan(3);
+  await expect(activityButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("dialog", { name: "Activity log" })).toHaveCount(0);
+
+  await activityButton.click();
+  const activityLog = page.getByRole("dialog", { name: "Activity log" });
+  await expect(activityLog).toBeVisible();
+  await expect(activityLog.getByRole("listitem")).toHaveCount(4);
+  const logBounds = await activityLog.boundingBox();
+  expect(logBounds).not.toBeNull();
+  const logLeftInset = logBounds!.x - centerBounds!.x;
+  const logRightInset = centerBounds!.x + centerBounds!.width - logBounds!.x - logBounds!.width;
+  expect(Math.abs(logLeftInset - logRightInset)).toBeLessThan(3);
+  const logBottomInset = centerBounds!.y + centerBounds!.height - logBounds!.y - logBounds!.height;
+  expect(Math.abs(logBottomInset - topInset)).toBeLessThan(3);
+  await expect(activityLog).toContainText("Player 1 rolled 2.");
+  await expect(activityLog).toContainText("Player 1 moved from space 24 to space 2.");
+  await expect(activityLog).toContainText("Player 1 gained 3 coins (blue space).");
+  await expect(activityLog).toContainText("Player 1 tied Fishing Frenzy and earned 10 coins.");
+  await expect(activityLog).not.toContainText("lost Fishing Frenzy");
+  await expect(activityLog).not.toContainText("gained 10 coins (minigame)");
+
+  await expect(activityLog.getByRole("button")).toHaveCount(0);
+  await activityButton.click();
+  await expect(activityLog).toHaveCount(0);
+  await expect(activityButton).toBeFocused();
+  await activityButton.click();
+  await expect(page.getByRole("dialog", { name: "Activity log" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(activityLog).toHaveCount(0);
+});
+
+base("board width is capped on wide screens and fits narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/login");
+  await page.evaluate(async () => {
+    const path = "/tests/e2e/fixtures/board-controls.tsx";
+    const fixture: typeof import("./fixtures/board-controls") = await import(
+      /* @vite-ignore */ path
+    );
+    fixture.mount("turn");
+  });
+
+  const board = page.getByRole("grid", { name: "24-space board" });
+  const playArea = page.locator(".jamboreePlayArea");
+  const wideBoard = await board.boundingBox();
+  const widePlayArea = await playArea.boundingBox();
+  expect(wideBoard).not.toBeNull();
+  expect(widePlayArea).not.toBeNull();
+  const rootFontSize = await page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).fontSize),
+  );
+  // The board grows to 76rem, but no wider than 1.4 times the game's height, so its spaces keep
+  // their shape
+  const gameHeight = (await page.locator(".jamboreeGame").boundingBox())!.height;
+  expect(wideBoard!.width).toBeCloseTo(
+    Math.min(widePlayArea!.width, 76 * rootFontSize, 1.4 * gameHeight),
+    0,
+  );
+  expect(wideBoard!.width).toBeLessThan(widePlayArea!.width);
+  expect(wideBoard!.x - widePlayArea!.x).toBeCloseTo(
+    (widePlayArea!.width - wideBoard!.width) / 2,
+    0,
+  );
+
+  await page.setViewportSize({ width: 600, height: 900 });
+  const narrowBoard = await board.boundingBox();
+  const narrowPlayArea = await playArea.boundingBox();
+  expect(narrowBoard).not.toBeNull();
+  expect(narrowPlayArea).not.toBeNull();
+  expect(narrowBoard!.width).toBeCloseTo(narrowPlayArea!.width, 0);
+});
+
+const test = base.extend({
+  page: async ({ page }, runWithPage) => {
+    await page.addLocatorHandler(page.getByRole("dialog", { name: "How to play" }), async () => {
+      await page.getByRole("button", { name: "Start playing" }).click();
+    });
+    await runWithPage(page);
+  },
+});
+
+test("activity log control is hidden during minigames and results", async ({ page }) => {
+  for (const phase of ["minigame", "minigame-results"] as const) {
+    await page.goto("/login");
+    await page.evaluate(async (currentPhase) => {
+      const path = "/tests/e2e/fixtures/board-controls.tsx";
+      const fixture: typeof import("./fixtures/board-controls") = await import(
+        /* @vite-ignore */ path
+      );
+      fixture.mount(currentPhase);
+    }, phase);
+    await expect(page.locator(".jamboreeActivityButton")).toHaveCount(0);
+  }
+});
 
 for (const [phase, name] of [
   ["next-turn", "Player 2"],
@@ -84,6 +234,7 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
   await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -129,8 +280,11 @@ test("the rolling die face is centered and cycles through its faces", async ({ p
 });
 
 test("the die rolls for the full reveal duration", async ({ page }) => {
-  await page.clock.install();
+  const now = new Date("2025-01-01T00:00:00Z");
+  await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+  await page.clock.pauseAt(now);
   await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
   await page.evaluate(async () => {
     const path = "/tests/e2e/fixtures/board-controls.tsx";
     const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -595,8 +749,11 @@ for (const [phase, positions, delta] of [
   ["landing-loss", ["1", "0", "23"], "-3 ●"],
 ] as const) {
   test(`${phase} animates each wrapped movement and coin change`, async ({ page }) => {
-    await page.clock.install();
+    const now = new Date("2025-01-01T00:00:00Z");
+    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+    await page.clock.pauseAt(now);
     await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Log into JamboreeNite" })).toBeVisible();
     await page.evaluate(async (currentPhase) => {
       const path = "/tests/e2e/fixtures/board-controls.tsx";
       const fixture: typeof import("./fixtures/board-controls") = await import(
@@ -604,6 +761,7 @@ for (const [phase, positions, delta] of [
       );
       fixture.mount(currentPhase);
     }, phase);
+    await expect(page.locator("body")).toHaveAttribute("data-fixture-ready", "true");
     const marker = page.locator(".jamboreeMovingMarker");
     const result = page.locator(".jamboreeRollResult");
     await expect(result).toHaveText(

@@ -1,15 +1,26 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import useFriends from "../hooks/useFriends.ts";
-import type { SafeUserInfo } from "@gamenite/shared";
+import useFriendPresence from "../hooks/useFriendPresence.ts";
+import PresenceStatus from "../components/PresenceStatus.tsx";
+import type { PresenceInfo, SafeUserInfo } from "@gamenite/shared";
 import "./Friends.css";
 
 type Tab = "friends" | "incoming" | "outgoing";
 
 /**
- * One player in a friends list: their avatar, names, and action buttons.
+ * One player in a friends list: their avatar, names, online status (for
+ * friends), and action buttons.
  */
-function FriendRow({ user, children }: { user: SafeUserInfo; children: ReactNode }) {
+function FriendRow({
+  user,
+  presence,
+  children,
+}: {
+  user: SafeUserInfo;
+  presence?: PresenceInfo;
+  children: ReactNode;
+}) {
   return (
     <li className="friendRow">
       <div className="friendAvatar" aria-hidden="true">
@@ -18,6 +29,7 @@ function FriendRow({ user, children }: { user: SafeUserInfo; children: ReactNode
       <div className="friendName">
         <Link to={`/profile/${user.username}`}>{user.display}</Link>
         <span className="friendUsername">@{user.username}</span>
+        {presence && <PresenceStatus presence={presence} />}
       </div>
       <div className="friendActions">{children}</div>
     </li>
@@ -33,6 +45,7 @@ export default function Friends() {
   const [tab, setTab] = useState<Tab>("friends");
   const { info, err, handleSend, handleAccept, handleDecline, handleRevoke, handleRemove } =
     useFriends();
+  const presence = useFriendPresence(info?.friends.length ?? 0);
 
   if (!info) return err ? <p>{err}</p> : <p>Loading...</p>;
 
@@ -96,7 +109,11 @@ export default function Friends() {
         ) : (
           <ul className="friendList">
             {info.friends.map((friend) => (
-              <FriendRow key={friend.username} user={friend}>
+              <FriendRow
+                key={friend.username}
+                user={friend}
+                presence={presence.get(friend.username)}
+              >
                 <button
                   className="friendButton danger"
                   onClick={() => void handleRemove(friend.username)}

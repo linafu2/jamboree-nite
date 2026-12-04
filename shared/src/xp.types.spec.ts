@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BASE_LEVEL_XP,
   FIRST_LEVEL,
@@ -102,5 +102,46 @@ describe("levelFromXp", () => {
   it("uses the documented curve constants", () => {
     expect(BASE_LEVEL_XP).toBe(100);
     expect(LEVEL_XP_STEP).toBe(25);
+  });
+
+  it("never lowers the level when XP goes up", () => {
+    let previous = levelFromXp(0).level;
+    for (let xp = 0; xp <= 20_000; xp += 7) {
+      const { level } = levelFromXp(xp);
+      expect(level).toBeGreaterThanOrEqual(previous);
+      expect(level - previous).toBeLessThanOrEqual(1);
+      previous = level;
+    }
+  });
+
+  it("agrees with xpToReachLevel: the level is the highest one whose threshold is reached", () => {
+    for (let xp = 0; xp <= 5_000; xp += 13) {
+      const { level, xpIntoLevel } = levelFromXp(xp);
+      expect(xpToReachLevel(level)).toBeLessThanOrEqual(xp);
+      expect(xpToReachLevel(level + 1)).toBeGreaterThan(xp);
+      expect(xpToReachLevel(level) + xpIntoLevel).toBe(xp);
+    }
+  });
+
+  describe("when the square root estimate is off by a level", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("steps down from an estimate that is too high", () => {
+      const sqrt = Math.sqrt;
+      vi.spyOn(Math, "sqrt").mockImplementation((n) => sqrt(n) + 40);
+      const { level } = levelFromXp(1_000);
+      vi.restoreAllMocks();
+      expect(level).toBe(levelFromXp(1_000).level);
+    });
+
+    it("steps up from an estimate that is too low", () => {
+      const sqrt = Math.sqrt;
+      vi.spyOn(Math, "sqrt").mockImplementation((n) => sqrt(n) - 40);
+      const { level } = levelFromXp(1_000);
+      vi.restoreAllMocks();
+      expect(level).toBe(levelFromXp(1_000).level);
+    });
   });
 });

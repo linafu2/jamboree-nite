@@ -112,19 +112,6 @@ describe("GET /api/tournament/:id/games", () => {
     });
   });
 
-  it("shows a dummy game's scores, without a board", async () => {
-    const tournamentId = await hostTournament();
-    await tournamentGame(tournamentId, "jamboreeDummy");
-    const [preview] = await previews(tournamentId);
-    expect(preview).toMatchObject({
-      type: "jamboreeDummy",
-      round: 1,
-      spaces: null,
-      starSpaceIndex: null,
-    });
-    expect(preview.seats.map(({ position }) => position)).toEqual([null, null, null, null]);
-  });
-
   it("leaves out games that haven't started and games from other tournaments", async () => {
     const tournamentId = await hostTournament();
     const other = await hostTournament();
