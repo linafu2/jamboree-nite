@@ -12,9 +12,12 @@ async function signUpUser(page: Page, username: string, password: string) {
   await page.waitForURL("/");
 }
 
-/** The names of the achievements in a showcase, in the order they are shown */
-async function featured(showcase: Locator): Promise<string[]> {
-  return showcase.getByRole("listitem").locator("strong").allInnerTexts();
+/**
+ * Checks the names of the achievements in a showcase, in the order they are shown. This waits
+ * for the list, because the showcase can appear a moment before its achievements do.
+ */
+async function expectFeatured(showcase: Locator, names: string[]) {
+  await expect(showcase.getByRole("listitem").locator("strong")).toHaveText(names);
 }
 
 test.describe("The achievement showcase for a new player", () => {
@@ -79,7 +82,7 @@ test.describe("The achievement showcase for a new player", () => {
 
     const showcase = page.getByRole("region", { name: "Showcase" });
     await expect(showcase).toBeVisible();
-    expect(await featured(showcase)).toStrictEqual(["Customizer"]);
+    await expectFeatured(showcase, ["Customizer"]);
   });
 });
 
@@ -138,7 +141,7 @@ test.describe("The achievement showcase for a player who has earned some", () =>
     await picker.getByRole("checkbox", { name: "First Win" }).check();
 
     const showcase = preview.getByRole("region", { name: "Showcase" });
-    expect(await featured(showcase)).toStrictEqual(["Hot Streak", "First Win"]);
+    await expectFeatured(showcase, ["Hot Streak", "First Win"]);
     await expect(preview.getByRole("listitem").filter({ hasText: /^Showcase$/ })).toBeVisible();
   });
 
@@ -163,7 +166,7 @@ test.describe("The achievement showcase for a player who has earned some", () =>
       "First Win",
       "Hot Streak",
     ]);
-    expect(await featured(preview.getByRole("region", { name: "Showcase" }))).toStrictEqual([
+    await expectFeatured(preview.getByRole("region", { name: "Showcase" }), [
       "Social Butterfly",
       "First Win",
       "Hot Streak",
@@ -224,7 +227,7 @@ test.describe("The achievement showcase for a player who has earned some", () =>
 
     await expect(page.getByRole("button", { name: "Edit Profile" })).toBeVisible();
     const showcase = page.getByRole("region", { name: "Showcase" });
-    expect(await featured(showcase)).toStrictEqual(["Social Butterfly", "First Win"]);
+    await expectFeatured(showcase, ["Social Butterfly", "First Win"]);
     await expect(showcase.getByRole("listitem").first()).toContainText("Add 5 friends.");
     await expect(showcase.getByRole("listitem").first()).toContainText("Unlocked");
     // The full list of achievements is still there, with its progress
