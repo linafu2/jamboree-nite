@@ -258,6 +258,24 @@
     background-color: color-mix(in srgb, var(--profile-accent) 22%, var(--profile-surface));
   }
 
+  /* Reactions under a message */
+  & div.chatScroller .reactionChip,
+  & div.chatScroller .reactionAdd,
+  & div.chatScroller .reactionPicker {
+    color: var(--profile-text);
+    background-color: var(--profile-surface);
+    border-color: var(--profile-line);
+  }
+
+  /* The player's own reactions are tinted with the theme's accent, like their own messages */
+  & div.chatScroller .reactionChip.mine {
+    border-color: var(--profile-accent);
+    background-color: color-mix(in srgb, var(--profile-accent) 22%, var(--profile-surface));
+  }
+
+  & div.chatScroller .reactionPicker button:hover {
+    background-color: var(--profile-tint);
+  }
   /* ----- Tournaments and the leaderboard ----- */
 
   & .newTournament h1 {

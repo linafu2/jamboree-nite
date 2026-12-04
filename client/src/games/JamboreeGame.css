@@ -5,6 +5,8 @@
   --jamboree-blue: #287db1;
   --jamboree-red: #d75c4d;
   --jamboree-gold: #f1bd42;
+  /* How wide the player cards are when they sit beside the board on wide screens */
+  --jamboree-side: 13rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: max-content minmax(0, 1fr) max-content;
@@ -46,6 +48,30 @@
 .jamboreeGameHeader h2,
 .jamboreeGameHeader p {
   margin: 0;
+}
+
+/* One thin row: the game's name and round on the left, whose turn it is on the right */
+.jamboreeGameTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.jamboreeGameTitle .jamboreeEyebrow {
+  padding-right: 0.6rem;
+  border-right: 2px solid #b1d5bc;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+}
+
+.jamboreeGameHeader h2 {
+  font-size: 1.15rem;
+}
+
+.jamboreeGameHeader .jamboreeTurn {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.9rem;
 }
 
 .jamboreeGameHeader h2 span {
@@ -102,10 +128,12 @@
   box-sizing: border-box;
   padding: 1rem;
   overflow-y: auto;
-  background: rgb(25 59 60 / 88%);
+  background: rgb(0 0 0 / 35%);
 }
 
-.jamboreeDirectionsCard {
+/* The card is a <section>, and the profile themes give every section a see-through background
+   with a stronger selector, so `:root .jamboreeDirectionsOverlay` keeps this card solid. */
+:root .jamboreeDirectionsOverlay .jamboreeDirectionsCard {
   box-sizing: border-box;
   width: min(38rem, 100%);
   max-height: 100%;
@@ -224,9 +252,14 @@
 .jamboreeBoard {
   position: relative;
   display: grid;
+  justify-self: center;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(6, minmax(0, 1fr));
   gap: clamp(0.2rem, 0.8vw, 0.65rem);
+  box-sizing: border-box;
+  width: 100%;
+  /* Grow with the space, but stay close to the 8:6 shape so spaces don't get stretched */
+  max-width: min(100%, 76rem, calc(100cqh * 1.4));
   min-height: 0;
   padding: 0.65rem;
   overflow: hidden;
@@ -297,10 +330,13 @@
 .jamboreeDie {
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid #d99a2b;
-  border-radius: 0.4rem;
+  width: 3rem;
+  height: 3rem;
+  margin: 0.25rem;
+  border: 3px solid #d99a2b;
+  border-radius: 0.6rem;
+  box-shadow: 0 3px 0 #c4861f;
+  font-weight: 900;
   background: #fff3cc;
   color: #a56a0a;
   font-size: 1.2em;
@@ -318,13 +354,14 @@
 .jamboreeRollingDie {
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border: 2px solid #d99a2b;
-  border-radius: 0.6rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 3px solid #d99a2b;
+  border-radius: 0.8rem;
   background: #fff3cc;
+  box-shadow: 0 4px 0 #c4861f;
   color: #a56a0a;
-  font-size: 2.4rem;
+  font-size: 3.6rem;
   line-height: 1;
   animation: jamboreeDiceRoll 0.85s linear infinite;
 }
@@ -517,10 +554,19 @@
   color: white;
 }
 
+/* The star space is the most eye-catching space on the board: a gold tile with a big star */
 .jamboreeSpace.has-star {
+  border-color: #a56a0a;
+  background: radial-gradient(circle at 50% 40%, #ffe9a3, #f1bd42 60%, #d99a2b);
+  color: #6b4306;
   box-shadow:
-    0 0 0 5px #d59322,
+    0 0 0 3px #fff4cc,
+    0 0 14px 4px rgb(241 189 66 / 75%),
     0 3px 0 rgb(38 72 56 / 20%);
+}
+
+.jamboreeSpace.has-star .jamboreeSpaceMark {
+  display: none;
 }
 
 .jamboreeSpace.is-forward-option,
@@ -536,53 +582,86 @@
 }
 
 .jamboreeSpaceStar {
-  position: absolute;
-  top: -0.5rem;
-  right: -0.45rem;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 1.55rem;
-  aspect-ratio: 1;
-  border: 2px solid #fff8df;
-  border-radius: 50%;
-  background: #d99a2b;
   color: #fff;
-  font-size: 1rem;
+  font-size: clamp(1.6rem, 5cqh, 2.6rem);
   line-height: 1;
-  text-shadow: 0 1px 2px rgb(75 47 5 / 50%);
+  -webkit-text-stroke: 1px #a56a0a;
+  text-shadow: 0 2px 3px rgb(75 47 5 / 45%);
 }
 
+/* The number is small print; the color says what the space does */
 .jamboreeSpaceNumber {
   position: absolute;
-  top: 0.15rem;
-  left: 0.3rem;
-  font-size: 0.62rem;
+  top: 0.2rem;
+  left: 0.35rem;
+  font-size: 0.55rem;
   font-weight: 700;
-  opacity: 0.85;
+  opacity: 0.6;
 }
 
 .jamboreeSpaceMark {
-  font-size: 1.3rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 18%);
+  font-size: 0.85rem;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.2;
 }
 
+/* With pieces on a space, the pieces take the whole space, so the coin mark and star step back */
+.jamboreeSpace:has(.jamboreeMarkers) .jamboreeSpaceMark,
+.jamboreeSpace:has(.jamboreeMarkers) .jamboreeSpaceStar {
+  opacity: 0;
+}
+
+/* The pieces fill the space: one piece is big, and more share it in a 2x2 grid */
 .jamboreeMarkers {
   position: absolute;
-  right: 0.15rem;
-  bottom: 0.15rem;
+  inset: 0.9rem 0.35rem 0.35rem;
+  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(2, 1.45rem);
-  gap: 0.1rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  gap: 0.15rem;
+}
+
+.jamboreeMarkers:not([data-count="1"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.jamboreeMarkers .jamboreePlayerMarker,
+.jamboreeMovingMarker .jamboreePlayerMarker {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  border-width: 2px;
+  border-radius: 0.45rem;
+}
+
+/* The current player's piece is lifted and outlined in gold, so it is easy to find */
+.jamboreeMarkers .jamboreePlayerMarker.is-current {
+  position: relative;
+  z-index: 1;
+  border-color: #fff4cc;
+  box-shadow:
+    0 0 0 2px #d99a2b,
+    0 0 10px 3px rgb(241 189 66 / 85%);
 }
 
 .jamboreeMovingMarker {
   z-index: 4;
-  align-self: end;
-  justify-self: end;
-  margin: 0 0.15rem 0.15rem 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0.9rem 0.35rem 0.35rem;
   pointer-events: none;
+}
+
+.jamboreeMovingMarker .jamboreePlayerMarker {
+  height: 100%;
 }
 
 .jamboreeMovingMarker.is-moving .jamboreePlayerMarker {
@@ -749,13 +828,14 @@
   min-width: 0;
 }
 
+/* Each score is a slim chip: icon, then name over character, then coins and stars */
 .jamboreeScore {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.1rem 0.4rem;
+  gap: 0 0.45rem;
   min-width: 0;
-  padding: 0.55rem;
+  padding: 0.3rem 0.55rem;
   border: 1px solid #c8d6c6;
   border-radius: 0.65rem;
   background: #fffdf5;
@@ -768,14 +848,15 @@
 }
 
 .jamboreeScoreName {
-  grid-column: 1 / -1;
+  grid-column: 2;
   grid-row: 1;
   min-width: 0;
+  line-height: 1.2;
 }
 
 .jamboreeScore > .jamboreePlayerMarker {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1 / span 2;
 }
 
 .jamboreeScoreName strong {
@@ -787,8 +868,8 @@
 }
 
 .jamboreeScoreStats {
-  grid-column: 2;
-  grid-row: 2;
+  grid-column: 3;
+  grid-row: 1 / span 2;
 }
 
 .jamboreeScoreStats {
@@ -799,8 +880,10 @@
 }
 
 .jamboreeScoreCharacter {
-  grid-column: 1 / -1;
-  grid-row: 3;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  line-height: 1.2;
   color: #64736a;
   font-size: 0.72rem;
   overflow: hidden;
@@ -902,9 +985,7 @@
   }
 
   .jamboreeMarkers {
-    right: 0.05rem;
-    bottom: 0.05rem;
-    grid-template-columns: repeat(2, 1.2rem);
+    inset: 0.7rem 0.15rem 0.15rem;
     gap: 0.05rem;
   }
 
@@ -917,4 +998,105 @@
   .jamboreeScoreStat {
     font-size: 0.85rem;
   }
+}
+
+/* On wide screens, the player cards stack in a column on the left of the board, and the board
+   gets the bottom row's height too. The scoreboard shares the play area's grid cell. The cards
+   and the board are centered together as one group, and the cards are as tall as the board. */
+@container (min-width: 60rem) and (min-aspect-ratio: 17 / 10) {
+  .jamboreePlayArea,
+  .jamboreeScoreboard {
+    --jamboree-side-gap: 1rem;
+    /* The width the game's padding leaves for the cards, the gap, and the board */
+    --jamboree-room: calc(100cqw - 1.5rem - var(--jamboree-side) - var(--jamboree-side-gap));
+    /* The board's width: the same limits as .jamboreeBoard's max-width */
+    --jamboree-board-width: min(var(--jamboree-room), 76rem, 100cqh * 1.4);
+    /* The space left over on each side of the group */
+    --jamboree-group-offset: max(0px, (var(--jamboree-room) - var(--jamboree-board-width)) / 2);
+  }
+
+  .jamboreePlayArea {
+    padding-left: calc(
+      var(--jamboree-group-offset) + var(--jamboree-side) + var(--jamboree-side-gap)
+    );
+  }
+
+  .jamboreeBoard {
+    justify-self: start;
+  }
+
+  .jamboreeScoreboard {
+    grid-area: play;
+    z-index: 1;
+    justify-self: start;
+    align-self: stretch;
+    grid-template-columns: var(--jamboree-side);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-left: var(--jamboree-group-offset);
+  }
+
+  .jamboreeScore {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 0.15rem 0.6rem;
+    padding: 0.6rem 0.8rem;
+  }
+
+  .jamboreeScore > .jamboreePlayerMarker {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .jamboreeScoreName strong {
+    font-size: 1.05rem;
+  }
+
+  .jamboreeScoreStats {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    gap: 0.9rem;
+    margin-top: 0.2rem;
+    font-size: 0.95rem;
+  }
+
+  .jamboreeScore .jamboreeCoinIcon {
+    font-size: 1.1rem;
+  }
+}
+
+/* Between turns, the bottom of the board's center says what happened last */
+.jamboreeLastEvent {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  overflow: hidden;
+  border: 1px solid #b1d5bc;
+  border-radius: 999px;
+  background: rgb(255 253 245 / 90%);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.jamboreeLastEvent span {
+  color: #63817c;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75em;
+}
+
+/* The spaces a moving piece has passed light up behind it */
+.jamboreeTrail {
+  z-index: 3;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 45%);
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    0 0 10px 2px rgb(255 255 255 / 80%);
+  pointer-events: none;
 }

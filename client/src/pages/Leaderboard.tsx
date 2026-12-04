@@ -34,7 +34,7 @@ interface Column {
   optional?: boolean;
 }
 
-/** Columns for leaderboards ranked by wins across GameNite */
+/** Columns for leaderboards ranked by wins across JamboreeNite */
 const WIN_COLUMNS: Column[] = [
   { heading: "Wins", value: ({ wins }) => wins },
   { heading: "Played", value: ({ played }) => played, optional: true },
@@ -242,7 +242,7 @@ function LocalLeaderboard({ tournamentId }: { tournamentId: string }) {
           ? "The official standings: ranked by placement points (3 for first in a game, 2 for second, 1 for third), then stars and coins. In a bracket, players who went further come first."
           : board.started
             ? "Ranked by stars, then coins, across this tournament's games."
-            : "The tournament hasn't started yet, so contestants are ranked by their total wins across GameNite."}
+            : "The tournament hasn't started yet, so contestants are ranked by their total wins across JamboreeNite."}
       </p>
       {!board.hasResults ? (
         <p className="leaderboardEmpty">
@@ -263,7 +263,7 @@ function LocalLeaderboard({ tournamentId }: { tournamentId: string }) {
   );
 }
 
-/** Every GameNite user, ranked by total wins, a page at a time */
+/** Every JamboreeNite user, ranked by total wins, a page at a time */
 function GlobalLeaderboardView({ page, onPage }: { page: number; onPage: (page: number) => void }) {
   const { username } = useAuth();
   const [loaded, setLoaded] = useState<GlobalLeaderboard | null>(null);
@@ -300,7 +300,7 @@ function GlobalLeaderboardView({ page, onPage }: { page: number; onPage: (page: 
   return (
     <>
       <p className="smallAndGray leaderboardExplain">
-        Every GameNite player, ranked by total wins. Players with equal wins share a rank.
+        Every JamboreeNite player, ranked by total wins. Players with equal wins share a rank.
       </p>
       {board.rows.length === 0 ? (
         <p className="leaderboardEmpty">No players on this page.</p>
@@ -330,7 +330,7 @@ function GlobalLeaderboardView({ page, onPage }: { page: number; onPage: (page: 
 /**
  * A tournament's leaderboard page, at `/tournament/:tournamentId/leaderboard`.
  * It shows one leaderboard at a time, chosen with the tabs: Local (this
- * tournament's players, the default) or Global (every GameNite player). The
+ * tournament's players, the default) or Global (every JamboreeNite player). The
  * chosen tab and page are kept in the URL (`?view=global&page=2`).
  */
 export default function Leaderboard() {

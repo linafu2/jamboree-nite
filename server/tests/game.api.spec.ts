@@ -171,4 +171,15 @@ describe("GET /api/game/list", () => {
     // The game itself can still be opened
     expect((await supertest(app).get(`/api/game/${gameId}`)).status).toBe(200);
   });
+
+  it("leaves out games with unsupported legacy types", async () => {
+    const gameId = randomUUID();
+    const record = await GameRepo.get((await GameRepo.getAllKeys())[0]);
+    await GameRepo.set(gameId, { ...record, type: "jamboreeDummy" as never });
+
+    response = await supertest(app).get(`/api/game/list`);
+    expect(response.status).toBe(200);
+    const ids = (response.body as { gameId: string }[]).map((game) => game.gameId);
+    expect(ids).not.toContain(gameId);
+  });
 });

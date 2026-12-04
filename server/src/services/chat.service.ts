@@ -124,6 +124,21 @@ export async function getChatMemberIds(chatId: string): Promise<RecordId[] | nul
 }
 
 /**
+ * Checks that a message was sent in a chat, so a player can't react to a
+ * message in a chat they can't see
+ *
+ * @param chatId - The chat
+ * @param messageId - The message
+ * @throws if the chat doesn't exist or the message isn't in it
+ */
+export async function enforceMessageInChat(chatId: string, messageId: string): Promise<void> {
+  const chat = await ChatRepo.find(chatId);
+  if (!chat?.messages.includes(messageId)) {
+    throw new Error(`message ${messageId} is not in chat ${chatId}`);
+  }
+}
+
+/**
  * The tournament a chat is the live lobby chat of.
  *
  * @param chatId - Ostensible chat id

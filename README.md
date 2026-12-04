@@ -95,6 +95,28 @@ Notes for anyone deploying:
 To check a deployment, open the site and log in as `user0` / `pwd0000`. The
 profile page should show statistics, achievements and recent activity from the
 example games, and `/api/profile/user0` should return the same data as JSON.
+For the Sprint 3 features, also check that:
+
+- the profile shows a level (`user0` is level 5) and **View full collection**
+  opens the achievement collection with its filters,
+- **Edit profile** offers titles and badges the player has unlocked,
+- the Friends page and the chat list show a colored dot for each friend, and
+  the dot for `user0` is green while they are logged in on another browser,
+- changing the theme restyles the whole app, not only the profile.
+
+## Documentation by area
+
+Each workspace has its own README. Sprint 3 features are in the "Sprint 3
+features" section of each, with what they are for and how they work:
+
+| Feature                     | Client                                | Server                             | Shared                         |
+| --------------------------- | ------------------------------------- | ---------------------------------- | ------------------------------ |
+| XP and levels               | `client/README.md` (Profile overview) | `server/README.md` (XP and levels) | `xp.catalog.ts`, `xp.types.ts` |
+| Achievement collection page | Sprint 3 features                     | (uses the profile route)           | `achievement.types.ts`         |
+| Titles and badges           | Sprint 3 features                     | Sprint 3 features                  | `profile.types.ts`             |
+| Online status               | Sprint 3 features                     | Sprint 3 features                  | `presence.types.ts`            |
+| Theme across the whole app  | The theme across the whole app        | none                               | `profile.types.ts`             |
+| Deploying                   | this file                             | this file                          |                                |
 
 ## Codebase Folder Structure
 
@@ -229,14 +251,18 @@ username, whose own row comes back as `you` even when it isn't on the page).
 
 #### `/api/friend`
 
-| Endpoint   | Method | Description                                 |
-| ---------- | ------ | ------------------------------------------- |
-| `/info`    | POST   | Get the user's friends and pending requests |
-| `/request` | POST   | Send a friend request to a username         |
-| `/accept`  | POST   | Accept a received friend request            |
-| `/decline` | POST   | Decline a received friend request           |
-| `/revoke`  | POST   | Cancel a sent friend request                |
-| `/remove`  | POST   | Remove a friend                             |
+| Endpoint          | Method | Description                                                                        |
+| ----------------- | ------ | ---------------------------------------------------------------------------------- |
+| `/info`           | POST   | Get the user's friends and pending requests                                        |
+| `/request`        | POST   | Send a friend request to a username                                                |
+| `/accept`         | POST   | Accept a received friend request                                                   |
+| `/decline`        | POST   | Decline a received friend request                                                  |
+| `/revoke`         | POST   | Cancel a sent friend request                                                       |
+| `/remove`         | POST   | Remove a friend                                                                    |
+| `/chat`           | POST   | Open the direct chat with a friend                                                 |
+| `/chats`          | POST   | The user's conversations, direct and group                                         |
+| `/presence`       | POST   | Whether each friend is online, inactive or offline, and when they were last active |
+| `/chats/presence` | POST   | The same for everyone the user shares a direct or group chat with                  |
 
 #### `/api/tournament`
 
@@ -278,7 +304,10 @@ username, whose own row comes back as `you` even when it isn't on the page).
 ### Websockets
 
 The Socket.io API for event-driven communication between clients and the
-server is detailed in `shared/src/socket.types.ts`.
+server is detailed in `shared/src/socket.types.ts`. Every signed-in page sends
+`presenceActive` while the player uses it and `presenceLeave` when they log
+out, which is how the server knows who is online (see "Online status" in
+`server/README.md`).
 
 ## Data Architecture
 

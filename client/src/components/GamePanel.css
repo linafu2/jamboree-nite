@@ -66,20 +66,26 @@
   gap: 0.5rem;
   min-height: 4rem;
   padding: 0.5rem;
-  border: 2px solid #b1d5bc;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #193b3c;
+  /* The theme's colors where there is a theme, and the game's own greens where there is not */
+  border: 2px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-radius, 0.5rem);
+  background: var(--profile-surface, #fff);
+  color: var(--profile-text, #193b3c);
   text-align: left;
 }
 
 .jamboreeCharacterOption:not(:disabled):hover {
-  background: #e8f5e8;
+  background: var(--profile-tint, #e8f5e8);
 }
 
 .jamboreeCharacterOption.is-selected {
-  border-color: #267c36;
-  background: #e8f5e8;
+  border-color: var(--profile-accent, #267c36);
+  background: var(--profile-tint, #e8f5e8);
+  box-shadow: 0 0 0 2px var(--profile-accent, #267c36);
+}
+
+.jamboreeCharacterOption:disabled:not(.is-selected) {
+  opacity: 0.6;
 }
 
 .jamboreeCharacterOption:disabled {
@@ -103,4 +109,128 @@
   width: 2.5rem;
   height: 2.5rem;
   object-fit: contain;
+}
+
+.jamboreeLobby {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.jamboreeLobbyInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.5rem;
+  padding-right: 9rem; /* room for the Start Game button */
+}
+
+.jamboreeLobbyInfo p {
+  margin: 0;
+}
+
+.jamboreePill {
+  padding: 0.15rem 0.65rem;
+  border: 1px solid var(--profile-accent, #b1d5bc);
+  border-radius: 999px;
+  background: var(--gray-background);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.jamboreeSeats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jamboreeSeat {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.35rem 0.6rem;
+  border: 2px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-radius, 0.75rem);
+  background: var(--profile-surface, #fff);
+  color: var(--profile-text, inherit);
+}
+
+.jamboreeSeat.is-you {
+  border-color: var(--profile-accent, #267c36);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--profile-accent, #267c36) 25%, transparent);
+}
+
+.jamboreeSeat.is-bot {
+  background: var(--gray-background);
+}
+
+.jamboreeSeat.is-open {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.7;
+}
+
+.jamboreeSeatIcon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: 1px solid var(--profile-line, #b1d5bc);
+  border-radius: var(--profile-avatar-radius, 50%);
+  /* Character art is drawn for a light background, so the icon stays light in dark themes */
+  background: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.jamboreeSeatIcon.is-initial {
+  border-color: transparent;
+  background: var(--profile-accent, #267c36);
+  color: var(--profile-button-text, #fff);
+}
+
+.jamboreeSeatIcon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.jamboreeSeatText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.jamboreeSeatName {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jamboreeSeatTag {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--profile-accent, #267c36);
+  color: var(--profile-button-text, #fff);
+  font-size: 0.7rem;
+}
+
+.jamboreeSeatText small {
+  overflow: hidden;
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
