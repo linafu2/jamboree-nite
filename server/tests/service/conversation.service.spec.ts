@@ -8,6 +8,8 @@ import {
   markChatRead,
 } from "../../src/services/conversation.service.ts";
 import { createMessage } from "../../src/services/message.service.ts";
+import { friendKey } from "../../src/services/friend.service.ts";
+import { ChatRepo, ConversationRepo } from "../../src/repository.ts";
 import { resetEverythingToDefaults } from "../../src/initRepository.ts";
 
 /** Looks up a seeded user */
@@ -63,6 +65,36 @@ describe("createPrivateChat", () => {
     const withUser1 = await openChat("user0", "user1");
     const withUser2 = await openChat("user0", "user2");
     expect(withUser2).not.toBe(withUser1);
+  });
+});
+
+describe("createPrivateChat, for chats made by older versions", () => {
+  it("should fill in what an old chat does not know about its conversation", async () => {
+    const chatId = await openChat("user0", "user1");
+    const chat = await ChatRepo.get(chatId);
+    await ChatRepo.set(chatId, { messages: chat.messages, createdAt: chat.createdAt });
+
+    await expect(openChat("user0", "user1")).resolves.toBe(chatId);
+    const key = friendKey((await user("user0")).userId, (await user("user1")).userId);
+    expect(await ChatRepo.get(chatId)).toMatchObject({
+      kind: "direct",
+      conversationId: key,
+      members: (await ConversationRepo.get(key)).members,
+    });
+  });
+
+  it("should start a new chat when the conversation's chat is gone", async () => {
+    const oldChatId = await openChat("user0", "user1");
+    const sender = await user("user0");
+    await sendMessage("user0", oldChatId, "lost");
+    await ChatRepo.delete(oldChatId);
+
+    const chatId = await openChat("user0", "user1");
+    expect(chatId).not.toBe(oldChatId);
+    const key = friendKey(sender.userId, (await user("user1")).userId);
+    // The conversation now points at the new chat, and nothing has been read in it yet
+    expect(await ConversationRepo.get(key)).toMatchObject({ chat: chatId, readCounts: {} });
+    expect(await ChatRepo.get(chatId)).toMatchObject({ kind: "direct", conversationId: key });
   });
 });
 
@@ -188,6 +220,18 @@ describe("markChatRead", () => {
 
   it("should do nothing for a chat that does not exist", async () => {
     await expect(markChatRead("not-a-chat", (await user("user0")).userId)).resolves.toBeNull();
+  });
+
+  it("should find the conversation of an old chat that does not name it, and name it", async () => {
+    const chatId = await openChat("user0", "user1");
+    await sendMessage("user0", chatId, "hi");
+    const chat = await ChatRepo.get(chatId);
+    await ChatRepo.set(chatId, { messages: chat.messages, createdAt: chat.createdAt });
+
+    await expect(markChatRead(chatId, (await user("user1")).userId)).resolves.toBe(1);
+    const key = friendKey((await user("user0")).userId, (await user("user1")).userId);
+    expect(await ChatRepo.get(chatId)).toMatchObject({ kind: "direct", conversationId: key });
+    expect(await summary("user1", chatId)).toMatchObject({ unread: 0 });
   });
 });
 
