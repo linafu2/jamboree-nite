@@ -53,6 +53,15 @@ export interface ChatNewMessagePayload {
 }
 
 /**
+ * Relevant information for informing the client that a message in a chat
+ * changed, such as when someone reacts to it
+ */
+export interface ChatMessageUpdatedPayload {
+  chatId: string;
+  message: MessageInfo;
+}
+
+/**
  * Sent to a chat's members when one of them reads it.
  */
 export interface ChatReadUpdatePayload {

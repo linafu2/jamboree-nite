@@ -1,16 +1,17 @@
-import { withAuth, zNewMessageRequest } from "@gamenite/shared";
+import { withAuth, zNewMessageRequest, zReactionRequest } from "@gamenite/shared";
 import { type SocketAPI } from "../types.ts";
 import { z } from "zod";
 import {
   addMessageToChat,
   enforceChatAccess,
+  enforceMessageInChat,
   forceChatById,
   getChatMemberIds,
   getChatTournamentId,
 } from "../services/chat.service.ts";
 import { screenTournamentMessage } from "../services/tournamentChat.service.ts";
 import { populateSafeUserInfo } from "../services/user.service.ts";
-import { createMessage } from "../services/message.service.ts";
+import { createMessage, toggleReaction } from "../services/message.service.ts";
 import { logSocketError } from "./socket.controller.ts";
 import { enforceAuth } from "../services/auth.service.ts";
 import { markChatRead } from "../services/conversation.service.ts";
@@ -132,6 +133,26 @@ export const socketChatRead: SocketAPI = (socket, io) => async (body) => {
 
     io.to(`user:${user.userId}`).emit("conversationUpdated", { chatId }); // update unread count
     io.to(chatId).emit("chatReadUpdate", { chatId, username: user.username, readCount });
+  } catch (err) {
+    logSocketError(socket, err);
+  }
+};
+
+/**
+ * Handle a socket request to add or remove the user's reaction on a message,
+ * and send the updated message to everyone viewing the chat.
+ */
+export const socketReact: SocketAPI = (socket, io) => async (body) => {
+  try {
+    const {
+      auth,
+      payload: { chatId, messageId, emoji },
+    } = withAuth(zReactionRequest).parse(body);
+    const user = await enforceAuth(auth);
+    await enforceChatAccess(chatId, user);
+    await enforceMessageInChat(chatId, messageId);
+    const message = await toggleReaction(messageId, user.userId, emoji);
+    io.to(chatId).emit("chatMessageUpdated", { chatId, message });
   } catch (err) {
     logSocketError(socket, err);
   }

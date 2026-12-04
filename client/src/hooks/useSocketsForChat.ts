@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import useLoginContext from "./useLoginContext.ts";
-import type { ChatInfo, ChatNewMessagePayload, ChatUserJoinedPayload } from "@gamenite/shared";
+import type {
+  ChatInfo,
+  ChatMessageUpdatedPayload,
+  ChatNewMessagePayload,
+  ChatUserJoinedPayload,
+  ReactionEmoji,
+} from "@gamenite/shared";
 import type { ChatMessage } from "../util/types.ts";
 import useAuth from "./useAuth.ts";
 
@@ -10,6 +16,7 @@ import useAuth from "./useAuth.ts";
  * @returns an object containing
  * - `messages`: The current list of messages in the chat.
  * - `handleMessageCreation`: Sends a new message to the chat
+ * - `handleReaction`: Adds or removes the user's reaction on a message
  */
 
 export default function useSocketsForChat(chatId: string, showJoins = true) {
@@ -41,6 +48,7 @@ export default function useSocketsForChat(chatId: string, showJoins = true) {
           : chat.messages,
       );
       socket.on("chatNewMessage", handleNewMessage);
+      socket.on("chatMessageUpdated", handleMessageUpdated);
       if (showJoins) socket.on("chatUserJoined", handleUserJoined);
     };
 
@@ -51,6 +59,17 @@ export default function useSocketsForChat(chatId: string, showJoins = true) {
           return [...oldMessages, payload.message];
         });
       }
+    };
+
+    // A message changed (such as a new reaction), so swap in the new version
+    const handleMessageUpdated = (payload: ChatMessageUpdatedPayload) => {
+      if (payload.chatId !== chatId) return;
+      setMessages((oldMessages) => {
+        if (!oldMessages) return null;
+        return oldMessages.map((message) =>
+          message.messageId === payload.message.messageId ? payload.message : message,
+        );
+      });
     };
 
     const handleUserJoined = (payload: ChatUserJoinedPayload) => {
@@ -76,6 +95,7 @@ export default function useSocketsForChat(chatId: string, showJoins = true) {
 
     return () => {
       socket.off("chatNewMessage", handleNewMessage);
+      socket.off("chatMessageUpdated", handleMessageUpdated);
       socket.off("chatUserJoined", handleUserJoined);
       socket.off("chatJoined", handleChatJoined);
 
@@ -92,5 +112,9 @@ export default function useSocketsForChat(chatId: string, showJoins = true) {
     socket.emit("chatSendMessage", { auth, payload: { chatId, text } });
   }
 
-  return { messages, handleMessageCreation };
+  function handleReaction(messageId: string, emoji: ReactionEmoji) {
+    socket.emit("chatReact", { auth, payload: { chatId, messageId, emoji } });
+  }
+
+  return { messages, handleMessageCreation, handleReaction };
 }

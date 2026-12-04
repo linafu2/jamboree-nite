@@ -21,11 +21,15 @@ export default function ChatPanel({
   friendReadCount,
   readOnlyNotice,
 }: ChatProps) {
-  const { messages, handleMessageCreation } = useSocketsForChat(chatId, showJoins);
+  const { messages, handleMessageCreation, handleReaction } = useSocketsForChat(chatId, showJoins);
   return (
     messages && (
       <div className="chatContainer">
-        <MessageList messages={messages} friendReadCount={friendReadCount} />
+        <MessageList
+          messages={messages}
+          friendReadCount={friendReadCount}
+          onReact={handleReaction}
+        />
         {readOnlyNotice ?? <MessageCreation handleMessageCreation={handleMessageCreation} />}
       </div>
     )
