@@ -14,6 +14,8 @@ import type { SafeUserInfo } from "./user.types.ts";
  * - `tournamentReplacementElected`: a host elected you to take someone's spot
  * - `tournamentReplacedByBot`: an AI bot took your spot, so you left
  * - `tournamentMuted`: a host muted you in a tournament's chat
+ * - `tournamentGameReady`: a round of a tournament you're playing in has
+ *   started, and your board game for it is ready
  */
 export type NotificationKind =
   | "tournamentInvite"
@@ -25,7 +27,8 @@ export type NotificationKind =
   | "tournamentReplaced"
   | "tournamentReplacementElected"
   | "tournamentReplacedByBot"
-  | "tournamentMuted";
+  | "tournamentMuted"
+  | "tournamentGameReady";
 
 /**
  * Represents a notification as exposed to the client.
@@ -35,8 +38,8 @@ export type NotificationKind =
  * - `tournamentId`: the tournament it is about
  * - `tournamentName`: that tournament's name, or "a tournament" if it was deleted
  * - `inviteId`: for an invite, the invite that was sent
- * - `link`: the app route to open: the chat an invite was sent in, or the
- *   tournament's lobby
+ * - `link`: the app route to open: the chat an invite was sent in, the board
+ *   game that is ready, or the tournament's lobby
  * - `createdAt`: when the notification was made
  */
 export interface NotificationInfo {

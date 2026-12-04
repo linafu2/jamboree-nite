@@ -87,7 +87,7 @@ function organizersOf(tournament: TournamentRecord): string[] {
 async function notify(
   senderId: string,
   userIds: string[],
-  kind: Exclude<NotificationKind, "tournamentInvite">,
+  kind: Exclude<NotificationKind, "tournamentInvite" | "tournamentGameReady">,
   tournamentId: string,
   now: Date,
 ) {

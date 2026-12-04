@@ -1,6 +1,8 @@
 import { api } from "./api.ts";
 import type {
+  AwardCeremony,
   ErrorMsg,
+  ProfileTournamentBadge,
   TournamentChatInfo,
   TournamentCreatePayload,
   TournamentGamePreview,
@@ -286,6 +288,55 @@ export const decideTournamentParticipant = (
   tournamentId: string,
   decision: TournamentParticipantDecision,
 ) => postLobby("participant", auth, tournamentId, decision);
+
+/** As the host or cohost, starts the tournament's rounds, once its lineup is final */
+export const startTournamentSchedule = (auth: UserAuth, tournamentId: string) =>
+  postLobby("schedule/start", auth, tournamentId);
+
+/** As the host or cohost, completes a round once all its games have results */
+export const completeTournamentRound = (auth: UserAuth, tournamentId: string, round: number) =>
+  postLobby("schedule/complete-round", auth, tournamentId, { round });
+
+/** As the host or cohost, ends a game that won't finish, with the score it has */
+export const abandonTournamentGame = (
+  auth: UserAuth,
+  tournamentId: string,
+  round: number,
+  game: number,
+) => postLobby("schedule/abandon", auth, tournamentId, { round, game });
+
+/**
+ * Sends a GET request for a finished tournament's award ceremony
+ *
+ * @param tournamentId - The tournament
+ * @returns the ceremony
+ * @throws if the tournament doesn't exist or hasn't finished
+ */
+export const getAwardCeremony = async (tournamentId: string): Promise<AwardCeremony> => {
+  const res = await api.get<AwardCeremony | ErrorMsg>(
+    `${TOURNAMENT_API_URL}/${tournamentId}/ceremony`,
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return { ...res.data, date: new Date(res.data.date) };
+};
+
+/**
+ * Sends a GET request for every tournament badge a player has earned
+ *
+ * @param username - The player
+ * @returns their badges, newest tournament first
+ */
+export const getProfileTournamentBadges = async (
+  username: string,
+): Promise<ProfileTournamentBadge[]> => {
+  const res = await api.get<ProfileTournamentBadge[] | ErrorMsg>(
+    `/api/user/${encodeURIComponent(username)}/tournament-badges`,
+    { validateStatus: (status) => status < 500 },
+  );
+  if ("error" in res.data) throw new Error(res.data.error);
+  return res.data.map((badge) => ({ ...badge, date: new Date(badge.date) }));
+};
 
 /**
  * Sends a POST request to check whether the user has an invite link they

@@ -402,7 +402,8 @@ export type NotificationRecord = {
       inviteId: RecordId; // References TournamentInvite records
       chat: { kind: "direct" } | { kind: "group"; chatId: RecordId };
     }
-  | { kind: Exclude<NotificationKind, "tournamentInvite"> }
+  | { kind: "tournamentGameReady"; gameId: RecordId } // References Game records
+  | { kind: Exclude<NotificationKind, "tournamentInvite" | "tournamentGameReady"> }
 );
 
 /**

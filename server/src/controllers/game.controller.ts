@@ -44,18 +44,25 @@ import {
   sendGameViewUpdates,
   sendTournamentGameUpdate,
   sendTournamentLeaderboardUpdate,
+  sendTournamentUpdate,
 } from "../realtime.ts";
+import { recordFinishedTournamentGame } from "../services/tournamentRound.service.ts";
 
 /**
  * If a game is part of a tournament, sends its new preview and the
- * tournament's new leaderboard to the tournament's live lobby. A failure here
- * never fails the move that changed the game.
+ * tournament's new leaderboard to the tournament's live lobby, and once the
+ * game has finished, records its result in the tournament's schedule (which
+ * may complete the round and start the next one). A failure here never fails
+ * the move that changed the game.
  */
 async function updateTournamentPreview(gameId: string) {
   try {
     const update = await getTournamentGameUpdate(gameId);
     if (!update) return;
     sendTournamentGameUpdate(update.tournamentId, update.game);
+    // A game that just finished has its result recorded, which may move the tournament on
+    const tournament = await recordFinishedTournamentGame(gameId, new Date());
+    if (tournament) sendTournamentUpdate(tournament);
     sendTournamentLeaderboardUpdate(await getTournamentLeaderboard(update.tournamentId));
   } catch (err) {
     // eslint-disable-next-line no-console

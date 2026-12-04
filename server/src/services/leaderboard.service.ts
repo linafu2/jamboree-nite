@@ -198,7 +198,9 @@ export async function getTournamentFullLeaderboard(
 ): Promise<TournamentFullLeaderboard | null> {
   const tournament = await TournamentRepo.find(tournamentId);
   if (!tournament) return null;
-  const started = new Date(tournament.date).getTime() <= now.getTime();
+  // A schedule can start once the lineup locks, a little before the start time
+  const started =
+    tournament.schedule !== undefined || new Date(tournament.date).getTime() <= now.getTime();
   const summaries = await loadPlayerSummaries();
   const contestants = await Promise.all(
     tournament.participants
@@ -226,6 +228,7 @@ export async function getTournamentFullLeaderboard(
       coins: standing.coins,
       minigamesWon: standing.minigamesWon,
       gamesPlayed: standing.gamesPlayed,
+      ...(standing.points !== undefined ? { points: standing.points } : {}),
     });
     const played = standings.map((standing) => {
       const base = standing.user ? contestantRow(standing.user.username) : null;
@@ -241,14 +244,19 @@ export async function getTournamentFullLeaderboard(
           ? [{ ...row, tournament: { stars: 0, coins: 0, minigamesWon: 0, gamesPlayed: 0 } }]
           : [];
       });
-    rows = hasResults ? rankRows([...played, ...waiting], byStars) : [];
+    if (tournament.schedule) {
+      // The official standings: every contestant is in them, already ranked
+      rows = played.map((row, index) => ({ ...row, rank: standings[index].rank }));
+    } else {
+      rows = hasResults ? rankRows([...played, ...waiting], byStars) : [];
+    }
   }
 
   return {
     tournamentId,
     tournamentName: tournament.tournamentName,
     started,
-    metric: started ? "stars" : "wins",
+    metric: !started ? "wins" : tournament.schedule ? "points" : "stars",
     hasResults,
     rows,
     you: rows.find(({ user }) => viewer !== undefined && user?.username === viewer) ?? null,

@@ -23,7 +23,7 @@ import {
   type SeatScore,
   withGameResult,
 } from "../../src/services/tournamentFormat.ts";
-import { fillActiveRoundGames } from "../../src/services/tournamentRound.service.ts";
+import { catchUpTournaments } from "../../src/services/tournamentRound.service.ts";
 import {
   TOURNAMENT_GAME_START_MS,
   tournamentGameId,
@@ -300,7 +300,7 @@ describe("withRoundGames", () => {
   });
 });
 
-describe("fillActiveRoundGames", () => {
+describe("catchUpTournaments", () => {
   it("makes the games an active round was left without, once", async () => {
     // Saving the tournament looks its players up, so they're real users
     const ids = await Promise.all(
@@ -310,16 +310,13 @@ describe("fillActiveRoundGames", () => {
     const schedule = newSchedule("roundRobin", [...ids, null, null]);
     const tournamentId = await storeTournament(schedule, host);
     // Two checks at once still make one game per scheduled game
-    const [first, second] = await Promise.all([
-      fillActiveRoundGames(NOW),
-      fillActiveRoundGames(NOW),
-    ]);
+    const [first, second] = await Promise.all([catchUpTournaments(NOW), catchUpTournaments(NOW)]);
     expect(first + second).toBe(1);
     const saved = (await TournamentRepo.get(tournamentId)).schedule!;
     await expectRoundGames(tournamentId, saved, 1, host);
     const made = [...(await allGames()).values()].filter((g) => g.tournamentId === tournamentId);
     expect(made).toHaveLength(saved.rounds[0].games.length);
-    expect(await fillActiveRoundGames(NOW)).toBe(0);
+    expect(await catchUpTournaments(NOW)).toBe(0);
   });
 });
 
@@ -529,14 +526,14 @@ describe("startDueTournamentGames", () => {
 describe("The game controller, for a tournament's games", () => {
   const later = new Date(NOW.getTime() + TOURNAMENT_GAME_START_MS);
 
-  /** A tournament round with one game, seating user2 and user3 (and bots) */
+  /** A tournament round with one game, seating user2 and user3 (and bots), hosted by user0 */
   async function tournamentGame() {
-    const seated = await Promise.all(
-      ["user2", "user3"].map(async (name) => (await getUserByUsername(name))!.userId),
+    const [host, ...seated] = await Promise.all(
+      ["user0", "user2", "user3"].map(async (name) => (await getUserByUsername(name))!.userId),
     );
     const schedule = newSchedule("bracket", [...seated, null, null]);
-    const tournamentId = await storeTournament(schedule);
-    const linked = await withActiveRoundGames(tournamentId, SETTINGS, schedule, NOW);
+    const tournamentId = await storeTournament(schedule, host);
+    const linked = await withActiveRoundGames(tournamentId, { ...SETTINGS, host }, schedule, NOW);
     await TournamentRepo.set(tournamentId, {
       ...(await TournamentRepo.get(tournamentId)),
       schedule: linked,
@@ -579,6 +576,13 @@ describe("The game controller, for a tournament's games", () => {
 
     expect(await startDueTournamentGamesAndNotify(later)).toBe(2);
     expect((await GameRepo.get(emptyGame)).done).toBe(true);
+    // Its result is recorded, which finishes its one-game tournament
+    const emptyTournament = (await GameRepo.get(emptyGame)).tournamentId!;
+    expect((await TournamentRepo.get(emptyTournament)).schedule?.completedAt).toBeDefined();
+    expect(sent).toContainEqual({
+      room: `tournament:${emptyTournament}`,
+      event: "tournamentUpdated",
+    });
     expect(sent.filter(({ room }) => room.startsWith(emptyGame))).toEqual([]);
     expect(sent).toContainEqual({ room: gameId, event: "gameStateUpdated" });
     expect(sent).toContainEqual({ room: `${gameId}-${seated[0]}`, event: "gameStateUpdated" });

@@ -1,3 +1,4 @@
+import type { TournamentInfo } from "@gamenite/shared";
 import { useNavigate } from "react-router-dom";
 import { isTournamentFinished } from "../hooks/useAwardCeremony.ts";
 
@@ -5,18 +6,12 @@ import { isTournamentFinished } from "../hooks/useAwardCeremony.ts";
  * The View Award Ceremony button, for a tournament that has finished. Shows
  * nothing for a tournament that hasn't.
  *
- * @param tournamentId - The tournament
- * @param tournamentName - The tournament's name, for the button's label
+ * @param tournament - The tournament
  */
-export default function AwardCeremonyLink({
-  tournamentId,
-  tournamentName,
-}: {
-  tournamentId: string;
-  tournamentName: string;
-}) {
+export default function AwardCeremonyLink({ tournament }: { tournament: TournamentInfo }) {
   const navigate = useNavigate();
-  if (!isTournamentFinished(tournamentId)) return null;
+  const { tournamentId, tournamentName } = tournament;
+  if (!isTournamentFinished(tournament)) return null;
   return (
     <button
       type="button"

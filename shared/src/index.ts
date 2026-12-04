@@ -11,6 +11,7 @@ export * from "./appearance.catalog.ts";
 export * from "./achievement.types.ts";
 export * from "./activity.types.ts";
 export * from "./auth.types.ts";
+export * from "./awardCeremony.types.ts";
 export * from "./chat.types.ts";
 export * from "./comment.types.ts";
 export * from "./game.types.ts";

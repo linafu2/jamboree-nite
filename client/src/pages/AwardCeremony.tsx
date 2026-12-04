@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import useAwardCeremony from "../hooks/useAwardCeremony.ts";
 import useLoginContext from "../hooks/useLoginContext.ts";
-import { MOCK_CEREMONY_TOURNAMENT_ID } from "../mocks/awardCeremonyMock.ts";
 import {
   type AwardCeremony as Ceremony,
   type CeremonyBadge,
@@ -199,19 +198,17 @@ export default function AwardCeremony() {
   const ceremony = useAwardCeremony(tournamentId!);
   const [animating, setAnimating] = useState(() => !prefersReducedMotion());
 
+  // The animation's time starts once the ceremony is on the page, not while it loads
+  const loaded = !("message" in ceremony);
   useEffect(() => {
-    if (!animating) return;
+    if (!animating || !loaded) return;
     const timer = setTimeout(() => setAnimating(false), CEREMONY_ANIMATION_MS);
     return () => clearTimeout(timer);
-  }, [animating]);
+  }, [animating, loaded]);
 
   const backLink = (
     <p>
-      {tournamentId !== MOCK_CEREMONY_TOURNAMENT_ID && (
-        <>
-          <NavLink to={`/tournament/${tournamentId}/live`}>Back to the live lobby</NavLink> ·{" "}
-        </>
-      )}
+      <NavLink to={`/tournament/${tournamentId}/live`}>Back to the live lobby</NavLink> ·{" "}
       <NavLink to="/tournaments">All tournaments</NavLink>
     </p>
   );

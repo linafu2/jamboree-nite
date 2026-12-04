@@ -227,3 +227,21 @@
 .roundOutcome.is-winner {
   color: #7a5a00;
 }
+
+/* A game's link to its board game, and an organizer's Abandon */
+.roundGameActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.roundGameLink {
+  font-weight: 600;
+}
+
+.roundAbandon {
+  color: #8a1c1c;
+}

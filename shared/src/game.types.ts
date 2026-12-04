@@ -17,6 +17,8 @@ import {
  * - `createdAt`: when the game was created
  * - `createdBy`: username of the person who created the game
  * - `minPlayers`: the minimum number of players required to start the game
+ * - `tournamentId`: for a game a tournament made for one of its rounds, the
+ *   tournament (any of its seated players can start it)
  */
 export interface GameInfo {
   gameId: string;
@@ -29,6 +31,7 @@ export interface GameInfo {
   minPlayers: number;
   maxPlayers: number | null;
   boardGameLobby?: BoardGameLobbyConfig;
+  tournamentId?: string;
 }
 
 /**

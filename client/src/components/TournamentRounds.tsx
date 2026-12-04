@@ -1,6 +1,18 @@
 import "./TournamentRounds.css";
 import { useState } from "react";
-import type { TournamentGamePreview, TournamentScheduleInfo } from "@gamenite/shared";
+import { NavLink } from "react-router-dom";
+import type {
+  TournamentGamePreview,
+  TournamentInfo,
+  TournamentScheduleInfo,
+} from "@gamenite/shared";
+import ConfirmDialog from "./ConfirmDialog.tsx";
+import useAuth from "../hooks/useAuth.ts";
+import {
+  abandonTournamentGame,
+  completeTournamentRound,
+  startTournamentSchedule,
+} from "../services/tournamentService.ts";
 import {
   type GamePlace,
   placeName,
@@ -104,8 +116,16 @@ function Position({ position }: { position: RoundPosition }) {
   );
 }
 
-/** One game's card, with its positions */
-function GameCard({ game, live }: { game: RoundGame; live: TournamentGamePreview | undefined }) {
+/** One game's card, with its positions, a link to its board game, and (for organizers) Abandon */
+function GameCard({
+  game,
+  live,
+  onAbandon,
+}: {
+  game: RoundGame;
+  live: TournamentGamePreview | undefined;
+  onAbandon: ((game: RoundGame) => void) | null;
+}) {
   const headingId = `${roundElementId(game.place.round, game.place.game)}-heading`;
   const yours = game.positions.some((p) => "isYou" in p && p.isYou);
   const status =
@@ -127,6 +147,29 @@ function GameCard({ game, live }: { game: RoundGame; live: TournamentGamePreview
           <Position key={index} position={position} />
         ))}
       </ol>
+      {(game.gameId || (onAbandon && game.status === "playing")) && (
+        <div className="roundGameActions">
+          {game.gameId && (
+            <NavLink
+              className="roundGameLink"
+              to={`/game/${game.gameId}`}
+              aria-label={`${yours && game.status !== "finished" ? "Play your game" : "Watch"}: ${placeName(game.place)}`}
+            >
+              {yours && game.status !== "finished" ? "Play your game" : "Watch game"}
+            </NavLink>
+          )}
+          {onAbandon && game.status === "playing" && (
+            <button
+              type="button"
+              className="roundsLink roundAbandon"
+              aria-label={`Abandon ${placeName(game.place)}`}
+              onClick={() => onAbandon(game)}
+            >
+              Abandon
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -142,20 +185,48 @@ function GameCard({ game, live }: { game: RoundGame; live: TournamentGamePreview
  * [Next] takes the user to the round being played, and to their own game in
  * it if they're playing.
  *
+ * Each game links to its board game. The tournament's host and cohost can
+ * also start the tournament, abandon a game that won't finish, and complete a
+ * round once every game in it has a result.
+ *
  * @param schedule - The tournament's schedule, or null if it hasn't started
  * @param username - The current user
  * @param games - The live previews of the tournament's board games
+ * @param organizer - For the host or cohost: the tournament, and what to do
+ *   with it once one of their actions changes it; null for anyone else
  */
 export default function TournamentRounds({
   schedule,
   username,
   games,
+  organizer = null,
 }: {
   schedule: TournamentScheduleInfo | null;
   username: string;
   games: TournamentGamePreview[];
+  organizer?: { tournamentId: string; onUpdate: (tournament: TournamentInfo) => void } | null;
 }) {
+  const auth = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [abandoning, setAbandoning] = useState<RoundGame | null>(null);
+
+  /** Runs one of an organizer's actions, showing any error it gives */
+  const act = (action: () => Promise<TournamentInfo>) => {
+    if (!organizer) return;
+    setBusy(true);
+    setError(null);
+    action()
+      .then(organizer.onUpdate)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setBusy(false));
+  };
+  const errorMessage = error && (
+    <p className="error-message" role="alert">
+      {error}
+    </p>
+  );
 
   if (!schedule) {
     return (
@@ -164,10 +235,23 @@ export default function TournamentRounds({
           <button type="button" className="narrow" disabled aria-describedby="rounds-not-started">
             Next
           </button>
+          {organizer && (
+            <button
+              type="button"
+              className="primary narrow"
+              disabled={busy}
+              onClick={() => act(() => startTournamentSchedule(auth, organizer.tournamentId))}
+            >
+              Start tournament
+            </button>
+          )}
           <p id="rounds-not-started" className="smallAndGray">
-            Rounds begin when the tournament starts.
+            {organizer
+              ? "Rounds begin when you start the tournament. Starting it makes the first round's board games."
+              : "Rounds begin when the host starts the tournament."}
           </p>
         </div>
+        {errorMessage}
       </div>
     );
   }
@@ -213,6 +297,14 @@ export default function TournamentRounds({
 
   const eliminatedGame: GamePlace | null = view.eliminatedIn;
   const entrants = schedule.progression?.bracketEntrantCount;
+  const yourGameId = view.yourGame
+    ? (schedule.rounds.find(({ round }) => round === view.yourGame!.round)?.games[
+        view.yourGame.game
+      ]?.gameId ?? null)
+    : null;
+  // A round whose games all have results, which an organizer can complete
+  const current = schedule.rounds.find(({ status }) => status === "active");
+  const completable = current?.games.every(({ result }) => result !== undefined) ?? false;
 
   return (
     <div className="tournamentRounds">
@@ -231,10 +323,31 @@ export default function TournamentRounds({
         >
           Next
         </button>
+        {organizer && current && completable && (
+          <button
+            type="button"
+            className="primary narrow"
+            disabled={busy}
+            onClick={() =>
+              act(() => completeTournamentRound(auth, organizer.tournamentId, current.round))
+            }
+          >
+            Complete round {current.round}
+          </button>
+        )}
         <p className="smallAndGray">{formatSummary(schedule)}</p>
       </div>
+      {errorMessage}
       <p className="roundsNotice" role="status">
         {notice}
+        {notice && view.yourGame && yourGameId && (
+          <>
+            {" "}
+            <NavLink className="roundsLink" to={`/game/${yourGameId}`}>
+              Open your game
+            </NavLink>
+          </>
+        )}
         {notice && eliminatedGame && (
           <>
             {" "}
@@ -279,12 +392,37 @@ export default function TournamentRounds({
                   key={game.place.game}
                   game={game}
                   live={game.gameId ? liveGames.get(game.gameId) : undefined}
+                  onAbandon={organizer && !busy ? setAbandoning : null}
                 />
               ))}
             </section>
           );
         })}
       </div>
+      {organizer && (
+        <ConfirmDialog
+          open={abandoning !== null}
+          message={
+            abandoning
+              ? `Abandon ${placeName(abandoning.place)}? It ends now, with the score it has.`
+              : ""
+          }
+          confirmLabel="Abandon game"
+          onConfirm={() => {
+            const game = abandoning!;
+            setAbandoning(null);
+            act(() =>
+              abandonTournamentGame(
+                auth,
+                organizer.tournamentId,
+                game.place.round,
+                game.place.game,
+              ),
+            );
+          }}
+          onCancel={() => setAbandoning(null)}
+        />
+      )}
     </div>
   );
 }

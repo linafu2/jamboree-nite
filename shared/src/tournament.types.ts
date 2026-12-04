@@ -550,8 +550,12 @@ export interface TournamentGamePreview {
  *   each game is its own bot, numbered in game and seat order)
  * - `stars`, `coins`, `minigamesWon`: totals across every game they played
  * - `gamesPlayed`: how many of the tournament's games they played in
- * - `rank`: 1-based place overall: more stars first, then more coins; players
- *   with equal stars and coins share a rank
+ * - `rank`: 1-based place overall. Once the tournament's schedule has
+ *   started, this is its official standing (see `TournamentFormatStanding`:
+ *   placement points, then stars and coins); before that, more stars first,
+ *   then more coins, with equal players sharing a rank
+ * - `points`: once the schedule has started, the placement points earned
+ *   (bots are then each a contestant, "Bot N" in slot order)
  */
 export interface TournamentStanding {
   user: SafeUserInfo | null;
@@ -561,6 +565,7 @@ export interface TournamentStanding {
   minigamesWon: number;
   gamesPlayed: number;
   rank: number;
+  points?: number;
 }
 
 /**

@@ -78,6 +78,7 @@ app.use(
         .get("/:id/games", tournament.getGames)
         .get("/:id/leaderboard", tournament.getLeaderboard)
         .get("/:id/schedule", tournament.getSchedule)
+        .get("/:id/ceremony", tournament.getCeremony)
         .get("/:id/leaderboard/full", leaderboard.getTournament)
         .post("/:id/edit", tournament.postByIdEdit)
         .post("/:id/chat", tournament.postChat)
@@ -107,7 +108,8 @@ app.use(
         .post("/login", user.postLogin)
         .post("/signup", user.postSignup)
         .post("/:username", user.postByUsername)
-        .get("/:username", user.getByUsername),
+        .get("/:username", user.getByUsername)
+        .get("/:username/tournament-badges", user.getTournamentBadges),
     )
     .use(
       "/friend",

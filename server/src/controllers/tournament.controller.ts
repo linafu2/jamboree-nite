@@ -1,4 +1,5 @@
 import {
+  type AwardCeremony,
   type TournamentChatInfo,
   type TournamentGamePreview,
   type TournamentInfo,
@@ -47,6 +48,7 @@ import {
   requestToLeave,
 } from "../services/tournamentLeave.service.ts";
 import { serializeTournament } from "../services/tournamentQueue.ts";
+import { getAwardCeremony } from "../services/awardCeremony.service.ts";
 import { getTournamentChat, setTournamentChatMute } from "../services/tournamentChat.service.ts";
 import {
   abandonScheduledGame,
@@ -71,6 +73,7 @@ import {
 import {
   sendNotifications,
   sendTournamentChatUpdate,
+  sendTournamentLeaderboardUpdate,
   sendTournamentUpdate,
   tournamentRoom,
 } from "../realtime.ts";
@@ -437,17 +440,9 @@ export const postByIdParticipant: RestAPI<TournamentInfo, { id: string }> = asyn
   // The decision is already saved, so a problem notifying the player is only logged
   try {
     const { playerId, notify } = decided;
-    if (notify !== "tournamentInvite") {
-      sendNotifications([
-        await createTournamentNotification(
-          user.userId,
-          playerId,
-          notify,
-          req.params.id,
-          new Date(),
-        ),
-      ]);
-    }
+    sendNotifications([
+      await createTournamentNotification(user.userId, playerId, notify, req.params.id, new Date()),
+    ]);
   } catch (error) {
     // eslint-disable-next-line no-console
     console.log(`ERR! couldn't send lobby notification: ${String(error)}`);
@@ -562,6 +557,8 @@ function scheduleAction<P extends z.ZodType>(
         action(user, req.params.id, (body.data as { payload: z.infer<P> }).payload, new Date()),
       );
       sendTournamentUpdate(tournament);
+      // Results change the official standings, and so the leaderboard
+      sendTournamentLeaderboardUpdate(await getTournamentLeaderboard(req.params.id));
       res.send(tournament);
     } catch (error) {
       sendLobbyError(res, error);
@@ -716,6 +713,19 @@ export const getSchedule: RestAPI<TournamentScheduleInfo, { id: string }> = asyn
     return;
   }
   res.send(tournament.schedule);
+};
+
+/**
+ * Handle GET requests to `/api/tournament/:id/ceremony`: a finished
+ * tournament's award ceremony (its winner, standings, and badges). Anyone can
+ * see it.
+ */
+export const getCeremony: RestAPI<AwardCeremony, { id: string }> = async (req, res) => {
+  try {
+    res.send(await getAwardCeremony(req.params.id));
+  } catch (error) {
+    sendLobbyError(res, error);
+  }
 };
 
 /**

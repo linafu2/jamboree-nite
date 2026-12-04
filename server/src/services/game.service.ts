@@ -67,6 +67,7 @@ async function populateGameInfo(gameId: string): Promise<GameInfo> {
     minPlayers: gameServices[game.type].minPlayers,
     maxPlayers: gameServices[game.type].maxPlayers,
     ...(game.boardGameLobby ? { boardGameLobby: game.boardGameLobby } : {}),
+    ...(game.tournamentGame && game.tournamentId ? { tournamentId: game.tournamentId } : {}),
   };
 }
 

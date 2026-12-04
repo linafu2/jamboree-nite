@@ -43,7 +43,13 @@ export interface LeaderboardRow {
   wins: number;
   played: number;
   winRate: number | null;
-  tournament?: { stars: number; coins: number; minigamesWon: number; gamesPlayed: number };
+  tournament?: {
+    stars: number;
+    coins: number;
+    minigamesWon: number;
+    gamesPlayed: number;
+    points?: number;
+  };
   achievements: LeaderboardAchievement[];
 }
 
@@ -89,7 +95,9 @@ export const zTournamentLeaderboardQuery = z.object({ viewer: z.string().optiona
  * - `started`: whether the tournament's start time has passed
  * - `metric`: what the players are ranked by. Before the start, `wins`:
  *   each contestant's total wins across GameNite. After the start, `stars`:
- *   stars, then coins, across the tournament's games.
+ *   stars, then coins, across the tournament's games; or, once its schedule
+ *   has started, `points`: its official standings (placement points, then
+ *   stars and coins).
  * - `hasResults`: whether there is anything to rank by. A tournament that has
  *   started but has no games yet has no results, and no rows.
  * - `rows`: the players, best first
@@ -99,7 +107,7 @@ export interface TournamentFullLeaderboard {
   tournamentId: string;
   tournamentName: string;
   started: boolean;
-  metric: "wins" | "stars";
+  metric: "wins" | "stars" | "points";
   hasResults: boolean;
   rows: LeaderboardRow[];
   you: LeaderboardRow | null;

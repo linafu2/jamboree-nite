@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   TournamentGamePreview,
   TournamentGameSeat,
+  TournamentInfo,
   TournamentScheduleInfo,
 } from "@gamenite/shared";
 import useLoginContext from "../hooks/useLoginContext.ts";
@@ -122,15 +123,20 @@ function GamePreview({ game, number }: { game: TournamentGamePreview; number: nu
  *   without games says they have concluded rather than that they will appear
  * @param schedule - The tournament's schedule, or null if it hasn't started;
  *   leave it out to show only the board games
+ * @param onUpdate - For the host or cohost, what to do with the tournament
+ *   once one of their actions on its rounds changes it; leave it out for
+ *   anyone else
  */
 export default function TournamentPreview({
   tournamentId,
   started,
   schedule,
+  onUpdate,
 }: {
   tournamentId: string;
   started: boolean;
   schedule?: TournamentScheduleInfo | null;
+  onUpdate?: (tournament: TournamentInfo) => void;
 }) {
   const { socket, user } = useLoginContext();
   // Each result remembers which tournament it is for, so a stale one is never shown
@@ -182,7 +188,12 @@ export default function TournamentPreview({
       <h2 id="tournament-preview-heading">Tournament preview</h2>
       {schedule !== undefined && (
         <>
-          <TournamentRounds schedule={schedule} username={user.username} games={games ?? []} />
+          <TournamentRounds
+            schedule={schedule}
+            username={user.username}
+            games={games ?? []}
+            organizer={onUpdate ? { tournamentId, onUpdate } : null}
+          />
           <h3 className="previewSubheading">Board games</h3>
         </>
       )}

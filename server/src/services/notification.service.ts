@@ -25,6 +25,9 @@ async function populateNotificationInfo(
     tournamentName: tournament?.tournamentName ?? "a tournament",
     createdAt: new Date(notification.createdAt),
   };
+  if (notification.kind === "tournamentGameReady") {
+    return { ...shared, kind: notification.kind, link: `/game/${notification.gameId}` };
+  }
   if (notification.kind !== "tournamentInvite") {
     return {
       ...shared,
@@ -106,7 +109,7 @@ export async function createInviteNotifications(
 export async function createTournamentNotification(
   senderId: string,
   userId: string,
-  kind: Exclude<NotificationKind, "tournamentInvite">,
+  kind: Exclude<NotificationKind, "tournamentInvite" | "tournamentGameReady">,
   tournamentId: string,
   createdAt: Date,
 ): Promise<{ userId: string; notification: NotificationInfo }> {
@@ -114,6 +117,36 @@ export async function createTournamentNotification(
     userId,
     kind,
     sentBy: senderId,
+    tournamentId,
+    createdAt: createdAt.toISOString(),
+  };
+  const notificationId = await NotificationRepo.add(record);
+  return { userId, notification: await populateNotificationInfo(notificationId, record) };
+}
+
+/**
+ * Makes a notification telling a player their board game for a tournament's
+ * round is ready, linking to the game.
+ *
+ * @param hostId - User id of the tournament's host
+ * @param userId - The player seated in the game
+ * @param tournamentId - Valid tournament id
+ * @param gameId - The board game
+ * @param createdAt - When the round started
+ * @returns the player's user id and their new notification
+ */
+export async function createGameReadyNotification(
+  hostId: string,
+  userId: string,
+  tournamentId: string,
+  gameId: string,
+  createdAt: Date,
+): Promise<{ userId: string; notification: NotificationInfo }> {
+  const record: NotificationRecord = {
+    userId,
+    kind: "tournamentGameReady",
+    gameId,
+    sentBy: hostId,
     tournamentId,
     createdAt: createdAt.toISOString(),
   };

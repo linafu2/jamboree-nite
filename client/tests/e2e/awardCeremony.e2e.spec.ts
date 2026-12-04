@@ -1,76 +1,68 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import type { AwardCeremony, SafeUserInfo } from "@gamenite/shared";
 import { deleteTournaments, logInUser } from "./testUtils.ts";
+import {
+  byUsername,
+  goTo,
+  HOST,
+  PLAYERS,
+  playOut,
+  startedTournament,
+  startRounds,
+} from "./tournamentPlay.ts";
 
 /*
- * The award ceremony runs on dummy data (`client/src/mocks/awardCeremonyMock.ts`)
- * until the server provides it. The logged-in user always finishes second in
- * the mock, behind Avery, with a bot tied for 4th.
+ * The award ceremony of a real tournament: user2-user5 and four bots play a
+ * bracket through by hand, where user5 always scores most, so user5 wins.
  */
 
-const host = { username: "user0", password: "pwd0000" };
-const me = { username: "user2", password: "pwd2222" };
-const CEREMONY = "/tournament/mock-ceremony/ceremony";
+const [user2, , , user5] = PLAYERS;
 
-/** What the current test made, deleted after it finishes */
-let created: string[] = [];
+/** The finished tournament the ceremony tests share, and its ceremony */
+let finished: { tournamentId: string; name: string; ceremony: AwardCeremony };
+let api: APIRequestContext;
+/** What the tests made, deleted once they're done */
+const CREATED: string[] = [];
 
-test.afterEach(async ({ request }) => {
-  await deleteTournaments(request, host, created);
-  created = [];
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(120_000);
+  api = await playwright.request.newContext({ baseURL: "http://localhost:4530" });
+  const { tournamentId, name } = await startedTournament(api, { prefix: "Ceremony" });
+  CREATED.push(tournamentId);
+  await startRounds(api, tournamentId);
+  await playOut(api, tournamentId, byUsername);
+  const res = await api.get(`/api/tournament/${tournamentId}/ceremony`);
+  expect(res.ok(), await res.text()).toBe(true);
+  finished = { tournamentId, name, ceremony: (await res.json()) as AwardCeremony };
 });
 
-/** Moves to a page inside the app without reloading (which would log the user out) */
-async function goTo(page: Page, to: string) {
-  await page.evaluate((path) => {
-    window.history.pushState({}, "", path);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  }, to);
-}
+test.afterAll(async () => {
+  await deleteTournaments(api, HOST, CREATED);
+  await api.dispose();
+});
 
-/** Logs in as user2 and opens the ceremony, optionally with a mock scenario */
-async function openCeremony(page: Page, query = "") {
-  await logInUser(page, me.username, me.password);
-  await goTo(page, `${CEREMONY}${query}`);
-}
-
-/** The settings for a tournament starting at `date` */
-function settings(name: string, date: Date) {
-  return {
-    tournamentName: name,
-    description: "",
-    rules: "",
-    roundRobin: true,
-    bracket: false,
-    bannedWords: [],
-    kickOut: false,
-    roundCount: 3,
-    gameRoundCount: 5,
-    capacity: 4,
-    date: date.toISOString(),
-  };
+/** A player's display name */
+async function displayOf(username: string) {
+  return ((await (await api.get(`/api/user/${username}`)).json()) as SafeUserInfo).display;
 }
 
 /**
- * Creates a tournament hosted by user0, a week from now; or, if `started`,
- * moves its start a few seconds ahead and waits for it to start
+ * Logs in and opens a tournament's ceremony, waiting for it to load (the
+ * development database can be slow just after logging in)
  */
-async function createTournament(request: APIRequestContext, started = false) {
-  const name = `Ceremony ${Math.floor(Math.random() * 1_000_000_000)}`;
-  const week = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const res = await request.post("/api/tournament/create", {
-    data: { auth: host, payload: { ...settings(name, week), invited: [] } },
-  });
-  expect(res.ok(), await res.text()).toBe(true);
-  const { tournamentId } = (await res.json()) as { tournamentId: string };
-  created.push(tournamentId);
-  if (started) {
-    const edit = await request.post(`/api/tournament/${tournamentId}/edit`, {
-      data: { auth: host, payload: settings(name, new Date(Date.now() + 3000)) },
-    });
-    expect(edit.ok(), await edit.text()).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 3500));
-  }
-  return { tournamentId, name };
+async function openCeremony(
+  page: Page,
+  tournamentId = finished.tournamentId,
+  user = user2,
+  { wait = true } = {},
+) {
+  await logInUser(page, user.username, user.password);
+  const loaded =
+    wait && page.waitForResponse(`**/api/tournament/${tournamentId}/ceremony`, { timeout: 30_000 });
+  await goTo(page, `/tournament/${tournamentId}/ceremony`);
+  if (loaded) await loaded;
 }
 
 const winner = (page: Page) => page.getByRole("region", { name: "Champion" });
@@ -82,11 +74,11 @@ test.describe("The award ceremony", () => {
   test("shows the tournament and its winner", async ({ page }) => {
     await openCeremony(page);
     await expect(
-      page.getByRole("heading", { name: "Autumn Jamboree Cup: Award Ceremony" }),
+      page.getByRole("heading", { name: `${finished.name}: Award Ceremony` }),
     ).toBeVisible();
-    await expect(page.getByText("November 14, 2026")).toBeVisible();
-    await expect(winner(page)).toContainText("Avery");
-    await expect(winner(page)).toContainText("14 stars · 210 coins");
+    await expect(winner(page)).toContainText(await displayOf(user5.username));
+    const [first] = finished.ceremony.standings;
+    await expect(winner(page)).toContainText(`${first.stars} stars · ${first.coins} coins`);
     await expect(winner(page).getByRole("img", { name: "Trophy" })).toBeVisible();
   });
 
@@ -94,68 +86,53 @@ test.describe("The award ceremony", () => {
     await openCeremony(page);
     const places = podium(page).getByRole("listitem");
     await expect(places).toHaveCount(3);
-    await expect(places.nth(0)).toContainText("Avery");
-    await expect(places.nth(0).getByRole("img", { name: "1st place" })).toBeVisible();
-    await expect(places.nth(1)).toContainText("(you)");
-    await expect(places.nth(1).getByRole("img", { name: "2nd place" })).toBeVisible();
-    await expect(places.nth(2)).toContainText("Blake");
-    await expect(places.nth(2).getByRole("img", { name: "3rd place" })).toBeVisible();
+    for (const [index, place] of ["1st place", "2nd place", "3rd place"].entries()) {
+      await expect(places.nth(index)).toContainText(finished.ceremony.standings[index].name);
+      await expect(places.nth(index).getByRole("img", { name: place })).toBeVisible();
+    }
   });
 
-  test("lists the final standings, with the tie, the bot, and the current user", async ({
-    page,
-  }) => {
+  test("lists every contestant's final standing, bots included", async ({ page }) => {
     await openCeremony(page);
     const rows = standings(page).getByRole("row");
-    await expect(rows).toHaveCount(9); // the header, then 8 players
-    await expect(rows.nth(1)).toContainText("Avery");
-    await expect(rows.nth(2)).toContainText("(you)");
-
-    // Devon and the bot tie for 4th
-    const tied = standings(page).getByRole("row", { name: /\(tie\)/ });
-    await expect(tied).toHaveCount(2);
-    await expect(tied.nth(0)).toContainText("Devon");
-    await expect(tied.nth(1)).toContainText("Bot 1");
-    await expect(tied.nth(1)).toContainText("AI bot");
-
-    // The bot is a name, not a link to a profile
-    await expect(standings(page).getByRole("link", { name: "Bot 1" })).toHaveCount(0);
-    await expect(standings(page).getByRole("link", { name: "Avery" })).toHaveAttribute(
-      "href",
-      "/profile/user0",
-    );
+    await expect(rows).toHaveCount(1 + finished.ceremony.standings.length);
+    await expect(rows.nth(1)).toContainText(await displayOf(user5.username));
+    // The current user is marked
+    await expect(standings(page).getByRole("row").filter({ hasText: "(you)" })).toHaveCount(1);
+    // Bots are names, not links to profiles
+    const bots = standings(page).getByRole("row").filter({ hasText: "AI bot" });
+    await expect(bots).toHaveCount(4);
+    await expect(standings(page).getByRole("link", { name: /^Bot \d/ })).toHaveCount(0);
+    await expect(
+      standings(page).getByRole("link", { name: await displayOf(user5.username) }),
+    ).toHaveAttribute("href", `/profile/${user5.username}`);
   });
 
   test("shows every badge, its icon, and who earned it", async ({ page }) => {
     await openCeremony(page);
     const all = badges(page).getByRole("listitem");
-    await expect(all).toHaveCount(7);
-
+    await expect(all).toHaveCount(finished.ceremony.badges.length);
     const champion = all.filter({ hasText: "Champion" });
     await expect(champion).toContainText("Won the tournament.");
-    await expect(champion).toContainText("Awarded to Avery");
+    await expect(champion).toContainText(`Awarded to ${await displayOf(user5.username)}`);
     await expect(champion.getByRole("img", { name: "Champion badge" })).toBeVisible();
-
-    await expect(all.filter({ hasText: "Finalist" })).toHaveCount(2);
-    await expect(all.filter({ hasText: "First Win" })).toContainText("Awarded to Finley");
-    // Bots don't earn badges
-    await expect(all.filter({ hasText: "Bot 1" })).toHaveCount(0);
+    await expect(all.filter({ hasText: "Runner-up" })).toHaveCount(1);
+    await expect(all.filter({ hasText: "Finalist" })).toHaveCount(
+      finished.ceremony.badges.filter(({ name }) => name === "Finalist").length,
+    );
   });
 
-  test("highlights the current user's badges as added to their profile", async ({ page }) => {
-    await openCeremony(page);
-    await expect(page.getByText("You earned 2 badges: Runner-up, Hot Streak.")).toBeVisible();
+  test("highlights the winner's own badges as added to their profile", async ({ page }) => {
+    await openCeremony(page, finished.tournamentId, user5);
+    await expect(page.getByText(/^You earned \d+ badges?: Champion/)).toBeVisible();
     const mine = badges(page).getByRole("listitem").filter({ hasText: "Added to your profile" });
-    await expect(mine).toHaveCount(2);
-    await expect(mine.nth(0)).toContainText("Runner-up");
-    await expect(mine.nth(1)).toContainText("Hot Streak");
+    await expect(mine.first()).toContainText("Champion");
   });
 
   test("plays a short animation that can be skipped", async ({ page }) => {
     await openCeremony(page);
     const skip = page.getByRole("button", { name: "Skip animation" });
     await expect(skip).toBeVisible();
-    // Everything is already on the page while it plays
     await expect(standings(page)).toBeAttached();
     await skip.click();
     await expect(skip).toBeHidden();
@@ -197,17 +174,32 @@ test.describe("The award ceremony", () => {
   });
 
   test("says when it is loading", async ({ page }) => {
-    await openCeremony(page, "?mock=loading");
+    // The ceremony never arrives
+    await page.route("**/api/tournament/*/ceremony", () => {});
+    await openCeremony(page, finished.tournamentId, user2, { wait: false });
     await expect(page.getByRole("status").filter({ hasText: "Loading..." })).toBeVisible();
   });
 
-  test("says when it couldn't load", async ({ page }) => {
-    await openCeremony(page, "?mock=error");
-    await expect(page.getByRole("alert")).toContainText("Couldn't load the award ceremony");
+  test("says when there's no such tournament", async ({ page }) => {
+    await openCeremony(page, "no-such-tournament");
+    await expect(page.getByRole("alert")).toContainText("Tournament not found");
   });
 
-  test("says when there are no results yet", async ({ page }) => {
-    await openCeremony(page, "?mock=empty");
+  test("says when the tournament hasn't finished", async ({ page, request }) => {
+    const { tournamentId } = await startedTournament(request, { prefix: "Ceremony" });
+    CREATED.push(tournamentId);
+    await startRounds(request, tournamentId);
+    await openCeremony(page, tournamentId);
+    await expect(page.getByRole("alert")).toContainText("This tournament hasn't finished yet");
+  });
+
+  test("says when there are no results", async ({ page }) => {
+    await page.route("**/api/tournament/*/ceremony", (route) =>
+      route.fulfill({
+        json: { ...finished.ceremony, winner: null, standings: [], badges: [] },
+      }),
+    );
+    await openCeremony(page);
     await expect(
       page.getByRole("status").filter({ hasText: "There are no results yet" }),
     ).toBeVisible();
@@ -216,48 +208,57 @@ test.describe("The award ceremony", () => {
 });
 
 test.describe("Getting to the award ceremony", () => {
-  test("has a development preview link on the tournaments page", async ({ page }) => {
-    await logInUser(page, me.username, me.password);
-    await page.getByRole("link", { name: "Tournaments", exact: true }).click();
-    await page.getByRole("link", { name: "Preview award ceremony (dev only)" }).click();
-    await expect(page).toHaveURL(CEREMONY);
-    await expect(winner(page)).toBeVisible();
+  test("has a button in a finished tournament's live lobby", async ({ page }) => {
+    await logInUser(page, user2.username, user2.password);
+    await goTo(page, `/tournament/${finished.tournamentId}/live`);
+    await page.getByRole("button", { name: `View award ceremony for ${finished.name}` }).click();
+    await expect(page).toHaveURL(`/tournament/${finished.tournamentId}/ceremony`);
+    await expect(page.getByRole("link", { name: "Back to the live lobby" })).toBeVisible();
   });
 
-  test("has a button in the live lobby", async ({ page, request }) => {
-    const { tournamentId, name } = await createTournament(request, true);
-    await logInUser(page, me.username, me.password);
+  test("has no button while the tournament is still being played", async ({ page, request }) => {
+    const { tournamentId, name } = await startedTournament(request, { prefix: "Ceremony" });
+    CREATED.push(tournamentId);
+    await startRounds(request, tournamentId);
+    await logInUser(page, user2.username, user2.password);
     await goTo(page, `/tournament/${tournamentId}/live`);
-    await page.getByRole("button", { name: `View award ceremony for ${name}` }).click();
-    await expect(page).toHaveURL(`/tournament/${tournamentId}/ceremony`);
-    await expect(page.getByRole("link", { name: "Back to the live lobby" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Tournament rounds" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("button", { name: `View award ceremony for ${name}` })).toHaveCount(
+      0,
+    );
   });
 });
 
-test.describe("Tournament badges on the profile", () => {
-  test("show on the current user's own profile, linking to the ceremony", async ({ page }) => {
-    await logInUser(page, me.username, me.password);
-    await goTo(page, `/profile/${me.username}`);
+test.describe("Tournament badges on profiles", () => {
+  test("show on the winner's profile, to anyone, linking to the ceremony", async ({ page }) => {
+    await logInUser(page, user2.username, user2.password);
+    await goTo(page, `/profile/${user5.username}`);
     const achievements = page.getByRole("region", { name: "Achievements" });
     const list = achievements.getByRole("list", { name: "Tournament badges" });
     // Profiles can be slow to load from the development database
-    await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 20_000 });
-    await expect(list.getByRole("img", { name: "Runner-up badge" })).toBeVisible();
-    await expect(list.getByRole("img", { name: "Hot Streak badge" })).toBeVisible();
-
+    const fromThis = list.getByRole("listitem").filter({ hasText: finished.name });
+    await expect(fromThis.first()).toBeVisible({ timeout: 20_000 });
+    await expect(fromThis.getByRole("img", { name: "Champion badge" })).toBeVisible();
     // The real achievements are still there
     await expect(achievements.getByText(/of \d+ unlocked/)).toBeVisible();
 
-    await list.getByRole("link", { name: "Autumn Jamboree Cup" }).first().click();
-    await expect(page).toHaveURL(CEREMONY);
+    await fromThis.first().getByRole("link", { name: finished.name }).click();
+    await expect(page).toHaveURL(`/tournament/${finished.tournamentId}/ceremony`);
   });
 
-  test("don't show on someone else's profile", async ({ page }) => {
-    await logInUser(page, me.username, me.password);
-    await goTo(page, `/profile/${host.username}`);
+  test("don't show for a player who has earned none", async ({ page }) => {
+    await logInUser(page, user2.username, user2.password);
+    await goTo(page, `/profile/${HOST.username}`);
     await expect(page.getByRole("heading", { name: "The Knight Of Games" })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByRole("list", { name: "Tournament badges" })).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("list", { name: "Tournament badges" })
+        .getByRole("listitem")
+        .filter({ hasText: finished.name }),
+    ).toHaveCount(0);
   });
 });

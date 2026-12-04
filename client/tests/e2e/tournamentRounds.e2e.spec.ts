@@ -121,7 +121,8 @@ async function reportRound(
 ) {
   const schedule = await scheduleOf(request, tournamentId);
   const active = schedule.rounds.find(({ status }) => status === "active")!;
-  for (const [game, { slots }] of active.games.entries()) {
+  for (const [game, { slots, result }] of active.games.entries()) {
+    if (result) continue; // A game of bots has a result as soon as it is made
     const seats = [
       ...slots.map((slot) => {
         const user = schedule.slots[slot].user;
@@ -374,7 +375,7 @@ test.describe("The tournament preview's Next button", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, `/tournament/${tournamentId}/live`);
     await expect(nextButton(page)).toBeDisabled({ timeout: 15_000 });
-    await expect(page.getByText("Rounds begin when the tournament starts.")).toBeVisible();
+    await expect(page.getByText("Rounds begin when the host starts the tournament.")).toBeVisible();
     await expect(rounds(page)).toHaveCount(0);
     await page.close();
   });
@@ -389,7 +390,7 @@ test.describe("The tournament preview's Next button", () => {
     await nextButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(game(page, 1, myGame)).toBeFocused();
-    await expect(page.getByRole("status").filter({ hasText: "Your game" })).toHaveText(
+    await expect(page.getByRole("status").filter({ hasText: "Your game" })).toContainText(
       `Your game: Round 1, Game ${myGame + 1}.`,
     );
     await page.close();
