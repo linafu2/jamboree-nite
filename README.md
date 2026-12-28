@@ -1,108 +1,267 @@
-The individual and team project for this class are designed to mirror the
-experiences of a software engineer joining a new development team: you will be
-“onboarded” to our codebase, make several individual contributions, and then
-form a team to propose, develop and implement new features. The codebase that
-we'll be developing is GameNite, a website that answers the question "what if
-Twitch, but for correspondence chess?"
+# JamboreeNite
 
-You will get an opportunity to work with the starter code which provides basic
-skeleton for the app and then additional features will be proposed and
-implemented by you! All implementation will take place in the TypeScript
-programming language, using React for the user interface.
+**A multiplayer gaming platform where friends play competitive board games, chat in real-time, compete in tournaments, and climb global leaderboards.**
 
-Read the complete assignment specification
-[here](https://neu-se.github.io/CS4530-Fall-2026/activities/continuous-deployment)
+JamboreeNite is a full-stack web application built with TypeScript, React, Express, Socket.io, and MongoDB. It features a custom four-player party board game called Jamboree with minigames, structured tournament support with multiple formats, player profiles with customization and achievement systems, real-time messaging with group chat, and social features including friends lists and online status tracking.
 
-## Getting Started
+**Live Demo:** [JamboreeNite](https://fa26-fp-group-201.onrender.com) — Log in with `user0` / `pwd0000`
 
-Run `npm install` in the root directory to install all dependencies for the
-`client`, `server`, and `shared` folders.
+---
 
-You can use the default username/password combinations user0/pwd0000,
-user1/pwd1111, user2/pwd2222, user3/pwd3333, user4/pwd4444, and user5/pwd5555
-to log in.
+## Features
 
-### Working on the application
+### 🎮 Jamboree Board Game
 
-While you're working on the application, it's useful to run it in "development
-mode" locally. Development mode watches files for changes and updates the
-application when changes happen.
+A competitive 4-player party board game inspired by Mario Party:
 
-To run gamenite locally in development mode, do one of the following:
+- **Core Gameplay**: Roll a 10-sided die, move forward or backward on the board, and collect coins. Land on star spaces to purchase stars for 20 coins. The player with the most stars at the end wins.
+- **Customizable Rounds**: Choose between 5, 10, or 15 rounds per game.
+- **AI Bots**: Play with optional AI bots to fill empty seats, each with strategic behaviors.
+- **Character Selection**: Choose from multiple character options before the game starts.
+- **Interactive UI**: Watch animated dice rolls, movement, and coin/star changes in real-time.
+- **Activity Log**: Track all player actions including rolls, movements, and gains/losses.
 
-1. Run `npm run dev` in the top-level directory
-2. Open two terminal windows
-   - In the first, navigate to the `server` directory and run `npm run dev`
-   - In the second, navigate to the `client` directory and also run
-     `npm run dev`
+#### Minigames
 
-The second terminal window, the one in the `client` directory, shows a URL
-that you should go to to preview the application, probably
-<http://localhost:4530/>. You can use the default username/password
-combinations user0/pwd0000, user1/pwd1111, user2/pwd2222, and user3/pwd3333 to
-log in.
+After each round, players compete in one of three mini-games to earn extra coins:
 
-### Checking the application
+1. **Lumber Tumble** — Dodge falling logs using arrow keys or swipes. Push other players off the platform. The last players standing win and earn 10 coins.
+2. **Fishing Frenzy** — Tap fish shadows and reel in catches. Small, medium, and large fish award increasing points. Highest scorers win 10 coins.
+3. **Digging Dash** — Click anywhere to dig for points. Highest scorers win 10 coins.
 
-Checks can be run on every part of the application at once by running the
-following commands from the repository root:
+#### Final Ceremony
 
-- `npm run check` - Checks all three projects with TypeScript
-- `npm run lint` - Checks all three projects with ESLint
-- `npm run test` - Runs Vitest tests on all three projects and end-to-end
-  Playwright tests
+After the final round, view:
+- Pre-bonus standings
+- Two random bonus star categories (Minigame wins, Most coins held, Most red spaces, Most spaces traveled, Fewest spaces traveled)
+- Final rankings
+- Superstar podium with detailed match statistics
 
-### Building the application
+---
 
-If you want to deploy the application or build it in production mode, running
-`npm run build -w=client` in the root of the repository will create the
-production build of the client. Then, the server can be started in production
-mode by running `npm start -w=server` and accessed by going to
-<http://localhost:8000/>.
+### 🏆 Tournaments
 
-### Deploying the application
+Host and manage structured tournaments with multiple formats:
 
-GameNite is deployed to [Render](https://render.com) as one Node web service,
-live at <https://fa26-fp-group-201.onrender.com>. In production the Express
-server serves both the API and the built client from the same address, so
-there is no separate host for the front end. Data is stored in MongoDB.
+- **Tournament Formats**:
+  - **Round Robin**: Everyone plays every opponent multiple times
+  - **Partial Round Robin**: Each player meets others a set number of times
+  - **Bracket**: Top finishers advance in elimination rounds
+  - **Hybrid**: Round Robin followed by Bracket finals
 
-| Setting         | Value                                                              |
-| --------------- | ------------------------------------------------------------------ |
-| Build command   | `npm install && npm run build` (builds `client/dist`)              |
-| Start command   | `npm start` (runs the server with `MODE=production`)               |
-| `MONGO_STR`     | The MongoDB connection string. Without it, data is kept in memory. |
-| `MONGO_DB_NAME` | The database to use in that MongoDB. Defaults to `GameNite`.       |
-| `PORT`          | Set by Render. The server falls back to `8000`.                    |
+- **Tournament Management**:
+  - Customize tournament name, description, and rules
+  - Set team size capacity (2-100 players)
+  - Invite players by username, link, or friend list
+  - Designate co-hosts to share management duties
+  - Adjust rounds and minigame difficulty levels
 
-Notes for anyone deploying:
+- **Moderation & Safety**:
+  - Define banned words and set violation thresholds
+  - Mute or kick disruptive players
+  - Kicked players cannot rejoin
+  - 90% complete auto-kick feature for banned word violations
 
-- **The database is seeded once.** The first start loads the example users,
-  matches, friends and tournament progress, then remembers it did. A later
-  deploy does not seed again, even if the example data in the code has
-  changed. To start over with fresh example data, set `MONGO_DB_NAME` to a
-  name that has never been used.
-- On every start the server records any finished game that is missing its
-  activities, so a game that ended just as the server stopped still reaches
-  the players' history.
-- Checks that run before merging are in `.github/workflows/main.yml`: install,
-  TypeScript, formatting, linting, then the tests. They run on every pull
-  request and on pushes to `main`.
-- Render rebuilds from the branch the service is connected to, either
-  automatically or from the dashboard, depending on the service's Auto-Deploy
-  setting.
+- **Live Features**:
+  - Live leaderboards showing tournament standings and global rankings
+  - Spectator waiting room for viewers
+  - Elect viewers to replace players who leave mid-tournament
+  - Real-time tournament lobby with live notifications
+  - Award ceremony with trophy awarding for winners
 
-To check a deployment, open the site and log in as `user0` / `pwd0000`. The
-profile page should show statistics, achievements and recent activity from the
-example games, and `/api/profile/user0` should return the same data as JSON.
-For the Sprint 3 features, also check that:
+- **Tournament Invites**: Send tournament invites through direct messages or group chats. Players can join or enter the waitlist if the tournament is full.
 
-- the profile shows a level (`user0` is level 5) and **View full collection**
-  opens the achievement collection with its filters,
-- **Edit profile** offers titles and badges the player has unlocked,
-- the Friends page and the chat list show a colored dot for each friend, and
-  the dot for `user0` is green while they are logged in on another browser,
-- changing the theme restyles the whole app, not only the profile.
+---
+
+### 👤 Player Profiles & Progression
+
+#### Profile & Customization
+
+- **Display Information**: Avatar, name, bio (up to 300 characters), and level.
+- **Profile Themes**: Choose from multiple customizable themes to personalize your profile appearance app-wide.
+- **Banners & Decorations**: Select banners and up to two decorative elements (some locked behind achievements).
+- **Titles & Badges**: Display earned titles and showcase up to three achievement badges on your profile.
+
+#### Experience & Leveling
+
+- **Automatic XP Rewards**:
+  - Wins: 50 XP
+  - Draws: 30 XP
+  - Losses: 20 XP
+  - Achievements: 50-250 XP each
+  - Tournament participation: 75-300 XP
+
+- **Leveling System**: 
+  - Level 1 requires 100 XP
+  - Each subsequent level requires 25 additional XP
+  - Track progress toward the next level with a visual progress bar
+
+#### Achievements
+
+Unlock achievements by meeting specific in-game milestones:
+
+- **First Win** — Win your first match
+- **Hot Streak** — Win 3 consecutive matches
+- **Veteran** — Complete 25 matches
+- **Social Butterfly** — Add 5 friends
+- **Winner** — Win a tournament
+- **Customizer** — Change your profile theme for the first time
+
+Each achievement displays the requirement, your progress, and the XP reward. Unlocked achievements can be displayed on your profile.
+
+#### Statistics Dashboard
+
+Analyze your performance with:
+
+- **Core Metrics**: Total wins, losses, draws, games played, and win rate.
+- **Custom Filtering**: Filter by game type, date range (last 7/30 days or custom), and view running totals.
+- **Comparison Charts**: Compare your performance across two time periods side-by-side.
+- **Detailed History**: View every completed game with opponent, outcome, date, and game-specific statistics.
+- **Activity Charts**: Select any metric and visualize your progress over time with interactive charts. Hover to see detailed stats for any point.
+
+---
+
+### 💬 Messaging & Social
+
+#### Friends
+
+- **Friend List**: View all friends with their online status (green = online, yellow = idle, red = offline).
+- **Add Friends**: Send friend requests by username.
+- **Request Management**: View pending outgoing and incoming requests. Accept, decline, or cancel requests.
+- **Online Presence**: See when friends are actively online, idle, or last seen.
+
+#### Direct Messages
+
+- **Real-Time Chat**: Send and receive messages instantly.
+- **Read Receipts**: Messages show "Sent" until read, then change to "Read".
+- **Timestamps**: View messages with local timestamps. Conversations display times appropriately (today, yesterday, or full date). Each user sees times in their own time zone.
+- **Message History**: Easily browse past conversations with preview text and unread indicators.
+
+#### Group Chat
+
+- **Create Groups**: Start a group chat with multiple friends.
+- **Member Management**: 
+  - Group creators can remove members
+  - Creators can add additional friends at any time
+  - Other members can only view the member list
+- **Real-Time Communication**: All members receive messages instantly with sender names.
+- **Online Status**: Group headers show online member count and total member count.
+- **Leave Group**: Exit the group chat anytime.
+
+#### Reactions
+
+Add emoji reactions to any message:
+- Hover over a message and click the reaction button
+- Choose from available emoji
+- See who reacted by hovering over the reaction chip
+- Click reactions to add or remove your own reaction
+- Reactions update live for all group members
+
+---
+
+## Tech Stack
+
+- **Frontend**: React with TypeScript, Vite for fast development and optimized builds
+- **Backend**: Express.js server with Socket.io for real-time communication
+- **Database**: MongoDB (with in-memory fallback for development)
+- **Testing**: Vitest for unit tests, Playwright for end-to-end tests
+- **Deployment**: Render
+
+---
+
+## Architecture Highlights
+
+### Design Patterns
+
+- **Stateless Game Logic**: The Jamboree game uses a server-side state machine to handle all game rules and move validation. The client displays the current game state but cannot modify it, preventing cheating.
+- **Activity-Based Statistics**: Player statistics are calculated from activity records on each request rather than stored, ensuring they never drift out of sync.
+- **Real-Time Synchronization**: Socket.io rooms organize players and tournament viewers. REST APIs handle message loading and sending, with socket delivery for live updates.
+- **Transactional Queue System**: Each tournament uses a single update queue to prevent concurrent modification issues (e.g., double-booking player spots).
+
+### Key Features
+
+- **Extensible Game Support**: New games can be added without breaking existing ones. The optional GameLogic hooks allow games like Jamboree to implement complex features while simpler games like Nim remain unchanged.
+- **Timezone Awareness**: All tournament times and message timestamps are converted to each user's local timezone.
+- **Persistent Read Status**: Chat tracks one read position per conversation per user, enabling accurate unread counts and Sent/Read receipts.
+- **Fault Tolerance**: The server records finished games that arrive after a restart, ensuring player statistics are always accurate.
+
+---
+
+## Development & Deployment
+
+### Local Development
+
+**Prerequisites**: Node.js, npm, and optionally MongoDB
+
+**Quick Start**:
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server and client
+npm run dev
+
+# Or run them separately in different terminals
+npm run dev -w=server
+npm run dev -w=client
+```
+
+Access the app at `http://localhost:4530/` and log in with `user0` / `pwd0000`.
+
+**Default Test Users**: user0–user5 with passwords pwd0000–pwd5555
+
+### Running Checks
+
+```bash
+# Type checking
+npm run check
+
+# Linting
+npm run lint
+
+# Tests (Vitest + Playwright)
+npm run test
+```
+
+### Production Build
+
+```bash
+# Build client
+npm run build -w=client
+
+# Start production server
+npm start -w=server
+
+# Access at http://localhost:8000/
+```
+
+### Deployment to Render
+
+JamboreeNite is deployed to [Render](https://render.com) as a single Node.js web service. The Express server serves both the API and the built React frontend.
+
+**Environment Variables**:
+
+| Variable        | Description                                                 | Default    |
+| --------------- | ----------------------------------------------------------- | ---------- |
+| `MONGO_STR`     | MongoDB connection string (omit for in-memory mode)         | —          |
+| `MONGO_DB_NAME` | Database name within MongoDB                                | `GameNite` |
+| `PORT`          | Server port (set by Render)                                 | `8000`     |
+| `MODE`          | Set to `production` for production builds                   | —          |
+
+**Deployment Notes**:
+
+- The database is seeded with example data only on first start. To reset data, change `MONGO_DB_NAME`.
+- CI checks (TypeScript, formatting, linting, tests) run on every pull request and push to main.
+- Render auto-deploys on push to the connected branch.
+
+---
+
+## Project Structure
+
+- **`client/`** — React frontend with pages, components, and routes for profiles, games, tournaments, chats, and social features
+- **`server/`** — Express backend with API routes, Socket.io handlers, game logic, and database services
+- **`shared/`** — TypeScript type definitions and validation schemas used by both client and server
 
 ## Documentation by area
 
