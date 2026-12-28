@@ -1,10 +1,17 @@
 # JamboreeNite
 
-**A multiplayer gaming platform where friends play competitive board games, chat in real-time, compete in tournaments, and climb global leaderboards.**
+**A multiplayer gaming platform where friends play competitive board games,
+chat in real-time, compete in tournaments, and climb global leaderboards.**
 
-JamboreeNite is a full-stack web application built with TypeScript, React, Express, Socket.io, and MongoDB. It features a custom four-player party board game called Jamboree with minigames, structured tournament support with multiple formats, player profiles with customization and achievement systems, real-time messaging with group chat, and social features including friends lists and online status tracking.
+JamboreeNite is a full-stack web application built with TypeScript, React,
+Express, Socket.io, and MongoDB. It features a custom four-player party board
+game called Jamboree with minigames, structured tournament support with
+multiple formats, player profiles with customization and achievement systems,
+real-time messaging with group chat, and social features including friends
+lists and online status tracking.
 
-**Live Demo:** [JamboreeNite](https://fa26-fp-group-201.onrender.com) — Log in with `user0` / `pwd0000`
+**Live Demo:** [JamboreeNite](https://fa26-fp-group-201.onrender.com) — Log in
+with `user0` / `pwd0000`
 
 ---
 
@@ -14,26 +21,39 @@ JamboreeNite is a full-stack web application built with TypeScript, React, Expre
 
 A competitive 4-player party board game inspired by Mario Party:
 
-- **Core Gameplay**: Roll a 10-sided die, move forward or backward on the board, and collect coins. Land on star spaces to purchase stars for 20 coins. The player with the most stars at the end wins.
+- **Core Gameplay**: Roll a 10-sided die, move forward or backward on the
+  board, and collect coins. Land on star spaces to purchase stars for 20
+  coins. The player with the most stars at the end wins.
 - **Customizable Rounds**: Choose between 5, 10, or 15 rounds per game.
-- **AI Bots**: Play with optional AI bots to fill empty seats, each with strategic behaviors.
-- **Character Selection**: Choose from multiple character options before the game starts.
-- **Interactive UI**: Watch animated dice rolls, movement, and coin/star changes in real-time.
-- **Activity Log**: Track all player actions including rolls, movements, and gains/losses.
+- **AI Bots**: Play with optional AI bots to fill empty seats, each with
+  strategic behaviors.
+- **Character Selection**: Choose from multiple character options before the
+  game starts.
+- **Interactive UI**: Watch animated dice rolls, movement, and coin/star
+  changes in real-time.
+- **Activity Log**: Track all player actions including rolls, movements, and
+  gains/losses.
 
 #### Minigames
 
-After each round, players compete in one of three mini-games to earn extra coins:
+After each round, players compete in one of three mini-games to earn extra
+coins:
 
-1. **Lumber Tumble** — Dodge falling logs using arrow keys or swipes. Push other players off the platform. The last players standing win and earn 10 coins.
-2. **Fishing Frenzy** — Tap fish shadows and reel in catches. Small, medium, and large fish award increasing points. Highest scorers win 10 coins.
-3. **Digging Dash** — Click anywhere to dig for points. Highest scorers win 10 coins.
+1. **Lumber Tumble** — Dodge falling logs using arrow keys or swipes. Push
+   other players off the platform. The last players standing win and earn 10
+   coins.
+2. **Fishing Frenzy** — Tap fish shadows and reel in catches. Small, medium,
+   and large fish award increasing points. Highest scorers win 10 coins.
+3. **Digging Dash** — Click anywhere to dig for points. Highest scorers win 10
+   coins.
 
 #### Final Ceremony
 
 After the final round, view:
+
 - Pre-bonus standings
-- Two random bonus star categories (Minigame wins, Most coins held, Most red spaces, Most spaces traveled, Fewest spaces traveled)
+- Two random bonus star categories (Minigame wins, Most coins held, Most red
+  spaces, Most spaces traveled, Fewest spaces traveled)
 - Final rankings
 - Superstar podium with detailed match statistics
 
@@ -69,7 +89,9 @@ Host and manage structured tournaments with multiple formats:
   - Real-time tournament lobby with live notifications
   - Award ceremony with trophy awarding for winners
 
-- **Tournament Invites**: Send tournament invites through direct messages or group chats. Players can join or enter the waitlist if the tournament is full.
+- **Tournament Invites**: Send tournament invites through direct messages or
+  group chats. Players can join or enter the waitlist if the tournament is
+  full.
 
 ---
 
@@ -77,10 +99,14 @@ Host and manage structured tournaments with multiple formats:
 
 #### Profile & Customization
 
-- **Display Information**: Avatar, name, bio (up to 300 characters), and level.
-- **Profile Themes**: Choose from multiple customizable themes to personalize your profile appearance app-wide.
-- **Banners & Decorations**: Select banners and up to two decorative elements (some locked behind achievements).
-- **Titles & Badges**: Display earned titles and showcase up to three achievement badges on your profile.
+- **Display Information**: Avatar, name, bio (up to 300 characters), and
+  level.
+- **Profile Themes**: Choose from multiple customizable themes to personalize
+  your profile appearance app-wide.
+- **Banners & Decorations**: Select banners and up to two decorative elements
+  (some locked behind achievements).
+- **Titles & Badges**: Display earned titles and showcase up to three
+  achievement badges on your profile.
 
 #### Experience & Leveling
 
@@ -91,7 +117,7 @@ Host and manage structured tournaments with multiple formats:
   - Achievements: 50-250 XP each
   - Tournament participation: 75-300 XP
 
-- **Leveling System**: 
+- **Leveling System**:
   - Level 1 requires 100 XP
   - Each subsequent level requires 25 additional XP
   - Track progress toward the next level with a visual progress bar
@@ -107,17 +133,22 @@ Unlock achievements by meeting specific in-game milestones:
 - **Winner** — Win a tournament
 - **Customizer** — Change your profile theme for the first time
 
-Each achievement displays the requirement, your progress, and the XP reward. Unlocked achievements can be displayed on your profile.
+Each achievement displays the requirement, your progress, and the XP reward.
+Unlocked achievements can be displayed on your profile.
 
 #### Statistics Dashboard
 
 Analyze your performance with:
 
 - **Core Metrics**: Total wins, losses, draws, games played, and win rate.
-- **Custom Filtering**: Filter by game type, date range (last 7/30 days or custom), and view running totals.
-- **Comparison Charts**: Compare your performance across two time periods side-by-side.
-- **Detailed History**: View every completed game with opponent, outcome, date, and game-specific statistics.
-- **Activity Charts**: Select any metric and visualize your progress over time with interactive charts. Hover to see detailed stats for any point.
+- **Custom Filtering**: Filter by game type, date range (last 7/30 days or
+  custom), and view running totals.
+- **Comparison Charts**: Compare your performance across two time periods
+  side-by-side.
+- **Detailed History**: View every completed game with opponent, outcome,
+  date, and game-specific statistics.
+- **Activity Charts**: Select any metric and visualize your progress over time
+  with interactive charts. Hover to see detailed stats for any point.
 
 ---
 
@@ -125,32 +156,41 @@ Analyze your performance with:
 
 #### Friends
 
-- **Friend List**: View all friends with their online status (green = online, yellow = idle, red = offline).
+- **Friend List**: View all friends with their online status (green = online,
+  yellow = idle, red = offline).
 - **Add Friends**: Send friend requests by username.
-- **Request Management**: View pending outgoing and incoming requests. Accept, decline, or cancel requests.
-- **Online Presence**: See when friends are actively online, idle, or last seen.
+- **Request Management**: View pending outgoing and incoming requests. Accept,
+  decline, or cancel requests.
+- **Online Presence**: See when friends are actively online, idle, or last
+  seen.
 
 #### Direct Messages
 
 - **Real-Time Chat**: Send and receive messages instantly.
 - **Read Receipts**: Messages show "Sent" until read, then change to "Read".
-- **Timestamps**: View messages with local timestamps. Conversations display times appropriately (today, yesterday, or full date). Each user sees times in their own time zone.
-- **Message History**: Easily browse past conversations with preview text and unread indicators.
+- **Timestamps**: View messages with local timestamps. Conversations display
+  times appropriately (today, yesterday, or full date). Each user sees times
+  in their own time zone.
+- **Message History**: Easily browse past conversations with preview text and
+  unread indicators.
 
 #### Group Chat
 
 - **Create Groups**: Start a group chat with multiple friends.
-- **Member Management**: 
+- **Member Management**:
   - Group creators can remove members
   - Creators can add additional friends at any time
   - Other members can only view the member list
-- **Real-Time Communication**: All members receive messages instantly with sender names.
-- **Online Status**: Group headers show online member count and total member count.
+- **Real-Time Communication**: All members receive messages instantly with
+  sender names.
+- **Online Status**: Group headers show online member count and total member
+  count.
 - **Leave Group**: Exit the group chat anytime.
 
 #### Reactions
 
 Add emoji reactions to any message:
+
 - Hover over a message and click the reaction button
 - Choose from available emoji
 - See who reacted by hovering over the reaction chip
@@ -161,7 +201,8 @@ Add emoji reactions to any message:
 
 ## Tech Stack
 
-- **Frontend**: React with TypeScript, Vite for fast development and optimized builds
+- **Frontend**: React with TypeScript, Vite for fast development and optimized
+  builds
 - **Backend**: Express.js server with Socket.io for real-time communication
 - **Database**: MongoDB (with in-memory fallback for development)
 - **Testing**: Vitest for unit tests, Playwright for end-to-end tests
@@ -173,17 +214,30 @@ Add emoji reactions to any message:
 
 ### Design Patterns
 
-- **Stateless Game Logic**: The Jamboree game uses a server-side state machine to handle all game rules and move validation. The client displays the current game state but cannot modify it, preventing cheating.
-- **Activity-Based Statistics**: Player statistics are calculated from activity records on each request rather than stored, ensuring they never drift out of sync.
-- **Real-Time Synchronization**: Socket.io rooms organize players and tournament viewers. REST APIs handle message loading and sending, with socket delivery for live updates.
-- **Transactional Queue System**: Each tournament uses a single update queue to prevent concurrent modification issues (e.g., double-booking player spots).
+- **Stateless Game Logic**: The Jamboree game uses a server-side state machine
+  to handle all game rules and move validation. The client displays the
+  current game state but cannot modify it, preventing cheating.
+- **Activity-Based Statistics**: Player statistics are calculated from
+  activity records on each request rather than stored, ensuring they never
+  drift out of sync.
+- **Real-Time Synchronization**: Socket.io rooms organize players and
+  tournament viewers. REST APIs handle message loading and sending, with
+  socket delivery for live updates.
+- **Transactional Queue System**: Each tournament uses a single update queue
+  to prevent concurrent modification issues (e.g., double-booking player
+  spots).
 
 ### Key Features
 
-- **Extensible Game Support**: New games can be added without breaking existing ones. The optional GameLogic hooks allow games like Jamboree to implement complex features while simpler games like Nim remain unchanged.
-- **Timezone Awareness**: All tournament times and message timestamps are converted to each user's local timezone.
-- **Persistent Read Status**: Chat tracks one read position per conversation per user, enabling accurate unread counts and Sent/Read receipts.
-- **Fault Tolerance**: The server records finished games that arrive after a restart, ensuring player statistics are always accurate.
+- **Extensible Game Support**: New games can be added without breaking
+  existing ones. The optional GameLogic hooks allow games like Jamboree to
+  implement complex features while simpler games like Nim remain unchanged.
+- **Timezone Awareness**: All tournament times and message timestamps are
+  converted to each user's local timezone.
+- **Persistent Read Status**: Chat tracks one read position per conversation
+  per user, enabling accurate unread counts and Sent/Read receipts.
+- **Fault Tolerance**: The server records finished games that arrive after a
+  restart, ensuring player statistics are always accurate.
 
 ---
 
@@ -207,7 +261,8 @@ npm run dev -w=server
 npm run dev -w=client
 ```
 
-Access the app at `http://localhost:4530/` and log in with `user0` / `pwd0000`.
+Access the app at `http://localhost:4530/` and log in with `user0` /
+`pwd0000`.
 
 **Default Test Users**: user0–user5 with passwords pwd0000–pwd5555
 
@@ -238,30 +293,37 @@ npm start -w=server
 
 ### Deployment to Render
 
-JamboreeNite is deployed to [Render](https://render.com) as a single Node.js web service. The Express server serves both the API and the built React frontend.
+JamboreeNite is deployed to [Render](https://render.com) as a single Node.js
+web service. The Express server serves both the API and the built React
+frontend.
 
 **Environment Variables**:
 
-| Variable        | Description                                                 | Default    |
-| --------------- | ----------------------------------------------------------- | ---------- |
-| `MONGO_STR`     | MongoDB connection string (omit for in-memory mode)         | —          |
-| `MONGO_DB_NAME` | Database name within MongoDB                                | `GameNite` |
-| `PORT`          | Server port (set by Render)                                 | `8000`     |
-| `MODE`          | Set to `production` for production builds                   | —          |
+| Variable        | Description                                         | Default    |
+| --------------- | --------------------------------------------------- | ---------- |
+| `MONGO_STR`     | MongoDB connection string (omit for in-memory mode) | —          |
+| `MONGO_DB_NAME` | Database name within MongoDB                        | `GameNite` |
+| `PORT`          | Server port (set by Render)                         | `8000`     |
+| `MODE`          | Set to `production` for production builds           | —          |
 
 **Deployment Notes**:
 
-- The database is seeded with example data only on first start. To reset data, change `MONGO_DB_NAME`.
-- CI checks (TypeScript, formatting, linting, tests) run on every pull request and push to main.
+- The database is seeded with example data only on first start. To reset data,
+  change `MONGO_DB_NAME`.
+- CI checks (TypeScript, formatting, linting, tests) run on every pull request
+  and push to main.
 - Render auto-deploys on push to the connected branch.
 
 ---
 
 ## Project Structure
 
-- **`client/`** — React frontend with pages, components, and routes for profiles, games, tournaments, chats, and social features
-- **`server/`** — Express backend with API routes, Socket.io handlers, game logic, and database services
-- **`shared/`** — TypeScript type definitions and validation schemas used by both client and server
+- **`client/`** — React frontend with pages, components, and routes for
+  profiles, games, tournaments, chats, and social features
+- **`server/`** — Express backend with API routes, Socket.io handlers, game
+  logic, and database services
+- **`shared/`** — TypeScript type definitions and validation schemas used by
+  both client and server
 
 ## Documentation by area
 
