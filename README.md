@@ -13,6 +13,10 @@ lists and online status tracking.
 **Live Demo:** [JamboreeNite](https://fa26-fp-group-201.onrender.com) — Log in
 with `user0` / `pwd0000`
 
+![Jamboree board game in progress, showing four players, their coins and stars, and the board](readme-assets/board-gameplay.webp)
+
+[View the project flyer](readme-assets/flyer.webp)
+
 ---
 
 ## Features
@@ -34,6 +38,17 @@ A competitive 4-player party board game inspired by Mario Party:
 - **Activity Log**: Track all player actions including rolls, movements, and
   gains/losses.
 
+<table>
+<tr>
+<td width="50%"><img src="readme-assets/board-lobby.webp" alt="Lobby with character selection"><br><sub>Lobby with character selection</sub></td>
+<td width="50%"><img src="readme-assets/board-how-to-play.webp" alt="Rules shown when the game starts"><br><sub>Rules shown when the game starts</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="readme-assets/board-gameplay.webp" alt="Turn result after a roll"><br><sub>Turn result after a roll</sub></td>
+<td width="50%"><img src="readme-assets/board-activity-log.webp" alt="Activity log of every roll and coin change"><br><sub>Activity log of every roll and coin change</sub></td>
+</tr>
+</table>
+
 #### Minigames
 
 After each round, players compete in one of three mini-games to earn extra
@@ -47,6 +62,14 @@ coins:
 3. **Digging Dash** — Click anywhere to dig for points. Highest scorers win 10
    coins.
 
+<table>
+<tr>
+<td width="33%"><img src="readme-assets/minigame-lumber-tumble.webp" alt="Lumber Tumble"><br><sub>Lumber Tumble</sub></td>
+<td width="33%"><img src="readme-assets/minigame-fishing-frenzy.webp" alt="Fishing Frenzy"><br><sub>Fishing Frenzy</sub></td>
+<td width="33%"><img src="readme-assets/minigame-digging-dash.webp" alt="Digging Dash"><br><sub>Digging Dash</sub></td>
+</tr>
+</table>
+
 #### Final Ceremony
 
 After the final round, view:
@@ -56,6 +79,13 @@ After the final round, view:
   spaces, Most spaces traveled, Fewest spaces traveled)
 - Final rankings
 - Superstar podium with detailed match statistics
+
+<table>
+<tr>
+<td width="50%"><img src="readme-assets/finale-bonus-stars.webp" alt="Bonus star roulette"><br><sub>Bonus star roulette</sub></td>
+<td width="50%"><img src="readme-assets/finale-podium.webp" alt="Superstar podium with match statistics"><br><sub>Superstar podium with match statistics</sub></td>
+</tr>
+</table>
 
 ---
 
@@ -92,6 +122,21 @@ Host and manage structured tournaments with multiple formats:
 - **Tournament Invites**: Send tournament invites through direct messages or
   group chats. Players can join or enter the waitlist if the tournament is
   full.
+
+<table>
+<tr>
+<td width="50%"><img src="readme-assets/tournament-host.webp" alt="Host a tournament"><br><sub>Host a tournament</sub></td>
+<td width="50%"><img src="readme-assets/tournament-lobby.webp" alt="Tournament lobby with chat moderation"><br><sub>Tournament lobby with chat moderation</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="readme-assets/tournament-live-lobby.webp" alt="Live lobby with bracket rounds"><br><sub>Live lobby with bracket rounds</sub></td>
+<td width="50%"><img src="readme-assets/tournament-leaderboard.webp" alt="Local tournament leaderboard"><br><sub>Local tournament leaderboard</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="readme-assets/tournament-awards.webp" alt="Award ceremony"><br><sub>Award ceremony</sub></td>
+<td></td>
+</tr>
+</table>
 
 ---
 
@@ -136,6 +181,15 @@ Unlock achievements by meeting specific in-game milestones:
 Each achievement displays the requirement, your progress, and the XP reward.
 Unlocked achievements can be displayed on your profile.
 
+<table>
+<tr>
+<td width="50%"><img src="readme-assets/profile-level.webp" alt="Profile showcase and level card"><br><sub>Profile showcase and level card</sub></td>
+<td width="50%"><img src="readme-assets/profile-appearance.webp" alt="Theme and banner choices"><br><sub>Theme and banner choices</sub></td>
+</tr>
+</table>
+
+![Achievement collection with locked and unlocked achievements](readme-assets/profile-achievements.webp)
+
 #### Statistics Dashboard
 
 Analyze your performance with:
@@ -150,6 +204,8 @@ Analyze your performance with:
 - **Activity Charts**: Select any metric and visualize your progress over time
   with interactive charts. Hover to see detailed stats for any point.
 
+![Statistic-over-time chart with filters for statistic, grouping, game, and time range](readme-assets/profile-statistics.webp)
+
 ---
 
 ### 💬 Messaging & Social
@@ -163,6 +219,8 @@ Analyze your performance with:
   decline, or cancel requests.
 - **Online Presence**: See when friends are actively online, idle, or last
   seen.
+
+<img src="readme-assets/social-friends.webp" alt="Friends list with online status and request tabs" width="600">
 
 #### Direct Messages
 
@@ -187,6 +245,8 @@ Analyze your performance with:
   count.
 - **Leave Group**: Exit the group chat anytime.
 
+<img src="readme-assets/social-new-group.webp" alt="Creating a group chat by naming it and choosing friends" width="600">
+
 #### Reactions
 
 Add emoji reactions to any message:
@@ -196,6 +256,13 @@ Add emoji reactions to any message:
 - See who reacted by hovering over the reaction chip
 - Click reactions to add or remove your own reaction
 - Reactions update live for all group members
+
+<table>
+<tr>
+<td width="50%"><img src="readme-assets/social-reactions.webp" alt="Emoji reactions on a message"><br><sub>Emoji reactions on a message</sub></td>
+<td width="50%"><img src="readme-assets/social-tournament-invite.webp" alt="Tournament invite sent in a chat"><br><sub>Tournament invite sent in a chat</sub></td>
+</tr>
+</table>
 
 ---
 
